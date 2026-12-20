@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1770 2096" width="1770" height="2096" role="img" aria-label="Service health checklist">
+<title>Service health checklist</title>
+<defs></defs>
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<rect x="6" y="6" width="434" height="214" rx="28" fill="#A65F34"/>
+<text x="223.0" y="113.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service info</text>
+<rect x="448" y="6" width="1316" height="104" rx="28" fill="#A65F34"/>
+<text x="464.0" y="58.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Collect service methods and parameters</text>
+<rect x="448" y="116" width="1316" height="104" rx="28" fill="#A65F34"/>
+<text x="464.0" y="168.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Collect export time, version, service owner and test owner</text>
+<rect x="6" y="226" width="434" height="214" rx="28" fill="#FF8300"/>
+<text x="223.0" y="333.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service groups</text>
+<rect x="448" y="226" width="1316" height="104" rx="28" fill="#FF8300"/>
+<text x="464.0" y="278.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Let consumers use the service cluster of a specific group</text>
+<rect x="448" y="336" width="1316" height="104" rx="28" fill="#FF8300"/>
+<text x="464.0" y="388.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Let providers export one signature for different purposes</text>
+<rect x="6" y="446" width="434" height="214" rx="28" fill="#A65F34"/>
+<text x="223.0" y="553.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service quality</text>
+<rect x="448" y="446" width="1316" height="104" rx="28" fill="#A65F34"/>
+<text x="464.0" y="498.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Collect call error rate and response time</text>
+<rect x="448" y="556" width="1316" height="104" rx="28" fill="#A65F34"/>
+<text x="464.0" y="608.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Estimate stability ranking and quality trend</text>
+<rect x="6" y="666" width="434" height="214" rx="28" fill="#FF8300"/>
+<text x="223.0" y="773.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service load</text>
+<rect x="448" y="666" width="1316" height="104" rx="28" fill="#FF8300"/>
+<text x="464.0" y="718.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Calculate total load and per-host load</text>
+<rect x="448" y="776" width="1316" height="104" rx="28" fill="#FF8300"/>
+<text x="464.0" y="828.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Provide load ranking and historical trend charts</text>
+<rect x="6" y="886" width="434" height="104" rx="28" fill="#A65F34"/>
+<text x="223.0" y="938.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Dependencies</text>
+<rect x="448" y="886" width="1316" height="104" rx="28" fill="#A65F34"/>
+<text x="464.0" y="938.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Collect depends-on / depended-on-by information</text>
+<rect x="6" y="996" width="434" height="104" rx="28" fill="#FF8300"/>
+<text x="223.0" y="1048.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Distribution</text>
+<rect x="448" y="996" width="1316" height="104" rx="28" fill="#FF8300"/>
+<text x="464.0" y="1048.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Collect the physical IP distribution of each service</text>
+<rect x="6" y="1106" width="434" height="324" rx="28" fill="#A65F34"/>
+<text x="223.0" y="1268.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Statistics</text>
+<rect x="448" y="1106" width="1316" height="104" rx="28" fill="#A65F34"/>
+<text x="464.0" y="1158.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Call count statistics and ranking</text>
+<rect x="448" y="1216" width="1316" height="104" rx="28" fill="#A65F34"/>
+<text x="464.0" y="1268.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Error count statistics and ranking</text>
+<rect x="448" y="1326" width="1316" height="104" rx="28" fill="#A65F34"/>
+<text x="464.0" y="1378.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Response time statistics and ranking</text>
+<rect x="6" y="1436" width="434" height="104" rx="28" fill="#FF8300"/>
+<text x="223.0" y="1488.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Monitoring</text>
+<rect x="448" y="1436" width="1316" height="104" rx="28" fill="#FF8300"/>
+<text x="464.0" y="1488.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Collect key business data to support decisions</text>
+<rect x="6" y="1546" width="434" height="214" rx="28" fill="#A65F34"/>
+<text x="223.0" y="1653.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service switches</text>
+<rect x="448" y="1546" width="1316" height="104" rx="28" fill="#A65F34"/>
+<text x="464.0" y="1598.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Apply to all hosts of a service</text>
+<rect x="448" y="1656" width="1316" height="104" rx="28" fill="#A65F34"/>
+<text x="464.0" y="1708.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Apply to specific hosts of a service</text>
+<rect x="6" y="1766" width="434" height="214" rx="28" fill="#FF8300"/>
+<text x="223.0" y="1873.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Throttling</text>
+<rect x="448" y="1766" width="1316" height="104" rx="28" fill="#FF8300"/>
+<text x="464.0" y="1818.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Overall throttling per consumer</text>
+<rect x="448" y="1876" width="1316" height="104" rx="28" fill="#FF8300"/>
+<text x="464.0" y="1928.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Per-service throttling per consumer</text>
+<rect x="6" y="1986" width="434" height="104" rx="28" fill="#A65F34"/>
+<text x="223.0" y="2038.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Authorisation</text>
+<rect x="448" y="1986" width="1316" height="104" rx="28" fill="#A65F34"/>
+<text x="464.0" y="2038.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="start" dominant-baseline="central">Reject unauthorised callers</text>
+</svg>

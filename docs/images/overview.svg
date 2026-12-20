@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2420 1170" width="2420" height="1170" role="img" aria-label="Kepler architecture overview">
+<title>Kepler architecture overview</title>
+<defs><marker id="arr000000" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#000000"/></marker></defs>
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<rect x="8" y="8" width="435" height="1155" rx="30" fill="none" stroke="#A65F34" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="38" y="40" width="375" height="560" rx="30" fill="none" stroke="#A65F34" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="40" y="40" width="372" height="120" rx="28" fill="#8E8E8E"/>
+<text x="226.0" y="100.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="44.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Registry</text>
+<rect x="72" y="197" width="308" height="118" rx="28" fill="#078F9E"/>
+<text x="226.0" y="232.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service</text>
+<text x="226.0" y="280.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">metadata</text>
+<rect x="72" y="322" width="308" height="118" rx="28" fill="#078F9E"/>
+<text x="226.0" y="358.9" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="36.9" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service</text>
+<text x="226.0" y="403.1" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="36.9" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">configuration</text>
+<rect x="72" y="447" width="308" height="118" rx="28" fill="#078F9E"/>
+<text x="226.0" y="482.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Static</text>
+<text x="226.0" y="530.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">status</text>
+<line x1="226" y1="602" x2="226" y2="688" stroke="#000000" stroke-width="4" marker-end="url(#arr000000)"/>
+<path d="M40,735 A186.0,40 0 0 0 412,735 L412,1060 A186.0,40 0 0 1 40,1060 Z" fill="#8E8E8E"/>
+<ellipse cx="226.0" cy="735" rx="186.0" ry="40" fill="#8E8E8E" stroke="#FFFFFF" stroke-width="4"/>
+<text x="226.0" y="891.1" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="44.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">ZooKeeper</text>
+<text x="226.0" y="943.9" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="44.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">storage</text>
+<rect x="477" y="8" width="780" height="495" rx="30" fill="none" stroke="#A65F34" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="508" y="38" width="343" height="330" rx="30" fill="none" stroke="#A65F34" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="540" y="72" width="277" height="118" rx="28" fill="#FF8300"/>
+<text x="678.5" y="131.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="42.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service A</text>
+<rect x="540" y="197" width="277" height="118" rx="28" fill="#FF8300"/>
+<text x="678.5" y="256.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="42.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service B</text>
+<rect x="510" y="353" width="338" height="118" rx="28" fill="#2370BC"/>
+<text x="679.0" y="412.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.8" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Kepler Server</text>
+<rect x="883" y="38" width="343" height="330" rx="30" fill="none" stroke="#A65F34" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="915" y="72" width="277" height="118" rx="28" fill="#FF8300"/>
+<text x="1053.5" y="131.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="42.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service A</text>
+<rect x="915" y="197" width="277" height="118" rx="28" fill="#FF8300"/>
+<text x="1053.5" y="256.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="42.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service C</text>
+<rect x="885" y="353" width="338" height="118" rx="28" fill="#2370BC"/>
+<text x="1054.0" y="412.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.8" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Kepler Server</text>
+<ellipse cx="1351.2" cy="184.2" rx="68.8" ry="57.5" fill="#2370BC"/>
+<ellipse cx="1488.8" cy="184.2" rx="68.8" ry="57.5" fill="#2370BC"/>
+<ellipse cx="1388.8" cy="136.8" rx="75.0" ry="62.7" fill="#2370BC"/>
+<ellipse cx="1457.5" cy="136.8" rx="68.8" ry="57.5" fill="#2370BC"/>
+<ellipse cx="1420.0" cy="203.2" rx="75.0" ry="62.7" fill="#2370BC"/>
+<circle cx="1365" cy="338" r="30" fill="#2370BC"/>
+<circle cx="1300" cy="395" r="15" fill="#2370BC"/>
+<text x="1420.0" y="146.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Scale</text>
+<text x="1420.0" y="194.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">out / in</text>
+<rect x="478" y="510" width="1088" height="88" rx="40" fill="#A93A35"/>
+<text x="1022.0" y="554.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="42.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">TCP/IP</text>
+<rect x="477" y="602" width="1090" height="560" rx="30" fill="none" stroke="#A65F34" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="508" y="665" width="340" height="437" rx="30" fill="none" stroke="#A65F34" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="510" y="665" width="336" height="118" rx="28" fill="#279150"/>
+<text x="678.0" y="724.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.6" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Kepler Client</text>
+<rect x="540" y="822" width="277" height="118" rx="28" fill="#FF8300"/>
+<text x="678.5" y="881.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="42.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service A</text>
+<rect x="540" y="947" width="277" height="118" rx="28" fill="#FF8300"/>
+<text x="678.5" y="1006.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="42.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service B</text>
+<rect x="853" y="665" width="340" height="437" rx="30" fill="none" stroke="#A65F34" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="855" y="665" width="336" height="118" rx="28" fill="#279150"/>
+<text x="1023.0" y="724.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.6" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Kepler Client</text>
+<rect x="885" y="822" width="277" height="118" rx="28" fill="#FF8300"/>
+<text x="1023.5" y="881.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="42.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service A</text>
+<rect x="885" y="947" width="277" height="118" rx="28" fill="#FF8300"/>
+<text x="1023.5" y="1006.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="42.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service C</text>
+<rect x="1197" y="665" width="340" height="437" rx="30" fill="none" stroke="#A65F34" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="1199" y="665" width="336" height="118" rx="28" fill="#279150"/>
+<text x="1367.0" y="724.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.6" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Kepler Client</text>
+<rect x="1229" y="822" width="277" height="118" rx="28" fill="#FF8300"/>
+<text x="1367.5" y="881.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="42.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service B</text>
+<rect x="1229" y="947" width="277" height="118" rx="28" fill="#FF8300"/>
+<text x="1367.5" y="1006.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="42.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service C</text>
+<rect x="1602" y="8" width="810" height="1155" rx="30" fill="none" stroke="#A65F34" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="1632" y="70" width="375" height="435" rx="30" fill="none" stroke="#A65F34" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="1634" y="70" width="372" height="120" rx="28" fill="#8E8E8E"/>
+<text x="1820.0" y="130.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="44.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Monitor</text>
+<rect x="1666" y="228" width="308" height="118" rx="28" fill="#078F9E"/>
+<text x="1820.0" y="263.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Status</text>
+<text x="1820.0" y="311.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">collection</text>
+<rect x="1666" y="353" width="308" height="118" rx="28" fill="#078F9E"/>
+<text x="1820.0" y="388.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Dependency</text>
+<text x="1820.0" y="436.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">collection</text>
+<line x1="2008" y1="288" x2="2062" y2="288" stroke="#000000" stroke-width="4" marker-end="url(#arr000000)"/>
+<path d="M2070,110 A155.0,40 0 0 0 2380,110 L2380,460 A155.0,40 0 0 1 2070,460 Z" fill="#8E8E8E"/>
+<ellipse cx="2225.0" cy="110" rx="155.0" ry="40" fill="#8E8E8E" stroke="#FFFFFF" stroke-width="4"/>
+<text x="2225.0" y="305.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="44.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">MongoDB</text>
+<rect x="1632" y="540" width="375" height="520" rx="30" fill="none" stroke="#A65F34" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="1634" y="540" width="372" height="120" rx="28" fill="#8E8E8E"/>
+<text x="1820.0" y="600.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="44.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Admin</text>
+<rect x="1666" y="697" width="308" height="118" rx="28" fill="#078F9E"/>
+<text x="1820.0" y="756.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Monitoring</text>
+<rect x="1666" y="822" width="308" height="118" rx="28" fill="#078F9E"/>
+<text x="1820.0" y="881.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Governance</text>
+<rect x="1634" y="978" width="372" height="120" rx="28" fill="#A93A35"/>
+<text x="1820.0" y="1038.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="42.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">REST API</text>
+<rect x="2072" y="572" width="308" height="118" rx="28" fill="#279150"/>
+<text x="2226.0" y="608.2" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Quality</text>
+<text x="2226.0" y="653.8" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">monitoring</text>
+<rect x="2072" y="697" width="308" height="118" rx="28" fill="#279150"/>
+<text x="2226.0" y="733.2" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Resource</text>
+<text x="2226.0" y="778.8" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">monitoring</text>
+<rect x="2072" y="822" width="308" height="118" rx="28" fill="#279150"/>
+<text x="2226.0" y="858.2" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Status</text>
+<text x="2226.0" y="903.8" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">tuning</text>
+<rect x="2072" y="947" width="308" height="118" rx="28" fill="#279150"/>
+<text x="2226.0" y="983.2" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Parameter</text>
+<text x="2226.0" y="1028.8" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">callback</text>
+<line x1="1972" y1="710" x2="2066" y2="682" stroke="#000000" stroke-width="4" marker-end="url(#arr000000)"/>
+<line x1="1976" y1="757" x2="2064" y2="757" stroke="#000000" stroke-width="4" marker-end="url(#arr000000)"/>
+<line x1="1976" y1="882" x2="2064" y2="882" stroke="#000000" stroke-width="4" marker-end="url(#arr000000)"/>
+<line x1="1972" y1="928" x2="2066" y2="958" stroke="#000000" stroke-width="4" marker-end="url(#arr000000)"/>
+</svg>
