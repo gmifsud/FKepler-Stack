@@ -30,14 +30,14 @@ import com.kepler.service.Quiet;
 import com.kepler.service.Service;
 
 /**
- * ForkJoin仅消耗1个Threshold限制, 强依赖Headers.ENABLED
+ * ForkJoin consumes only 1 Threshold permit; hard dependency on Headers.ENABLED
  * 
- * @author kim 2016年1月15日
+ * @author kim 2016-01-15
  */
 public class ForkJoinInvoker implements Imported, Invoker {
 
 	/**
-	 * 需要Fork Request的Tag集合
+	 * Set of Tags to fork the Request to
 	 */
 	public static final String TAGS_KEY = ForkJoinInvoker.class.getName().toLowerCase() + ".tags";
 
@@ -91,7 +91,7 @@ public class ForkJoinInvoker implements Imported, Invoker {
 			MultiKeyMap forkers = new MultiKeyMap();
 			forkers.putAll(this.forkers);
 			for (Method method : Service.clazz(service).getMethods()) {
-				// 注册Fork方法
+				// Register Fork method
 				ForkJoin forkjoin = method.getAnnotation(ForkJoin.class);
 				if (forkjoin != null) {
 					Assert.state(!method.getReturnType().equals(void.class), "Method must not return void ... ");
@@ -119,7 +119,7 @@ public class ForkJoinInvoker implements Imported, Invoker {
 
 	@Override
 	public Object invoke(Request request, Method method) throws Throwable {
-		// 是否开启了Fork, 否则进入下一个Invoker
+		// Is Fork enabled? Otherwise pass to the next Invoker
 		return this.forkers.containsKey(request.service(), request.method()) ? this.fork(request, method) : Invoker.EMPTY;
 	}
 
@@ -140,7 +140,7 @@ public class ForkJoinInvoker implements Imported, Invoker {
 	}
 
 	/**
-	 * 获取Forker策略
+	 * Get Forker strategy
 	 * 
 	 * @param name
 	 * @param request
@@ -155,7 +155,7 @@ public class ForkJoinInvoker implements Imported, Invoker {
 	}
 
 	/**
-	 * 获取Joiner策略
+	 * Get Joiner strategy
 	 * 
 	 * @param name
 	 * @param request
@@ -170,7 +170,7 @@ public class ForkJoinInvoker implements Imported, Invoker {
 	}
 
 	/**
-	 * 获取请求标签组
+	 * Get request tag group
 	 * 
 	 * @param request
 	 * @return
@@ -181,7 +181,7 @@ public class ForkJoinInvoker implements Imported, Invoker {
 	}
 
 	/**
-	 * 分发请求
+	 * Dispatch request
 	 * 
 	 * @param request
 	 * @return
@@ -192,16 +192,16 @@ public class ForkJoinInvoker implements Imported, Invoker {
 			Joiner joiner = this.join(fk.join(), request);
 			Forker forker = this.fork(fk.fork(), request);
 			String[] tags = this.tag(request);
-			// 发起请求, 等待合并结果
+			// Send requests, wait for joined result
 			return new ForkJoinProcessor(joiner).fork(request, method, forker, tags).value();
 		} catch (KeplerRoutingException exception) {
-			// 失败则尝试Mock
+			// On failure, try Mock
 			return this.mock(request, exception);
 		}
 	}
 
 	/**
-	 * FK主流程
+	 * Fork/Join main flow
 	 * 
 	 * @author KimShen
 	 *
@@ -209,19 +209,19 @@ public class ForkJoinInvoker implements Imported, Invoker {
 	private class ForkJoinProcessor {
 
 		/**
-		 * Fork任务列表
+		 * Fork task list
 		 */
 		private final List<ForkerRunnable> forkers = new ArrayList<ForkerRunnable>();
 
 		private final Joiner joiner;
 
 		/**
-		 * 异常(唯一)
+		 * Exception (single)
 		 */
 		private Throwable throwable;
 
 		/**
-		 * 计数
+		 * Counter
 		 */
 		private int running;
 
@@ -234,7 +234,7 @@ public class ForkJoinInvoker implements Imported, Invoker {
 		}
 
 		/**
-		 * 释放资源
+		 * Release resources
 		 */
 		private void release() {
 			for (ForkerRunnable fork : this.forkers) {
@@ -243,7 +243,7 @@ public class ForkJoinInvoker implements Imported, Invoker {
 		}
 
 		/**
-		 * 归并结果
+		 * Merge results
 		 * 
 		 * @return
 		 */
@@ -256,7 +256,7 @@ public class ForkJoinInvoker implements Imported, Invoker {
 		}
 
 		/**
-		 * 校验, 如果存在异常则抛出
+		 * Check; throw if an exception occurred
 		 * 
 		 * @return
 		 * @throws Throwable
@@ -269,13 +269,13 @@ public class ForkJoinInvoker implements Imported, Invoker {
 		}
 
 		public ForkJoinProcessor fork(Request request, Method method, Forker forker, String[] tags) {
-			// 向所有Tag集群发送请求(可能出现None Service Exception)
+			// Send request to every Tag cluster (may raise None Service Exception)
 			for (int index = 0; index < tags.length; this.running++, index++) {
-				// 拆分参数
+				// Split arguments
 				Object[] args = forker.fork(request.args(), tags[index], this.running);
-				// 生成ACK
+				// Generate ACK
 				byte[] ack = ForkJoinInvoker.this.generators.get(request.service(), request.method()).generate();
-				// 构造请求
+				// Build request
 				Request actual = ForkJoinInvoker.this.request.factory(request.serial()).request(request, ack, args).put(Host.TAG_KEY, tags[index]);
 				ForkerRunnable runnable = new ForkerRunnable(this, actual, method);
 				this.forkers.add(runnable);
@@ -285,18 +285,18 @@ public class ForkJoinInvoker implements Imported, Invoker {
 		}
 
 		/**
-		 * 递减计数器, 并触发唤醒
+		 * Decrement counter and trigger wake-up
 		 */
 		public void decrease() {
 			synchronized (this) {
-				// 计数器归0或者存在异常则唤醒
+				// Wake up when counter reaches 0 or an exception occurred
 				if ((--this.running) == 0 || this.throwable != null) {
 					this.notifyAll();
 				}
 			}
 		}
 
-		// 异常回调
+		// Exception callback
 		public void throwable(Request request, Throwable throwable) {
 			synchronized (this) {
 				this.throwable = (this.throwable != null ? this.throwable : (ForkJoinInvoker.this.quiet.quiet(request, throwable.getClass()) ? null : throwable));
@@ -305,16 +305,16 @@ public class ForkJoinInvoker implements Imported, Invoker {
 
 		public Object value() throws Throwable {
 			try {
-				// 监听器同步(ForkJoinProcessor)
+				// Synchronise on listener (ForkJoinProcessor)
 				synchronized (this) {
-					// 等待监听器, 直到计数为0或出现异常或中断
+					// Wait on listener until counter is 0, an exception occurs or interrupted
 					while (this.running > 0 && this.throwable == null) {
 						this.wait();
 					}
 				}
 				return this.valid().join();
 			} finally {
-				// 释放资源
+				// Release resources
 				this.release();
 			}
 		}
@@ -329,12 +329,12 @@ public class ForkJoinInvoker implements Imported, Invoker {
 		private final Method method;
 
 		/**
-		 * 返回结果
+		 * Result
 		 */
 		volatile private Object response;
 
 		/**
-		 * 执行线程
+		 * Executing thread
 		 */
 		volatile private Thread thread;
 
@@ -350,7 +350,7 @@ public class ForkJoinInvoker implements Imported, Invoker {
 		}
 
 		/**
-		 * 尝试中断底层未完成AckFuture
+		 * Try to interrupt the underlying incomplete AckFuture
 		 * 
 		 * @return
 		 */
@@ -364,16 +364,16 @@ public class ForkJoinInvoker implements Imported, Invoker {
 		@Override
 		public void run() {
 			try {
-				// 绑定线程
+				// Bind thread
 				this.thread = Thread.currentThread();
 				this.response = ForkJoinInvoker.this.delegate.invoke(this.request, this.method);
 			} catch (Throwable e) {
-				// 异常回调
+				// Exception callback
 				this.forker.throwable(this.request, e);
 			} finally {
-				// 解绑线程
+				// Unbind thread
 				this.thread = null;
-				// 递减计数
+				// Decrement counter
 				this.forker.decrease();
 			}
 		}

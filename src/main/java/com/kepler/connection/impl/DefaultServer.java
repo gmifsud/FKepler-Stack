@@ -45,7 +45,7 @@ import io.netty.handler.timeout.IdleStateEvent;
 import io.netty.handler.timeout.IdleStateHandler;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public class DefaultServer {
 
@@ -66,7 +66,7 @@ public class DefaultServer {
 	private static final short IDLE_WRITE = PropertiesUtils.get(DefaultServer.class.getName().toLowerCase() + ".idle_write", Short.MAX_VALUE);
 
 	/**
-	 * 可写测试
+	 * Writability check
 	 */
 	private static final int WRITE_WATERWATER_HIGH = PropertiesUtils.get(DefaultServer.class.getName().toLowerCase() + ".write_water_high", 65536);
 
@@ -75,17 +75,17 @@ public class DefaultServer {
 	private static final boolean WRITE_WATER = PropertiesUtils.get(DefaultServer.class.getName().toLowerCase() + ".write_water", false);
 
 	/**
-	 * 黏包最大长度
+	 * Maximum frame length
 	 */
 	private static final int FRAGEMENT = PropertiesUtils.get(DefaultServer.class.getName().toLowerCase() + ".fragment", Integer.MAX_VALUE);
 
 	/**
-	 * 服务绑定的本地IP
+	 * Local IP the server binds to
 	 */
 	private static final String BINDING = PropertiesUtils.get(DefaultServer.class.getName().toLowerCase() + ".binding", "0.0.0.0");
 
 	/**
-	 * 等待预警
+	 * Wait-time warning threshold
 	 */
 	private static final int WAIT_WARN = PropertiesUtils.get(DefaultServer.class.getName().toLowerCase() + ".wait_warn", 50);
 
@@ -150,7 +150,7 @@ public class DefaultServer {
 	 * @throws Exception
 	 */
 	public void init() throws Exception {
-		// 服务配置(绑定端口,SO_REUSEADDR=true)
+		// Server configuration (bind port, SO_REUSEADDR=true)
 		this.bootstrap.group(new NioEventLoopGroup(DefaultServer.EVENTLOOP_PARENT), new NioEventLoopGroup(DefaultServer.EVENTLOOP_CHILD)).channelFactory(DefaultChannelFactory.INSTANCE_SERVER).childHandler(this.inits.factory()).option(ChannelOption.SO_REUSEADDR, true).bind(DefaultServer.BINDING, this.local.port()).sync();
 		DefaultServer.LOGGER.info("Server " + this.local + " started ... ");
 	}
@@ -174,14 +174,14 @@ public class DefaultServer {
 					channel.config().setSendBufferSize(DefaultServer.BUFFER_SEND);
 					channel.config().setAllocator(PooledByteBufAllocator.DEFAULT);
 					channel.config().setReceiveBufferSize(DefaultServer.BUFFER_RECV);
-					// 检查死连接
+					// Detect dead connections
 					channel.pipeline().addLast(new IdleStateHandler(DefaultServer.IDLE_READ, DefaultServer.IDLE_WRITE, DefaultServer.IDLE_ALL));
 					channel.pipeline().addLast(new LengthFieldBasedFrameDecoder(DefaultServer.FRAGEMENT, 0, CodecHeader.DEFAULT, 0, CodecHeader.DEFAULT));
-					// 连接控制
+					// Connection control
 					channel.pipeline().addLast(DefaultServer.this.handler_resource);
-					// 黏包
+					// Framing
 					channel.pipeline().addLast(DefaultServer.this.handler_length);
-					// 本地服务
+					// Local services
 					channel.pipeline().addLast(DefaultServer.this.handler_export);
 				}
 			};
@@ -191,13 +191,13 @@ public class DefaultServer {
 	/**
 	 * @author kim
 	 *
-	 * 2016年2月17日
+	 * 2016-02-17
 	 */
 	@Sharable
 	private class ExportedHandler extends ChannelInboundHandlerAdapter {
 
 		/**
-		 * 通道写入水位配置
+		 * Channel write-watermark configuration
 		 * 
 		 * @param ctx
 		 */
@@ -215,21 +215,21 @@ public class DefaultServer {
 		}
 
 		/**
-		 * @see com.kepler.host.ServerHost扫描端口时会触发对本地服务端口嗅探
+		 * @see com.kepler.host.ServerHost: its port scan probes the local service port and triggers this
 		 */
 		public void channelInactive(ChannelHandlerContext ctx) throws Exception {
 			DefaultServer.LOGGER.info("Connect inactive (" + ctx.channel().localAddress().toString() + " to " + ctx.channel().remoteAddress().toString() + ") ...");
 			ctx.fireChannelInactive();
 		}
 
-		// 任何未捕获异常(如OOM)均需要终止通道
+		// Any uncaught exception (e.g. OOM) must terminate the channel
 		public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
 			if (KeplerException.class.isAssignableFrom(cause.getClass())) {
 				DefaultServer.LOGGER.error(cause.getMessage(), cause);
 			} else {
 				DefaultServer.LOGGER.debug(cause.getMessage(), cause);
 			}
-			// 关闭通道, 并启动Inactive
+			// Close the channel, triggering channelInactive
 			ctx.close().addListener(ExceptionListener.listener(ctx));
 		}
 
@@ -249,7 +249,7 @@ public class DefaultServer {
 		private class Reply implements Runnable, QueueRunnable {
 
 			/**
-			 * Reply创建时间
+			 * Reply creation time
 			 */
 			private final long created = System.currentTimeMillis();
 
@@ -262,12 +262,12 @@ public class DefaultServer {
 			private Request request;
 
 			/**
-			 * Reply执行时间
+			 * Reply execution start time
 			 */
 			private long running;
 
 			/**
-			 * Reply等待时间
+			 * Reply wait time
 			 */
 			private long waiting;
 
@@ -278,34 +278,34 @@ public class DefaultServer {
 			}
 
 			/**
-			 * 初始化
+			 * Initialise
 			 * 
 			 * @return
 			 */
 			private Reply init() throws Exception {
-				// Reply执行时间
+				// Reply execution start time
 				this.running = System.currentTimeMillis();
 				this.waiting = this.running - this.created;
 				if (this.waiting >= DefaultServer.WAIT_WARN) {
 					DefaultServer.LOGGER.warn("[wait-warn][time=" + this.waiting + "][remote=" + this.ctx.channel().remoteAddress() + "]");
 				}
-				// 记录等待时间
+				// Record the wait time
 				DefaultServer.this.quality.waiting(this.waiting);
 				return this;
 			}
 
 			private Reply valid() throws Exception {
-				// 校验是否Reject
+				// Check whether the request is rejected
 				DefaultServer.this.reject.reject(this.request, this.ctx.channel().remoteAddress());
-				// 校验请求合法性
+				// Validate the request
 				DefaultServer.this.token.valid(this.request);
 				return this;
 			}
 
 			private Reply request() throws Exception {
-				// 解析Request
+				// Decode the Request
 				this.request = DefaultServer.this.processor.process(Request.class.cast(DefaultServer.this.decoder.decode(this.buffer)));
-				// 判断Timeout
+				// Check the timeout
 				String deadline_request = this.request.get(AckFuture.TIMEOUT_PROPAGATE_KEY);
 				if (!StringUtils.isEmpty(deadline_request) && (System.currentTimeMillis() > Long.valueOf(deadline_request))) {
 					throw new KeplerTimeoutException("[request-timout][service=" + this.request.service() + "][remote=" + this.ctx.channel().remoteAddress() + "][deadline=" + deadline_request + "]");
@@ -315,9 +315,9 @@ public class DefaultServer {
 
 			private Reply response() throws Exception {
 				try {
-					// 线程Copy Header, 用于嵌套服务调用时传递
+					// Copy headers to the thread so nested service calls propagate them
 					DefaultServer.this.headers.set(this.request.headers());
-					// 获取服务并执行
+					// Look up the service and invoke it
 					Invoker invoker = DefaultServer.this.exported.get(this.request.service());
 					if(invoker == null) {
 						throw new KeplerRoutingException("None invoker for " + this.request.service());
@@ -328,14 +328,14 @@ public class DefaultServer {
 					this.response = DefaultServer.this.response.factory(this.request.serial()).throwable(this.request.ack(), e, this.request.serial());
 					return this;
 				} finally {
-					// 删除Header避免同线程的其他业务复用
+					// Remove headers so other work on the same thread does not reuse them
 					DefaultServer.this.headers.release();
 				}
 			}
 
 			private Reply write4trace() throws Exception {
 				this.ctx.writeAndFlush(DefaultServer.this.encoder.encode(this.request.service(), this.request.method(), this.response)).addListener(ExceptionListener.listener(this.ctx, this.request.get(Trace.TRACE)));
-				// 记录调用栈 (使用原始Request)
+				// Record the call trace (using the original Request)
 				DefaultServer.this.trace.trace(this.request, this.response, this.ctx.channel().localAddress().toString(), this.ctx.channel().remoteAddress().toString(), this.waiting, System.currentTimeMillis() - this.running, this.created);
 				return this;
 			}
@@ -343,7 +343,7 @@ public class DefaultServer {
 			@Override
 			public void run() {
 				try {
-					// 初始化, 记录时间信息
+					// Initialise and record timing information
 					this.init().request().valid();
 					if (!DefaultServer.this.queue.executor(this.request, this)) {
 						this.running();

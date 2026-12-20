@@ -7,7 +7,7 @@ import com.kepler.config.ConfigParser;
 /**
  * String -> File
  * 
- * @author kim 2016年1月16日
+ * @author kim 2016-01-16
  */
 public class ConfigParser4File implements ConfigParser {
 

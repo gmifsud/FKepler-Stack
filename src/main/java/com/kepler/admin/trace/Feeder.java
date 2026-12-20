@@ -17,7 +17,7 @@ import com.kepler.trace.TraceCause;
 public interface Feeder {
 
 	/**
-	 * @param host 本地主机
+	 * @param host local host
 	 * @param cause 
 	 */
 	@Async

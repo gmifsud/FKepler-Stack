@@ -23,7 +23,7 @@ import com.kepler.service.Exported;
 /**
  * @Service scan
  * 
- * @author kim 2015年8月19日
+ * @author kim 2015-08-19
  */
 public class ExportedDiscovery implements BeanPostProcessor {
 
@@ -52,22 +52,22 @@ public class ExportedDiscovery implements BeanPostProcessor {
 	@Override
 	public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
 		Autowired autowired = AdvisedFinder.get(bean, Autowired.class);
-		// 标记@Autowired表示自动发布
+		// @Autowired marks the bean for automatic export
 		if (autowired != null) {
 			this.exported(AdvisedFinder.get(bean, Queue.class), bean, bean, autowired.catalog(), autowired.profile(), autowired.aliases(), autowired.version());
 		}
 		return bean;
 	}
 
-	// 如果@Autowire定义了Version则覆盖@Service
+	// A version defined on @Autowire overrides @Service
 	private void exported(Queue queue, Object proxy, Object bean, String catalog, String profile, String[] aliases, String version[]) {
-		// 迭代所有定义@Service的接口
+		// Iterate over every interface annotated with @Service
 		for (Class<?> each : this.services(new HashSet<Class<?>>(), bean.getClass())) {
 			try {
 				Service exported = AnnotationUtils.findAnnotation(each, Service.class);
-				// Autowired.Catalog覆盖Service.Catalog
+				// Autowired.Catalog overrides Service.Catalog
 				String catalog4exported = StringUtils.isEmpty(catalog) ? exported.catalog() : catalog;
-				// Version.length=1并且Version[0]为空则表示使用没有指定Autowired.Version
+				// Version.length=1 with an empty Version[0] means Autowired.Version was not specified
 				String[] version4exported = (version.length == 1 && StringUtils.isEmpty(version[0])) ? new String[] { exported.version() } : version;
 				this.exported(queue, each, proxy, profile, catalog4exported, aliases, version4exported);
 			} catch (Exception e) {
@@ -77,19 +77,19 @@ public class ExportedDiscovery implements BeanPostProcessor {
 	}
 
 	/**
-	 * @param clazz 实际发布Clazz
+	 * @param clazz actual exported class
 	 * @param bean 
 	 * @param profile
 	 * @param catalog
 	 * @param aliases
-	 * @param versions 需要发布的版本集合
+	 * @param versions versions to export
 	 * @throws Exception
 	 */
 	private void exported(Queue queue, Class<?> clazz, Object bean, String profile, String catalog, String[] aliases, String[] versions) throws Exception {
-		// 发布标准版本
+		// Export the standard versions
 		for (String version : versions) {
 			for (com.kepler.service.Service each : this.merge(clazz, catalog, aliases, version)) {
-				// 先Profile后Register
+				// Profile first, then register
 				this.profile.add(each, profile);
 				this.register.register(each, queue);
 				this.exported.export(each, bean);
@@ -115,7 +115,7 @@ public class ExportedDiscovery implements BeanPostProcessor {
 	}
 
 	/**
-	 * 向上查找父类
+	 * Walk up the superclass chain
 	 * 
 	 * @param exported
 	 * @param clazz
@@ -127,7 +127,7 @@ public class ExportedDiscovery implements BeanPostProcessor {
 	}
 
 	/**
-	 * 获取所有标记@Service的接口
+	 * Get all interfaces annotated with @Service
 	 * 
 	 * @param exported
 	 * @param clazz

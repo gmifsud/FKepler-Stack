@@ -21,7 +21,7 @@ import com.kepler.host.Host;
 import com.kepler.main.Pid;
 
 /**
- * @author zhangjiehao 2015年7月8日
+ * @author zhangjiehao 2015-07-08
  */
 public class ServerHost implements Serializable, Host {
 
@@ -32,42 +32,42 @@ public class ServerHost implements Serializable, Host {
 	private static final int PORT = PropertiesUtils.get(ServerHost.class.getName().toLowerCase() + ".port", 9876);
 
 	/**
-	 * 本地端口嗅探范围
+	 * Local port probing range
 	 */
 	private static final int RANGE = PropertiesUtils.get(ServerHost.class.getName().toLowerCase() + ".range", 1000);
 
 	/**
-	 * 本地端口嗅探间隔
+	 * Local port probing interval
 	 */
 	private static final int INTERVAL = PropertiesUtils.get(ServerHost.class.getName().toLowerCase() + ".interval", 500);
 
 	/**
-	 * 是否校验网卡类型
+	 * Whether to check the network interface type
 	 */
 	private static final boolean CHECK = PropertiesUtils.get(ServerHost.class.getName().toLowerCase() + ".check", true);
 
 	/**
-	 * 是否使用固定端口
+	 * Whether to use a fixed port
 	 */
 	private static final boolean STABLE = PropertiesUtils.get(ServerHost.class.getName().toLowerCase() + ".stable", false);
 
 	/**
-	 * 网卡名称模式
+	 * Network interface name pattern
 	 */
 	private static final String PATTERN = PropertiesUtils.get(ServerHost.class.getName().toLowerCase() + ".pattern", ".*");
 
 	/**
-	 * 是否使用主机名替代IP
+	 * Whether to use the hostname instead of the IP
 	 */
 	private static final boolean HOSTNAME = PropertiesUtils.get(ServerHost.class.getName().toLowerCase() + ".use_hostname", false);
 
 	/**
-	 * IP选择策略
+	 * IP selection policy
 	 */
 	private static final Policy POLICY = Policy.valueOf(PropertiesUtils.get(ServerHost.class.getName().toLowerCase() + ".policy", "V4"));
 
 	/**
-	 * 服务唯一ID
+	 * Unique service ID
 	 */
 	private static final String SID = PropertiesUtils.get(ServerHost.class.getName().toLowerCase() + ".sid", UUID.randomUUID().toString());
 
@@ -95,7 +95,7 @@ public class ServerHost implements Serializable, Host {
 			Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
 			while (interfaces.hasMoreElements()) {
 				NetworkInterface intr = interfaces.nextElement();
-				// 网卡名称是否符合
+				// Whether the interface name matches
 				Boolean intr_matched = Pattern.matches(ServerHost.PATTERN, intr.getName());
 				ServerHost.LOGGER.info("Binding interface name: " + intr.getName() + (intr_matched ? "[matched]" : "[unmatched]"));
 				if (intr_matched) {
@@ -116,7 +116,7 @@ public class ServerHost implements Serializable, Host {
 	}
 
 	/**
-	 * 扫描端口
+	 * Scan for a port
 	 * 
 	 * @return
 	 * @throws Exception
@@ -217,14 +217,14 @@ public class ServerHost implements Serializable, Host {
 	}
 
 	/**
-	 * IP策略
+	 * IP policy
 	 * 
 	 * @author KimShen
 	 *
 	 */
 	private enum Policy {
 
-		// IPv4 IPv6, 所有
+		// IPv4, IPv6, all
 		V4(Inet4Address.class), V6(Inet6Address.class), ALL(null);
 
 		private final Class<? extends InetAddress> inet;
@@ -234,7 +234,7 @@ public class ServerHost implements Serializable, Host {
 		}
 
 		public boolean allowed(InetAddress inet) {
-			// 如果不指定(ALL)直接通过, 否则计算兼容性
+			// If unspecified (ALL) pass straight through, otherwise check compatibility
 			boolean allowed = (this.inet == null ? true : this.inet.isAssignableFrom(inet.getClass()));
 			if (!allowed) {
 				ServerHost.LOGGER.warn("IP: " + inet + " will be rejected for policy [" + this + "]");

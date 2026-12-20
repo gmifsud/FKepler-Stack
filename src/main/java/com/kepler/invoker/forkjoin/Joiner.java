@@ -1,13 +1,13 @@
 package com.kepler.invoker.forkjoin;
 
 /**
- * @author kim 2016年1月16日
+ * @author kim 2016-01-16
  */
 public interface Joiner {
 
 	/**
-	 * @param current 当前值
-	 * @param joined 需要合并值
+	 * @param current current value
+	 * @param joined value to join
 	 * @return
 	 */
 	public Object join(Object current, Object joined);

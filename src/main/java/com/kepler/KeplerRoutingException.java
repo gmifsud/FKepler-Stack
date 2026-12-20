@@ -1,7 +1,7 @@
 package com.kepler;
 
 /**
- * @author kim 2015年8月28日
+ * @author kim 2015-08-28
  */
 public class KeplerRoutingException extends KeplerLocalException {
 

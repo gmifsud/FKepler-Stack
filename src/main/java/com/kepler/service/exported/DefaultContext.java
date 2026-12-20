@@ -24,24 +24,24 @@ import com.kepler.service.Quiet;
 import com.kepler.service.Service;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public class DefaultContext implements ExportedContext, ExportedServices, Exported {
 
 	/**
-	 * 是否允许多次发布相同Service
+	 * Whether the same service may be exported more than once
 	 */
 	private static final boolean CONFLICT = PropertiesUtils.get(DefaultContext.class.getName().toLowerCase() + ".conflict", true);
 
 	private static final Log LOGGER = LogFactory.getLog(DefaultContext.class);
 
 	/**
-	 * 服务-执行
+	 * Service to invoker
 	 */
 	private final Map<Service, Invoker> invokers = new HashMap<Service, Invoker>();
 
 	/**
-	 * 服务-实例
+	 * Service to instance
 	 */
 	private final Map<Service, Object> services = new HashMap<Service, Object>();
 
@@ -81,7 +81,7 @@ public class DefaultContext implements ExportedContext, ExportedServices, Export
 	}
 
 	private void valid(Service service) {
-		// 相同Service即使同一Host中发布多个版本也仅适用相同Tag
+		// The same service uses a single tag even if several versions are exported on one host
 		if (DefaultContext.CONFLICT && this.invokers.containsKey(service)) {
 			throw new KeplerValidateException("Duplicate service for: " + service);
 		}
@@ -118,37 +118,37 @@ public class DefaultContext implements ExportedContext, ExportedServices, Export
 
 		@Override
 		public Object invoke(Request request, Method method) throws Throwable {
-			// 尝试解析泛化请求
+			// Try to resolve a generic request
 			GenericResponse generic = DefaultContext.this.delegate.delegate(DefaultContext.this.services.get(request.service()), request.method(), request);
-			// 如果为泛型请求则使用泛型处理否则使用常规调用
+			// Use generic handling for a generic request, otherwise a standard invocation
 			return generic.valid() ? generic.response() : this.invoke4method(DefaultContext.this.validation.valid(request));
 		}
 
 		/**
-		 * 常规调用
+		 * Standard invocation
 		 * 
 		 * @param request
 		 * @return
 		 * @throws Throwable
 		 */
 		private Object invoke4method(Request request) throws Throwable {
-			// 获取执行方法
+			// Get the target method
 			Method method = DefaultContext.this.methods.method(Service.clazz(request.service()), request.method(), request.types()).method();
 			try {
 				return this.response(request, this.exists(request, method).invoke(this.service, request.args()));
 			} catch (NoSuchMethodException exception) {
-				// 直接抛出, 提供客户端定位
+				// Rethrow as-is so the client can locate the problem
 				DefaultContext.LOGGER.error(exception.getMessage(), exception);
 				throw exception;
 			} catch (Throwable throwable) {
-				// 是否静默异常或本地输出
+				// Quiet exception check, or log locally
 				DefaultContext.this.quiet.print(request, throwable);
 				throw this.throwable(method, this.cause(throwable));
 			}
 		}
 
 		/**
-		 * 如果为异步调用则转换为Future并调用Get等待, 否则直接返回
+		 * For an asynchronous invocation, treat the result as a Future and block on get(); otherwise return it directly
 		 * 
 		 * @param request
 		 * @param response
@@ -156,12 +156,12 @@ public class DefaultContext implements ExportedContext, ExportedServices, Export
 		 * @throws Exception
 		 */
 		private Object response(Request request, Object response) throws Exception {
-			// 不为Null并且为Future则Block等待结果
+			// If non-null and a Future, block for the result
 			return response != null && Future.class.isAssignableFrom(response.getClass()) ? Future.class.cast(response).get() : response;
 		}
 
 		/**
-		 * Method是否已定位
+		 * Whether the method has been resolved
 		 * 
 		 * @param request
 		 * @param method
@@ -176,19 +176,19 @@ public class DefaultContext implements ExportedContext, ExportedServices, Export
 		}
 
 		/**
-		 * 如果异常为已声明异常(及其子类)或JDK内置异常则抛出否则包装为KeplerRemoteException
+		 * Rethrow declared exceptions (and subclasses) or JDK built-in exceptions; otherwise wrap in KeplerRemoteException
 		 * 
 		 * @param method
 		 * @param throwable
 		 * @return
 		 */
 		private Throwable throwable(Method method, Throwable throwable) {
-			// Guard case, 内置异常
+			// Guard case, built-in exception
 			if (throwable.getClass().getName().startsWith("java")) {
 				return throwable;
 			}
 			for (Class<?> exception : method.getExceptionTypes()) {
-				// 声明异常
+				// Declared exception
 				if (exception.isAssignableFrom(throwable.getClass())) {
 					return throwable;
 				}
@@ -197,7 +197,7 @@ public class DefaultContext implements ExportedContext, ExportedServices, Export
 		}
 
 		/**
-		 * 获取Root Exception
+		 * Get the root exception
 		 * 
 		 * @param throwable
 		 * @return

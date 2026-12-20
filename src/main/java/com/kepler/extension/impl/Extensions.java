@@ -12,7 +12,7 @@ import com.kepler.advised.AdvisedFinder;
 import com.kepler.extension.Extension;
 
 /**
- * @author kim 2015年7月14日
+ * @author kim 2015-07-14
  */
 public class Extensions implements BeanPostProcessor {
 
@@ -31,10 +31,10 @@ public class Extensions implements BeanPostProcessor {
 	}
 
 	@Override
-	// Warning: 对于FactryBean构造的Bean如果没有被引用将无法被PostProcessAfterInitialization触发
+	// Warning: Beans built by a FactryBean that are never referenced will not trigger PostProcessAfterInitialization
 	public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
 		for (Extension each : this.extensions) {
-			// 轮询注册扩展点, 是否对需要对Bean进行安装(Extension不安装自身)
+			// Iterate registered extension points; install on the Bean if needed (an Extension does not install itself)
 			if (each.interested().isAssignableFrom(AdvisedFinder.get(bean)) && !this.same(bean, each)) {
 				each.install(bean);
 				Extensions.LOGGER.debug(each + " installed " + bean + " ... ");
@@ -44,7 +44,7 @@ public class Extensions implements BeanPostProcessor {
 	}
 
 	/**
-	 * 扩展点禁止安装自身
+	 * An extension point must not install itself
 	 * 
 	 * @param bean
 	 * @param each

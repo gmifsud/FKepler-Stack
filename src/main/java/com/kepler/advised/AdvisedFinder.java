@@ -17,7 +17,7 @@ public class AdvisedFinder {
 	}
 
 	/**
-	 * 获取指定Bean中指定Annotation
+	 * Get the given annotation from the given bean
 	 * 
 	 * @param bean
 	 * @param clazz
@@ -29,7 +29,7 @@ public class AdvisedFinder {
 	}
 
 	/**
-	 * 递归, 直到获取实际类型
+	 * Recurse until the actual type is reached
 	 * 
 	 * @param bean
 	 * @return

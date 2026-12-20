@@ -20,19 +20,19 @@ import com.kepler.protocol.ResponseInner;
 abstract public class JacksonInner implements ResponseInner {
 
 	/**
-	 * 当解析失败是否提示异常
+	 * Whether to warn when parsing fails
 	 */
 	private static final boolean WARN = PropertiesUtils.get(JacksonInner.class.getName().toLowerCase() + ".warn", true);
 
 	private static final Log LOGGER = LogFactory.getLog(JacksonInner.class);
 
 	/**
-	 * 集合元素
+	 * Collection elements
 	 */
 	private Object[] element;
 
 	/**
-	 * 集合类型
+	 * Collection type
 	 */
 	private Class<?> clazz;
 
@@ -86,7 +86,7 @@ abstract public class JacksonInner implements ResponseInner {
 	}
 
 	/**
-	 * 失败时的默认类型
+	 * Default type on failure
 	 * 
 	 * @return
 	 */

@@ -6,12 +6,12 @@ import com.kepler.host.Host;
 
 /**
  * 
- * @author kim 2015年7月24日
+ * @author kim 2015-07-24
  */
 public interface Transfer extends Serializable {
 
 	/**
-	 * 重置计数
+	 * Reset counters
 	 */
 	public void reset();
 
@@ -28,42 +28,42 @@ public interface Transfer extends Serializable {
 	
 	
 	/**
-	 * 最大耗时
+	 * Maximum elapsed time
 	 * 
 	 * @return
 	 */
 	public long max();
 
 	/**
-	 * 累计数量
+	 * Total count
 	 * 
 	 * @return
 	 */
 	public long total();
 
 	/**
-	 * 超时数量
+	 * Timeout count
 	 * 
 	 * @return
 	 */
 	public long timeout();
 
 	/**
-	 * 异常数量
+	 * Exception count
 	 * 
 	 * @return
 	 */
 	public long exception();
 
 	/**
-	 * 首次收集时间
+	 * First collection time
 	 * 
 	 * @return
 	 */
 	public long timestamp();
 
 	/**
-	 * 是否处于激活状态(需要收集)
+	 * Whether active (needs collecting)
 	 * 
 	 * @return
 	 */

@@ -1,7 +1,7 @@
 package com.kepler;
 
 /**
- * @author kim 2015年12月2日
+ * @author kim 2015-12-02
  */
 public class KeplerSerialException extends KeplerLocalException {
 

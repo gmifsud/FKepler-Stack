@@ -8,12 +8,12 @@ import com.kepler.protocol.Request;
 /**
  * @author kim
  *
- * 2016年3月9日
+ * 2016-03-09
  */
 public interface Reject {
 
 	/**
-	 * 如果请求被拒绝则抛出KeplerValidateException
+	 * Throw KeplerValidateException if the request is rejected
 	 * 
 	 * @param request
 	 * @param address

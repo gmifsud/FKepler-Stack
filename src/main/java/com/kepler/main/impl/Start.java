@@ -20,7 +20,7 @@ import com.kepler.main.Prepare;
 import com.kepler.org.apache.commons.lang.StringUtils;
 
 /**
- * @author kim 2015年7月13日
+ * @author kim 2015-07-13
  */
 public class Start {
 
@@ -28,7 +28,7 @@ public class Start {
 
 	public static void main(String[] args) throws Exception {
 		try {
-			// 加载Prepare
+			// Load Prepare
 			Start.prepare();
 			ClassPathXmlApplicationContext master = new ClassPathXmlApplicationContext(Start.configs());
 			Runtime.getRuntime().addShutdownHook(new Shutdown(master));
@@ -41,7 +41,7 @@ public class Start {
 	}
 
 	/**
-	 * 读取配置文件
+	 * Read configuration files
 	 * 
 	 * @return
 	 * @throws IOException 
@@ -52,11 +52,11 @@ public class Start {
 
 	private static String[] configs(String... append) {
 		List<String> configs = new ArrayList<String>();
-		// 默认启动XML
+		// Default startup XML
 		Start.loading4default(configs);
-		// 加载指定插件
+		// Load specified plugins
 		Start.loading4config(configs);
-		// 加载默认插件
+		// Load default plugins
 		Start.loading4path(configs);
 		Start.LOGGER.warn("Loading configs: " + configs);
 		for (String each : append) {
@@ -66,7 +66,7 @@ public class Start {
 	}
 
 	/**
-	 * 加载核心配置
+	 * Load core configuration
 	 * 
 	 * @param configs
 	 */
@@ -75,7 +75,7 @@ public class Start {
 	}
 
 	/**
-	 * 加载指定插件
+	 * Load specified plugins
 	 * 
 	 * @param configs
 	 */
@@ -88,7 +88,7 @@ public class Start {
 	}
 
 	/**
-	 * 加载默认插件 @author zhangjiehao
+	 * Load default plugins @author zhangjiehao
 	 * 
 	 * @param configs
 	 */
@@ -97,7 +97,7 @@ public class Start {
 		String suffix = System.getProperty("kepler.plugin.suffix", ".xml");
 		for (URL url : URLClassLoader.class.cast(Start.class.getClassLoader()).getURLs()) {
 			File file = new File(url.getFile());
-			// 如果为目录则扫描目录(仅一层, 如WEB-INF)
+			// If a directory, scan it (one level only, e.g. WEB-INF)
 			if (file.isDirectory()) {
 				File[] files = file.listFiles();
 				if (files != null) {
@@ -108,7 +108,7 @@ public class Start {
 					}
 				}
 			} else if (file.getName().endsWith(".jar")) {
-				// 如果为Jar包则扫描
+				// If a JAR, scan it
 				try (JarFile jar = new JarFile(file)) {
 					Enumeration<JarEntry> entries = jar.entries();
 					while (entries.hasMoreElements()) {
@@ -125,7 +125,7 @@ public class Start {
 	}
 
 	/**
-	 * 前置初始化
+	 * Pre-initialisation
 	 *
 	 * @throws Exception
 	 */
@@ -138,7 +138,7 @@ public class Start {
 	}
 
 	/**
-	 * Hold主线程
+	 * Hold the main thread
 	 *
 	 * @param context
 	 *
@@ -155,7 +155,7 @@ public class Start {
 	/**
 	 * Shutdowo hook
 	 *
-	 * @author kim 2016年1月11日
+	 * @author kim 2016-01-11
 	 */
 	private static class Shutdown extends Thread {
 
@@ -169,16 +169,16 @@ public class Start {
 		@Override
 		public void run() {
 			synchronized (this.context) {
-				// 服务降级
+				// Service degradation
 				this.demote();
-				// 先关闭后唤醒
+				// Close first, then wake up
 				this.context.close();
 				this.context.notifyAll();
 			}
 		}
 
 		private void demote() {
-			// 等待间隔
+			// Wait interval
 			int waiting = PropertiesUtils.get(Start.class.getName().toLowerCase() + ".demote_waiting", 500);
 			try {
 				for (Demotion each : this.context.getBeansOfType(Demotion.class).values()) {

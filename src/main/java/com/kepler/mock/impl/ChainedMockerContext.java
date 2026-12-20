@@ -11,9 +11,9 @@ import com.kepler.mock.MockerContext;
 import com.kepler.service.Service;
 
 /**
- * MockerContext链
+ * MockerContext chain
  * 
- * @author longyaokun 2016年8月17日
+ * @author longyaokun 2016-08-17
  */
 public class ChainedMockerContext implements Extension, MockerContext {
 
@@ -25,7 +25,7 @@ public class ChainedMockerContext implements Extension, MockerContext {
 	public Extension install(Object instance) {
 		MockerContext mockerContext = MockerContext.class.cast(instance);
 		this.context.add(mockerContext);
-		// 每次加载触发重排序
+		// Re-sort on every install
 		Collections.sort(this.context, this.comparator);
 		return this;
 	}

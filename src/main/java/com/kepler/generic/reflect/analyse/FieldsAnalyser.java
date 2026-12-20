@@ -3,7 +3,7 @@ package com.kepler.generic.reflect.analyse;
 import java.lang.reflect.Method;
 
 /**
- * Fields分析器
+ * Fields analyser
  * 
  * @author KimShen
  *
@@ -11,7 +11,7 @@ import java.lang.reflect.Method;
 public interface FieldsAnalyser {
 
 	/**
-	 * 获取Class相关的Fields
+	 * Get the Fields for a Class
 	 * 
 	 * @param clazz
 	 * @return
@@ -19,7 +19,7 @@ public interface FieldsAnalyser {
 	public Fields get(Class<?> clazz);
 
 	/**
-	 * 获取Method相关的Feidls集合
+	 * Get the Fields array for a Method
 	 * 
 	 * @param method
 	 * @return
@@ -27,7 +27,7 @@ public interface FieldsAnalyser {
 	public Fields[] get(Method method);
 
 	/**
-	 * 获取Class和扩展相关的Fields
+	 * Get the Fields for a Class and extension
 	 * 
 	 * @param clazz
 	 * @param extension

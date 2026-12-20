@@ -12,7 +12,7 @@ import com.kepler.org.apache.commons.lang.reflect.MethodUtils;
 import com.kepler.trace.Trace;
 
 /**
- * Trace上下文
+ * Trace context
  * 
  * @author KimShen
  *
@@ -20,7 +20,7 @@ import com.kepler.trace.Trace;
 public class TraceContext {
 
 	/**
-	 * 是否开启Log4j.MDC
+	 * Whether Log4j.MDC is enabled
 	 */
 	private static final boolean MDC = PropertiesUtils.get(TraceContext.class.getName().toLowerCase() + ".log4j_mdc", false);
 
@@ -32,7 +32,7 @@ public class TraceContext {
 	private static Class<?> CLASS;
 
 	static {
-		// 加载Log4j.MDC
+		// Load Log4j.MDC
 		if (TraceContext.MDC) {
 			try {
 				TraceContext.CLASS = Class.forName("org.apache.log4j.MDC");
@@ -43,10 +43,10 @@ public class TraceContext {
 	}
 
 	/**
-	 * 创建Trace
+	 * Create a Trace
 	 * 
-	 * @param headers 当前上下文
-	 * @return 创建后的Trace
+	 * @param headers current context
+	 * @return the created Trace
 	 */
 	private static String trace(String trace) {
 		Headers headers = TraceContext.getHeaders();
@@ -65,12 +65,12 @@ public class TraceContext {
 	}
 
 	/**
-	 * 尝试从上下文获取Headers
+	 * Try to get the Headers from the context
 	 * 
 	 * @return
 	 */
 	private static Headers getHeaders() {
-		// 如果作为服务并且上游系统未开启Header则Header可能为Null
+		// When acting as a service and the upstream system has Headers disabled, Headers may be null
 		Headers headers = ThreadHeaders.HEADERS.get();
 		if (headers == null) {
 			ThreadHeaders.HEADERS.set(headers = new LazyHeaders());
@@ -117,21 +117,21 @@ public class TraceContext {
 
 	public static String getTraceOnCreate(String trace) {
 		String trace_selected = TraceContext.getTrace();
-		// 已存在Trace则返回
+		// Return the Trace if one already exists
 		if (!StringUtils.isEmpty(trace_selected)) {
 			return trace_selected;
 		}
-		// 不存在Trace则使用指定Trace或UUID
+		// Otherwise use the given Trace or a UUID
 		return TraceContext.trace(!StringUtils.isEmpty(trace) ? trace : UUID.randomUUID().toString());
 	}
 
 	/**
-	 * 释放上下文相关Trace(将导致之后的调用Trace中断)
+	 * Release the Trace in the context (subsequent calls will break the trace chain)
 	 * 
 	 * @return
 	 */
 	public static void release() {
-		// 如果从服务端传递的Header并且未开启则可能为Null
+		// Headers passed from the server side may be null if disabled
 		Headers headers = ThreadHeaders.HEADERS.get();
 		if (headers != null) {
 			headers.delete(Trace.SPAN);

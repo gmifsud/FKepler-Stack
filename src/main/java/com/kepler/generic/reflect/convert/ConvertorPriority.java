@@ -15,7 +15,7 @@ public enum ConvertorPriority {
 	}
 
 	/**
-	 * 获取优先级
+	 * Get the priority
 	 * 
 	 * @return
 	 */

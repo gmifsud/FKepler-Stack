@@ -1,9 +1,9 @@
 package com.kepler.main;
 
 /**
- * 降级
+ * Degradation
  * 
- * @author kim 2015年12月14日
+ * @author kim 2015-12-14
  */
 public interface Demotion {
 

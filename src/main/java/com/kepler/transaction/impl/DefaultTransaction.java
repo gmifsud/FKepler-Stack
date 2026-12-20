@@ -29,44 +29,44 @@ import com.kepler.transaction.Transaction;
 public class DefaultTransaction implements Transaction, ApplicationContextAware {
 
 	/**
-	 * 回滚延迟加权
+	 * Rollback delay increment per retry
 	 */
 	private static final int INTERVAL_ADJUST = PropertiesUtils.get(DefaultTransaction.class.getName().toLowerCase() + ".interval_adjust", 100);
 
 	/**
-	 * 回滚延迟加权上限
+	 * Cap on the rollback delay increment multiplier
 	 */
 	private static final int INTERVAL_MAX = PropertiesUtils.get(DefaultTransaction.class.getName().toLowerCase() + ".interval_max", 10);
 
 	/**
-	 * 回滚尝试上限
+	 * Maximum rollback attempts
 	 */
 	private static final int DELAY_TIMES = PropertiesUtils.get(DefaultTransaction.class.getName().toLowerCase() + ".delay_times", Integer.MAX_VALUE);
 
 	/**
-	 * 回滚队列上限
+	 * Maximum rollback queue size
 	 */
 	private static final int DELAY_MAX = PropertiesUtils.get(DefaultTransaction.class.getName().toLowerCase() + ".delay_max", Integer.MAX_VALUE);
 
 	/**
-	 * 回滚队列延迟
+	 * Rollback queue delay
 	 */
 	private static final int DELAY_INTERVAL = PropertiesUtils.get(DefaultTransaction.class.getName().toLowerCase() + ".delay_interval", 500);
 
 	/**
-	 * 是否激活事务回滚
+	 * Whether transaction rollback is enabled
 	 */
 	private static final boolean ACTIVED = PropertiesUtils.get(DefaultTransaction.class.getName().toLowerCase() + ".actived", false);
 
 	/**
-	 * 回滚线程数量
+	 * Number of rollback threads
 	 */
 	private static final int THREAD = PropertiesUtils.get(DefaultTransaction.class.getName().toLowerCase() + ".thread", 1);
 
 	private static final Log LOGGER = LogFactory.getLog(DefaultTransaction.class);
 
 	/**
-	 * 内置用于回滚延迟队列
+	 * Built-in delay queue for rollback
 	 */
 	private final BlockingQueue<DelayRollback> queue = new DelayQueue<DelayRollback>();
 
@@ -77,7 +77,7 @@ public class DefaultTransaction implements Transaction, ApplicationContextAware 
 	private final HeadersContext headers;
 
 	/**
-	 * 用于持久化事务请求
+	 * Used to persist transaction requests
 	 */
 	private final Persistent persistent;
 
@@ -100,11 +100,11 @@ public class DefaultTransaction implements Transaction, ApplicationContextAware 
 	public void init() {
 		if (DefaultTransaction.ACTIVED) {
 			DefaultTransaction.LOGGER.info("Init rollback threads: " + DefaultTransaction.THREAD + " ... ");
-			// 用于延迟处理
+			// For delayed processing
 			for (int index = 0; index < DefaultTransaction.THREAD; index++) {
 				this.executor.execute(new Rollback());
 			}
-			// 用于任务恢复
+			// For task recovery
 			this.executor.execute(new Restore());
 		}
 	}
@@ -115,57 +115,57 @@ public class DefaultTransaction implements Transaction, ApplicationContextAware 
 
 	public Object commit(Request request, Invoker invoker) throws Exception {
 		try {
-			// 追加Guid
+			// Attach the Guid
 			Guid.set(request.uuid());
-			// 复制Header并持久事务
+			// Copy the Headers and persist the transaction
 			this.persistent.persist(request.headers(new LazyHeaders(this.headers.get())));
-			// 执行事务
+			// Execute the transaction
 			Object response = invoker.invoke(request.uuid(), request.args());
-			// 释放事务
+			// Release the transaction
 			this.persistent.release(request.uuid());
 			return response;
 		} catch (Throwable e) {
 			DefaultTransaction.LOGGER.error(e.getMessage(), e);
-			// 如果激活回滚则执行失败则回滚事务
+			// If rollback is enabled, roll back the transaction on failure
 			if (DefaultTransaction.ACTIVED) {
 				this.rollback(request);
 			}
 			throw e;
 		} finally {
-			// 释放Guid
+			// Release the Guid
 			Guid.release();
 		}
 	}
 
 	/**
-	 * 加入回滚任务队列
+	 * Add to the rollback task queue
 	 * 
 	 * @param request
 	 */
 	private void rollback(Request request) {
 		try {
-			// 如果延迟队列允许处理该任务
+			// If the delay queue accepts this task
 			if (this.allowed(request.uuid())) {
-				// 对于失败的事务推送至延迟回滚队列
+				// Push the failed transaction onto the delayed rollback queue
 				this.queue.put(new DelayRollback(request));
 			}
 		} catch (Throwable e) {
-			// 如无法推送至延迟回滚队列则仅下次重启时才会读取持久化事务进行回滚
+			// If it cannot be pushed onto the delayed rollback queue, the persisted transaction is only read and rolled back on the next restart
 			DefaultTransaction.LOGGER.error(e.getMessage(), e);
 		}
 	}
 
 	/**
-	 * 是否允许提交至延迟回滚队列
+	 * Whether submission to the delayed rollback queue is allowed
 	 * 
 	 * @param uuid 
 	 * @return
 	 */
 	private boolean allowed(String uuid) {
 		boolean allowed = this.threshold.incrementAndGet() <= DefaultTransaction.DELAY_MAX;
-		// 如果拒绝加入延迟队列则记录日志
+		// Log if admission to the delay queue is refused
 		if (!allowed) {
-			// 回滚计数器
+			// Revert the counter
 			this.threshold.decrementAndGet();
 			DefaultTransaction.LOGGER.warn("Delay queue not allowed this request: " + uuid + " ... ");
 		}
@@ -173,7 +173,7 @@ public class DefaultTransaction implements Transaction, ApplicationContextAware 
 	}
 
 	/**
-	 * 延迟回滚任务
+	 * Delayed rollback task
 	 * 
 	 * @author KimShen
 	 *
@@ -183,29 +183,29 @@ public class DefaultTransaction implements Transaction, ApplicationContextAware 
 		private final Request request;
 
 		/**
-		 * 当前时间 + delay时间
+		 * Current time + delay
 		 */
 		private long deadline;
 
 		/**
-		 * 重试次数
+		 * Retry count
 		 */
 		private int tries;
 
 		private DelayRollback(Request request) {
 			super();
 			this.request = request;
-			//初始化
+			//Initialise
 			this.prepare();
 		}
 
 		/**
-		 * 延迟回滚任务准备, 包括重置延迟时间和增加内置请求次数日志
+		 * Prepare the delayed rollback task: reset the delay, increment the internal retry count and log it
 		 * 
 		 * @return
 		 */
 		public DelayRollback prepare() {
-			// 计算重试次数相关的额外延迟
+			// Compute the extra delay based on the retry count
 			long extend = Math.min(this.tries, DefaultTransaction.INTERVAL_MAX) * DefaultTransaction.INTERVAL_ADJUST;
 			DefaultTransaction.LOGGER.info("Rollback for " + this.request.location() + ", retry " + this.tries + " times and extend " + extend + " ms ... ");
 			this.deadline = extend + TimeUnit.MILLISECONDS.convert(DefaultTransaction.DELAY_INTERVAL, TimeUnit.MILLISECONDS) + System.currentTimeMillis();
@@ -222,38 +222,38 @@ public class DefaultTransaction implements Transaction, ApplicationContextAware 
 		}
 
 		/**
-		 * 执行回滚
+		 * Execute the rollback
 		 * 
-		 * @return 如果回滚成功则返回True
+		 * @return True if the rollback succeeded
 		 */
 		public boolean rollback() {
 			try {
 				Guid.set(this.request.uuid());
-				// 重置Headers
+				// Reset the Headers
 				DefaultTransaction.this.headers.set(this.request.headers());
 				Object service = DefaultTransaction.this.context.getBean(this.request.location().clazz());
-				// 如果为Invoker则执行Invoker, 否则执行特定Class
+				// If it is an Invoker, call the Invoker; otherwise call the specific Class
 				if (Invoker.class.isAssignableFrom(service.getClass())) {
 					Invoker.class.cast(service).invoke(this.request.uuid(), this.request.args());
 				} else {
 					MethodUtils.invokeMethod(service, this.request.location().method(), this.request.args());
 				}
-				// 回滚成功并且删除持久化文件才表示成功
+				// Success only if the rollback succeeds and the persisted file is deleted
 				DefaultTransaction.this.persistent.release(this.request.uuid());
 				return true;
 			} catch (Throwable e) {
-				// 回滚失败
+				// Rollback failed
 				DefaultTransaction.LOGGER.error("UUID: " + this.request.uuid() + " message: " + e.getMessage(), e);
 				return false;
 			} finally {
 				Guid.release();
-				// 删除Headers
+				// Delete the Headers
 				DefaultTransaction.this.headers.release();
 			}
 		}
 
 		/**
-		 * 获取UUID
+		 * Get the UUID
 		 * 
 		 * @return
 		 */
@@ -262,12 +262,12 @@ public class DefaultTransaction implements Transaction, ApplicationContextAware 
 		}
 
 		/**
-		 * 是否终止回滚
+		 * Whether to abort the rollback
 		 * 
 		 * @return
 		 */
 		public boolean terminate() {
-			// 尝试次数大于上线则终止
+			// Abort once the attempt count reaches the limit
 			boolean terminate = this.tries >= DefaultTransaction.DELAY_TIMES;
 			if (terminate) {
 				DefaultTransaction.LOGGER.warn("Request: " + this.request.uuid() + " will be terminated ... ");
@@ -277,7 +277,7 @@ public class DefaultTransaction implements Transaction, ApplicationContextAware 
 	}
 
 	/**
-	 * 延迟回滚执行器
+	 * Delayed rollback executor
 	 * 
 	 * @author KimShen
 	 *
@@ -288,11 +288,11 @@ public class DefaultTransaction implements Transaction, ApplicationContextAware 
 		public void run() {
 			while (!DefaultTransaction.this.shutdown) {
 				try {
-					// 如果延迟回滚任务再次失败则重置后推送至等待队列
+					// If the delayed rollback task fails again, reset it and push it back onto the waiting queue
 					DelayRollback rollback = DefaultTransaction.this.queue.take();
-					// 减少阈值计数
+					// Decrement the threshold counter
 					DefaultTransaction.this.threshold.decrementAndGet();
-					// 尝试回滚, 如果失败并且允许允许继续尝试,则计算是否允许加入延迟回滚队列. 如果允许则放入延迟回滚队列
+					// Try the rollback; if it fails and further attempts are allowed, check whether it may rejoin the delayed rollback queue, and if so requeue it
 					if (!rollback.rollback() && !rollback.terminate() && DefaultTransaction.this.allowed(rollback.uuid())) {
 						DefaultTransaction.this.queue.offer(rollback.prepare());
 					}
@@ -305,7 +305,7 @@ public class DefaultTransaction implements Transaction, ApplicationContextAware 
 	}
 
 	/**
-	 * 任务恢复执行器
+	 * Task recovery executor
 	 * 
 	 * @author KimShen
 	 *

@@ -1,7 +1,7 @@
 package com.kepler;
 
 /**
- * @author kim 2015年11月6日
+ * @author kim 2015-11-06
  */
 public class KeplerTimeoutException extends KeplerRemoteException {
 

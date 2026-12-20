@@ -1,9 +1,9 @@
 package com.kepler;
 
 /**
- * 异步请求相关错误
+ * Asynchronous request error
  * 
- * @author kim 2015年8月28日
+ * @author kim 2015-08-28
  */
 public class KeplerAsyncException extends KeplerLocalException {
 

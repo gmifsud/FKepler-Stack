@@ -3,7 +3,7 @@ package com.kepler.host;
 import java.util.List;
 
 /**
- * @author kim 2015年7月9日
+ * @author kim 2015-07-09
  */
 public interface Hosts {
 
@@ -18,7 +18,7 @@ public interface Hosts {
 	public boolean ban(Host host);
 
 	/**
-	 * 是否包含指定主机
+	 * Whether the given host is contained
 	 * 
 	 * @param host
 	 * @return
@@ -26,20 +26,20 @@ public interface Hosts {
 	public boolean contain(Host host);
 
 	/**
-	 * 获取默认主机集合
+	 * Get the default host list
 	 * @return
 	 */
 	public List<Host> main();
 
 	/**
-	 * 获取指定标签主机集合
+	 * Get the hosts for the given tag
 	 * @param tag
 	 * @return
 	 */
 	public List<Host> tags(String tag);
 	
 	/**
-	 * 获取指定状态的主机
+	 * Get the hosts in the given state
 	 * 
 	 * @param state
 	 * @return
@@ -47,7 +47,7 @@ public interface Hosts {
 	public List<Host> select(HostState state);
 
 	/**
-	 * 获取指定地址的主机
+	 * Get the host at the given address
 	 * 
 	 * @param address
 	 * @return

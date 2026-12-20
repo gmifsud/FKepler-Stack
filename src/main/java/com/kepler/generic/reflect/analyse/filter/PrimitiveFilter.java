@@ -3,7 +3,7 @@ package com.kepler.generic.reflect.analyse.filter;
 import com.kepler.generic.reflect.analyse.FieldsFilter;
 
 /**
- * 内置类,原生类,枚举类过滤
+ * Filter for built-in, primitive and enum classes
  * 
  * @author KimShen
  *

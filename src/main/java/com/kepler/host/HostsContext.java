@@ -5,33 +5,33 @@ import java.util.Map;
 import com.kepler.service.Service;
 
 /**
- * @author kim 2015年7月9日
+ * @author kim 2015-07-09
  */
 public interface HostsContext {
 
 	/**
-	 * 对所有Hosts进行Ban操作(指定Host所有服务均离线)
+	 * Ban the given Host across all Hosts (all its services go offline)
 	 * 
 	 * @param host
 	 */
 	public void ban(Host host);
 
 	/**
-	 * 对所有Hosts进行Active操作(指定Host所有服务均可用)
+	 * Activate the given Host across all Hosts (all its services become available)
 	 * 
 	 * @param host
 	 */
 	public void active(Host host);
 
 	/**
-	 * 仅移除路由, 并不中断连接
+	 * Remove routing only; the connection is not closed
 	 * 
 	 * @param host
 	 */
 	public void remove(Host host, Service service);
 
 	/**
-	 * 获取指定Service的Hosts, 不存在则创建
+	 * Get the Hosts for the given Service, creating them if absent
 	 * 
 	 * @param service
 	 * @return

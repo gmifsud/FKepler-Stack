@@ -20,22 +20,22 @@ import com.kepler.connection.impl.DefaultServer;
 import com.kepler.main.Pid;
 
 /**
- * @author kim 2015年7月15日
+ * @author kim 2015-07-15
  */
 public class StartPID implements Pid, BeanPostProcessor, ApplicationListener<ContextRefreshedEvent> {
 
 	/**
-	 * PID文件前缀
+	 * PID file prefix
 	 */
 	private static final String PREFIX = PropertiesUtils.get(StartPID.class.getName().toLowerCase() + ".file", "kepler") + "_";
 
 	/**
-	 * 是否禁止相同目录多次启动
+	 * Whether to forbid multiple starts from the same directory
 	 */
 	private static final boolean CONFLICT = PropertiesUtils.get(StartPID.class.getName().toLowerCase() + ".conflict", false);
 
 	/**
-	 * 是否强制生成PID文件(如Client)
+	 * Whether to force PID file creation (e.g. for Client)
 	 */
 	private static final boolean FORCE = PropertiesUtils.get(StartPID.class.getName().toLowerCase() + ".force", false);
 
@@ -47,7 +47,7 @@ public class StartPID implements Pid, BeanPostProcessor, ApplicationListener<Con
 
 	public StartPID() throws Exception {
 		super();
-		// 获取PID并创建文件
+		// Get PID and create file
 		this.pid = ManagementFactory.getRuntimeMXBean().getName().split("@")[0];
 		this.file = this.conflict(new File(StartPID.PREFIX + this.pid + ".pid"));
 		this.file.deleteOnExit();
@@ -55,7 +55,7 @@ public class StartPID implements Pid, BeanPostProcessor, ApplicationListener<Con
 
 	private File conflict(File pid) {
 		StartPID.LOGGER.info("PID path: " + pid.getAbsolutePath());
-		// 是否已存在启动的进程
+		// Whether a started process already exists
 		String[] pids = pid.getAbsoluteFile().getParentFile().list();
 		if (pids != null) {
 			for (String each : pids) {
@@ -93,7 +93,7 @@ public class StartPID implements Pid, BeanPostProcessor, ApplicationListener<Con
 		return bean;
 	}
 
-	// Double check, 如果指定Force则Client也将创建PID File
+	// Double check, if Force is set, Client also creates the PID File
 	public void onApplicationEvent(ContextRefreshedEvent event) {
 		if (StartPID.FORCE && !this.file.exists()) {
 			this.create();

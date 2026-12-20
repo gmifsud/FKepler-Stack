@@ -18,7 +18,7 @@ public class WrapOutputStream extends OutputStream {
 	}
 
 	/**
-	 * 安全性校验
+	 * Bounds check
 	 * 
 	 * @param dest
 	 * @param offset
@@ -59,7 +59,7 @@ public class WrapOutputStream extends OutputStream {
 	}
 
 	/**
-	 * 写入完毕, 回调写入信息
+	 * Writing finished: report the written size to the estimator
 	 * 
 	 * @param estimate
 	 * @return

@@ -20,7 +20,7 @@ import com.kepler.quality.Quality;
 public class DefaultQuality implements Quality, Runnable {
 
 	/**
-	 * 队列长度
+	 * Queue length
 	 */
 	private static final int QUEUE_SIZE = PropertiesUtils.get(DefaultQuality.class.getName().toLowerCase() + ".queue_size", Short.MAX_VALUE);
 
@@ -29,22 +29,22 @@ public class DefaultQuality implements Quality, Runnable {
 	private static final Log LOGGER = LogFactory.getLog(DefaultQuality.class);
 
 	/**
-	 * 等待队列
+	 * Waiting queue
 	 */
 	private final BlockingQueue<Long> waitings = new ArrayBlockingQueue<Long>(DefaultQuality.QUEUE_SIZE);
 
 	/**
-	 * 熔断
+	 * Circuit breaking
 	 */
 	private final AtomicLong breaking = new AtomicLong();
 
 	/**
-	 * 降级
+	 * Degradation
 	 */
 	private final AtomicLong demoting = new AtomicLong();
 
 	/**
-	 * 闲置断开
+	 * Idle disconnects
 	 */
 	private final AtomicLong idle = new AtomicLong();
 
@@ -53,7 +53,7 @@ public class DefaultQuality implements Quality, Runnable {
 	volatile private boolean shutdown;
 
 	/**
-	 * 最大等待
+	 * Maximum wait
 	 */
 	volatile private long waiting;
 
@@ -66,7 +66,7 @@ public class DefaultQuality implements Quality, Runnable {
 	 * For Spring
 	 */
 	public void init() {
-		// 单线程操作
+		// Single-threaded operation
 		this.threads.execute(this);
 	}
 
@@ -102,7 +102,7 @@ public class DefaultQuality implements Quality, Runnable {
 	public void waiting(long waiting) {
 		if (StatusTask.ENABLED) {
 			if (!this.waitings.offer(waiting)) {
-				// 插入失败提示
+				// Warn on insert failure
 				DefaultQuality.LOGGER.warn("Collect waiting failed: " + waiting);
 			}
 		}
@@ -137,7 +137,7 @@ public class DefaultQuality implements Quality, Runnable {
 		while (!this.shutdown) {
 			try {
 				Long waiting = this.waitings.poll(DefaultQuality.INTERVAL, TimeUnit.MILLISECONDS);
-				// 存在且大于当前等待
+				// Present and greater than the current wait
 				if (waiting != null && (waiting > this.waiting)) {
 					this.waiting = waiting;
 				}

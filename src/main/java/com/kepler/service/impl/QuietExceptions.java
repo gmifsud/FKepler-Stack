@@ -25,12 +25,12 @@ import com.kepler.service.Service;
 import com.kepler.trace.Trace;
 
 /**
- * @author kim 2015年12月15日
+ * @author kim 2015-12-15
  */
 public class QuietExceptions implements Quiet, Imported, Exported {
 
 	/**
-	 * 是否对静默异常本地提示
+	 * Whether to log quiet exceptions locally
 	 */
 	private static final boolean WARNING = PropertiesUtils.get(QuietExceptions.class.getName().toLowerCase() + ".warning", false);
 
@@ -48,17 +48,17 @@ public class QuietExceptions implements Quiet, Imported, Exported {
 	}
 
 	/**
-	 * 提取Service中所有Method对应静默
+	 * Extract the quiet exceptions for every method of the service
 	 * 
 	 * @param service
 	 * @throws Exception
 	 */
 	private void install(Service service) throws Exception {
 		try {
-			// 获取对应Method
+			// Get the QuietMethods for the service
 			QuietMethods methods = this.methods(this.quiets, service);
 			for (Method each : Service.clazz(service).getMethods()) {
-				// 标记@QuietMethod则注册静默异常集合
+				// Register the quiet exception set for methods annotated with @QuietMethod
 				QuietMethod method = AnnotationUtils.findAnnotation(each, QuietMethod.class);
 				methods.put(each, method != null ? Arrays.asList(method.quiet()) : QuietExceptions.EMPTY);
 			}
@@ -68,7 +68,7 @@ public class QuietExceptions implements Quiet, Imported, Exported {
 	}
 
 	/**
-	 * 获取服务对应QuietMethods
+	 * Get the QuietMethods for the service
 	 * 
 	 * @param service
 	 * @return
@@ -77,7 +77,7 @@ public class QuietExceptions implements Quiet, Imported, Exported {
 		QuietMethods methods = quiets.get(service);
 		// Create if null
 		methods = methods != null ? methods : new QuietMethods();
-		// 回写
+		// Write back
 		quiets.put(service, methods);
 		return methods;
 	}
@@ -102,12 +102,12 @@ public class QuietExceptions implements Quiet, Imported, Exported {
 
 	public boolean quiet(Request request, Method method, Class<? extends Throwable> throwable) {
 		try {
-			// Guard case, 静默标记异常
+			// Guard case, exception annotated as quiet
 			if (AnnotationUtils.findAnnotation(throwable, QuietThrowable.class) != null) {
 				return true;
 			}
 			QuietMethods methods = this.quiets.get(request.service());
-			// 如果可以获取QuietMethods(非泛化)并且可以获取实际方法则尝试从QuietMethods解析, 如果QuietMethods或实际方法任一无法获得则尝试解析异常
+			// If both QuietMethods (non-generic) and the actual method are available, resolve via QuietMethods; if either is unavailable, fall back to the exception itself
 			return (methods != null && method != null) ? methods.exceptions(method).contains(throwable) : false;
 		} catch (Exception e) {
 			QuietExceptions.LOGGER.debug(e.getMessage(), e);
@@ -130,10 +130,10 @@ public class QuietExceptions implements Quiet, Imported, Exported {
 		String message = "[trace=" + request.get(Trace.TRACE) + "][message=" + actual.getMessage() + "]";
 		boolean quiet = this.quiet(request, method, actual.getClass());
 		if (!quiet) {
-			// 非静默异常输出ERROR
+			// Non-quiet exceptions are logged at ERROR
 			QuietExceptions.LOGGER.error(message, actual);
 		} else {
-			// 静默异常根据配置输出WARN(默认关闭)
+			// Quiet exceptions are logged at WARN if configured (off by default)
 			if (QuietExceptions.WARNING) {
 				QuietExceptions.LOGGER.warn(message, actual);
 			}
@@ -146,10 +146,10 @@ public class QuietExceptions implements Quiet, Imported, Exported {
 		String message = "[trace=" + request.get(Trace.TRACE) + "][message=" + actual.getMessage() + "]";
 		boolean quiet = this.quiet(request, actual.getClass());
 		if (!quiet) {
-			// 非静默异常输出ERROR
+			// Non-quiet exceptions are logged at ERROR
 			QuietExceptions.LOGGER.error(message, actual);
 		} else {
-			// 静默异常根据配置输出WARN(默认关闭)
+			// Quiet exceptions are logged at WARN if configured (off by default)
 			if (QuietExceptions.WARNING) {
 				QuietExceptions.LOGGER.warn(message, actual);
 			}
@@ -162,7 +162,7 @@ public class QuietExceptions implements Quiet, Imported, Exported {
 		private final Map<Method, List<Class<? extends Throwable>>> quiet = new HashMap<Method, List<Class<? extends Throwable>>>();
 
 		/**
-		 * Method -> 对应静默异常
+		 * Method -> its quiet exceptions
 		 * 
 		 * @param method
 		 * @param throwables

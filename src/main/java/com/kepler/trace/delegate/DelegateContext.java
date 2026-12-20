@@ -19,7 +19,7 @@ public class DelegateContext {
 	}
 
 	/**
-	 * 为上下文线程添加Trace
+	 * Attach the Trace to the context thread
 	 * 
 	 * @param point
 	 * @return
@@ -27,11 +27,11 @@ public class DelegateContext {
 	 */
 	public Object process(ProceedingJoinPoint point) throws Throwable {
 		try {
-			// 加载Trace
+			// Load the Trace
 			TraceContext.getTraceOnCreate(this.generator.toString(this.generator.generate()));
 			return point.proceed(point.getArgs());
 		} finally {
-			// 释放Trace
+			// Release the Trace
 			TraceContext.release();
 		}
 	}

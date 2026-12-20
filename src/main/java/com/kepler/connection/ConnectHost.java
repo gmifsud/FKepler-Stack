@@ -5,9 +5,9 @@ import java.util.concurrent.Delayed;
 import com.kepler.host.Host;
 
 /**
- * 延迟重连Host
+ * Host awaiting delayed reconnect
  * 
- * @author kim 2015年7月11日
+ * @author kim 2015-07-11
  */
 public interface ConnectHost extends Delayed {
 

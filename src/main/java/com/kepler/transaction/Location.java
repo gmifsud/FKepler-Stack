@@ -3,7 +3,7 @@ package com.kepler.transaction;
 import java.io.Serializable;
 
 /**
- * 回滚位置
+ * Rollback location
  * 
  * @author KimShen
  *
@@ -11,14 +11,14 @@ import java.io.Serializable;
 public interface Location extends Serializable {
 
 	/**
-	 * 指定方法
+	 * Target method
 	 * 
 	 * @return
 	 */
 	public String method();
 
 	/**
-	 * 指定处理类
+	 * Target handler class
 	 * 
 	 * @return
 	 */

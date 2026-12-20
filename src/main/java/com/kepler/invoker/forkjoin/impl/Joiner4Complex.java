@@ -6,7 +6,7 @@ import java.util.Map;
 import com.kepler.invoker.forkjoin.Joiner;
 
 /**
- * @author kim 2016年1月16日
+ * @author kim 2016-01-16
  */
 public class Joiner4Complex implements Joiner {
 
@@ -26,11 +26,11 @@ public class Joiner4Complex implements Joiner {
 
 	@Override
 	public Object join(Object current, Object joined) {
-		// Guard case, 如果Joined结果为Null则不做处理
+		// Guard case, if Joined result is Null, do nothing
 		if (joined == null) {
 			return current;
 		}
-		// 如果为Collection类型则调用Add, 否则调用Put. 如果Current为Null则直接返回新值
+		// If a Collection, call Add, otherwise Put. If Current is Null, return the new value directly
 		return current != null ? Collection.class.isAssignableFrom(joined.getClass()) ? this.add(current, joined) : this.put(current, joined) : joined;
 	}
 

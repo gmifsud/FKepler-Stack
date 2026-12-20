@@ -13,7 +13,7 @@ import com.kepler.header.Headers;
 public class UserContext {
 
 	/**
-	 * 传递时Header.key
+	 * Header.key used for propagation
 	 */
 	private static final String KEY = PropertiesUtils.get(UserContext.class.getName().toLowerCase() + ".key", "user");
 
@@ -22,7 +22,7 @@ public class UserContext {
 	private static final Log LOGGER = LogFactory.getLog(UserContext.class);
 
 	public static String get() {
-		// 如果上下文不存在用户信息则使用DEF
+		// Use DEF if the context holds no user info
 		return UserContext.get(UserContext.DEF);
 	}
 
@@ -33,7 +33,7 @@ public class UserContext {
 
 	public static void set(String user) {
 		Headers headers = ThreadHeaders.HEADERS.get();
-		// 上下文存在Headers则指定用户
+		// Set the user if the context has Headers
 		if (headers != null) {
 			headers.put(UserContext.KEY, user);
 		} else {

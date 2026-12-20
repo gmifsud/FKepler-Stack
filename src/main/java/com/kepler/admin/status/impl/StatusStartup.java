@@ -16,9 +16,9 @@ import com.kepler.admin.status.Status;
 import com.kepler.config.PropertiesUtils;
 
 /**
- * 启动信息收集
+ * Collects startup information
  * 
- * @author kim 2016年1月2日
+ * @author kim 2016-01-02
  */
 public class StatusStartup implements Status {
 
@@ -38,7 +38,7 @@ public class StatusStartup implements Status {
 	}
 
 	/**
-	 * GC策略收集
+	 * Collect GC policy
 	 */
 	private void init4gc() {
 		List<GarbageCollectorMXBean> collectors = ManagementFactory.getGarbageCollectorMXBeans();
@@ -50,19 +50,19 @@ public class StatusStartup implements Status {
 	}
 
 	/**
-	 * 应用信息收集
+	 * Collect application information
 	 */
 	private void init4app() {
-		// 启动路径
+		// Startup path
 		this.status.put("app_path", new File("").getAbsolutePath());
-		// 启动时间
+		// Startup time
 		this.status.put("app_uptime", ManagementFactory.getRuntimeMXBean().getUptime());
-		// 启动参数
+		// Startup arguments
 		this.status.put("app_arguments", ManagementFactory.getRuntimeMXBean().getInputArguments().toString());
 	}
 
 	/**
-	 * 环境信息收集
+	 * Collect environment information
 	 */
 	private void init4env() {
 		RuntimeMXBean runtime = ManagementFactory.getRuntimeMXBean();
@@ -74,7 +74,7 @@ public class StatusStartup implements Status {
 	}
 
 	/**
-	 * 内存信息收集
+	 * Collect memory information
 	 */
 	private void init4memory() {
 		MemoryMXBean memory = ManagementFactory.getMemoryMXBean();
@@ -87,7 +87,7 @@ public class StatusStartup implements Status {
 	}
 
 	/**
-	 * 系统信息收集
+	 * Collect system information
 	 */
 	private void init4system() {
 		OperatingSystemMXBean system = ManagementFactory.getOperatingSystemMXBean();
@@ -98,16 +98,16 @@ public class StatusStartup implements Status {
 	}
 
 	/**
-	 * 框架信息收集
+	 * Collect framework information
 	 */
 	private void init4kepler() {
-		// 常规配置路径
+		// Standard config path
 		this.status.put("kepler_path_config", PropertiesUtils.FILE_CONFIG);
-		// 动态配置路径
+		// Dynamic config path
 		this.status.put("kepler_path_dynamic", PropertiesUtils.FILE_DYNAMIC);
-		// 版本配置路径
+		// Version config path
 		this.status.put("kepler_path_version", PropertiesUtils.FILE_VERSION);
-		// 框架版本
+		// Framework version
 		this.status.put("kepler_version", PropertiesUtils.get("kepler.version"));
 	}
 

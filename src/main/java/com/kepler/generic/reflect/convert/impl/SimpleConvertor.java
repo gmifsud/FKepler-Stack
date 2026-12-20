@@ -14,20 +14,20 @@ public abstract class SimpleConvertor implements Convertor {
 
 	@Override
 	public Object convert(Object source, Class<?> expect, Class<?>[] extension, FieldsAnalyser analyser) throws Exception {
-		// Guard case, 类型兼容直接返回
+		// Guard case, return directly if the type is compatible
 		if (expect.isAssignableFrom(source.getClass())) {
 			return source;
 		}
-		// 转换参数
+		// Convert the argument
 		Object source_convert = this.convertSource(source, expect);
 		return this.doConvert(source_convert, expect, extension, analyser);
 	}
 
 	/**
-	 * 从集合提取参数
+	 * Extract the argument from a collection
 	 * 
-	 * @param source 请求参数
-	 * @param expect 预期类型
+	 * @param source request argument
+	 * @param expect expected type
 	 * @return
 	 */
 	private Object convertSource(Object source, Class<?> expect) {

@@ -15,7 +15,7 @@ public class ListConvertor extends CollectionConvertor {
 	@SuppressWarnings("unchecked")
 	@Override
 	protected Collection<Object> collection(Class<?> expect, Getter getter) throws Exception {
-		// 如果为List或ArrayList则使用ArrayList
+		// If List or ArrayList, use ArrayList
 		return (List.class.equals(expect) || ArrayList.class.equals(expect)) ? new ArrayList<Object>(getter.length()) : List.class.cast(expect.newInstance());
 	}
 

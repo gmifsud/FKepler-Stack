@@ -9,20 +9,20 @@ import com.kepler.service.Service;
 public interface CacheContext {
 
 	/**
-	 * 获取缓存
+	 * Get the cache
 	 * 
 	 * @param service
 	 * @param method
-	 * @return 当前缓存对象, 通过expired判断是否过期
+	 * @return the current cache object; use expired to check whether it has expired
 	 */
 	public Cache get(Service service, String method);
 
 	/**
-	 * 更新缓存
+	 * Update the cache
 	 * 
 	 * @param service
 	 * @param method
-	 * @param response 需要更新的缓存值
+	 * @param response value to cache
 	 */
 	public void set(Service service, String method, Object response);
 }

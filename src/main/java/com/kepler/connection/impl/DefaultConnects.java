@@ -14,9 +14,9 @@ import com.kepler.connection.Connects;
 import com.kepler.host.Host;
 
 /**
- * 延迟重连
+ * Delayed reconnect
  * 
- * @author kim 2015年7月10日
+ * @author kim 2015-07-10
  */
 public class DefaultConnects implements Connects {
 
@@ -44,7 +44,7 @@ public class DefaultConnects implements Connects {
 	private class DelayConnectHost implements ConnectHost {
 
 		/**
-		 * 当前时间 + delay时间
+		 * Current time + delay
 		 */
 		private final long deadline = TimeUnit.MILLISECONDS.convert(DefaultConnects.DELAY, TimeUnit.MILLISECONDS) + System.currentTimeMillis();
 

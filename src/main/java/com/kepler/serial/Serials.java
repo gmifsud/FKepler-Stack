@@ -1,7 +1,7 @@
 package com.kepler.serial;
 
 /**
- * @author kim 2016年2月1日
+ * @author kim 2016-02-01
  */
 public interface Serials {
 
@@ -10,7 +10,7 @@ public interface Serials {
 	public SerialOutput output(byte serial);
 
 	/**
-	 * 默认Input
+	 * Default Input
 	 * 
 	 * @return
 	 */
@@ -19,7 +19,7 @@ public interface Serials {
 	public SerialOutput def4output();
 
 	/**
-	 * 名称转换为逻辑编号
+	 * Convert a name to its logical ID
 	 * 
 	 * @param name
 	 * @return

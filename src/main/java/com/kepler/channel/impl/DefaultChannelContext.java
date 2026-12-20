@@ -9,16 +9,16 @@ import com.kepler.channel.ChannelInvoker;
 import com.kepler.host.Host;
 
 /**
- * Host - 通道映射
+ * Host - channel mapping
  * 
- * @author kim 2015年7月9日
+ * @author kim 2015-07-09
  */
 public class DefaultChannelContext implements ChannelContext {
 
 	private final Map<Host, ChannelInvoker> channels = new HashMap<Host, ChannelInvoker>();
 
 	/**
-	 * 指定ChannelInvoker禁止为Null(必须存在)
+	 * The ChannelInvoker must not be Null (must exist)
 	 * 
 	 * @param host
 	 * @param invoker
@@ -36,7 +36,7 @@ public class DefaultChannelContext implements ChannelContext {
 	 */
 	public void destroy() {
 		for (ChannelInvoker invoker : this.channels.values()) {
-			// 释放所有ChannelInvoker资源
+			// Release all ChannelInvoker resources
 			invoker.releaseAtOnce();
 		}
 	}
@@ -59,7 +59,7 @@ public class DefaultChannelContext implements ChannelContext {
 	}
 
 	public boolean contain(Host host) {
-		// 强一致
+		// Strong consistency
 		synchronized (this) {
 			return this.channels.containsKey(host);
 		}

@@ -13,7 +13,7 @@ import com.kepler.service.Service;
 /**
  * @author kim
  *
- * 2016年2月14日
+ * 2016-02-14
  */
 @JsonTypeInfo(use = Id.CLASS, include = As.WRAPPER_OBJECT)
 public class JacksonRequest extends DefaultRequest {

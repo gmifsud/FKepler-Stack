@@ -26,22 +26,22 @@ public class FilePersistent implements Persistent {
 	public static final String NAME = "file";
 
 	/**
-	 * 持久化文件前缀
+	 * Persistence file prefix
 	 */
 	private static final String PREFIX = PropertiesUtils.get(FilePersistent.class.getName().toLowerCase() + ".prefix", "persistent_");
 
 	/**
-	 * 任务恢复时的数量限制(防止OOM)
+	 * Limit on the number of tasks restored (prevents OOM)
 	 */
 	private static final int MAX = PropertiesUtils.get(FilePersistent.class.getName().toLowerCase() + ".max", Integer.MAX_VALUE);
 
 	/**
-	 * 读写缓冲
+	 * Read/write buffer
 	 */
 	private static final int BUFFER = PropertiesUtils.get(FilePersistent.class.getName().toLowerCase() + ".buffer", 500);
 
 	/**
-	 * 默认最大超时
+	 * Default maximum timeout
 	 */
 	private static final String DIR = PropertiesUtils.get(FilePersistent.class.getName().toLowerCase() + ".dir", null);
 
@@ -59,9 +59,9 @@ public class FilePersistent implements Persistent {
 	}
 
 	/**
-	 * 定位文件位置
+	 * Locate the file
 	 * 
-	 * @param uuid 事务编号
+	 * @param uuid transaction ID
 	 * @return
 	 */
 	private File location(String uuid) {
@@ -72,9 +72,9 @@ public class FilePersistent implements Persistent {
 
 	@Override
 	public void persist(Request request) throws KeplerPersistentException {
-		// 序列化至磁盘
+		// Serialise to disk
 		try (FileOutputStream stream = new FileOutputStream(this.location(request.uuid()))) {
-			// 使用默认序列化策略序列化
+			// Serialise with the default serialisation strategy
 			this.serials.def4output().output(request, Request.class, stream, FilePersistent.BUFFER);
 		} catch (Exception e) {
 			throw new KeplerPersistentException(e);
@@ -83,7 +83,7 @@ public class FilePersistent implements Persistent {
 
 	public void release(String uuid) throws KeplerPersistentException {
 		File file = this.location(uuid);
-		// 如果文件存在则删除
+		// Delete the file if it exists
 		if (file.exists()) {
 			file.delete();
 		}
@@ -94,7 +94,7 @@ public class FilePersistent implements Persistent {
 		List<Request> requests = new ArrayList<Request>();
 		File[] files = new File(StringUtils.isEmpty(FilePersistent.DIR) ? "." : FilePersistent.DIR).listFiles();
 		if (files != null) {
-			// 遍历还未删除的请求
+			// Iterate over requests not yet deleted
 			for (File each : files) {
 				if (each.isFile() && each.getName().startsWith(FilePersistent.PREFIX)) {
 					this.restore(requests, each);
@@ -105,16 +105,16 @@ public class FilePersistent implements Persistent {
 	}
 
 	/**
-	 * 恢复请求
+	 * Restore requests
 	 * 
 	 * @param requests
 	 * @param each
 	 */
 	private void restore(List<Request> requests, File each) {
 		try (InputStream input = new FileInputStream(each)) {
-			// 如果恢复数量未达到阈值则加载
+			// Load if the restored count has not reached the threshold
 			if (requests.size() <= FilePersistent.MAX) {
-				// 使用默认序列化策略反序列化
+				// Deserialise with the default serialisation strategy
 				requests.add(this.serials.def4input().input(input, FilePersistent.BUFFER, Request.class));
 			} else {
 				FilePersistent.LOGGER.warn("Too many restored requests (" + FilePersistent.MAX + ") ... ");

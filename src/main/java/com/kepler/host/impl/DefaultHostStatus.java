@@ -8,7 +8,7 @@ import com.kepler.host.HostStatus;
 /**
  * @author kim
  *
- * 2016年3月7日
+ * 2016-03-07
  */
 public class DefaultHostStatus implements HostStatus {
 

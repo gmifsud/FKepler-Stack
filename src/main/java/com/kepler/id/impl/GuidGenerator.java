@@ -10,12 +10,12 @@ import com.kepler.main.Pid;
 /**
  * @author zhangjiehao
  *
- * 2016年3月16日
+ * 2016-03-16
  */
 public class GuidGenerator implements IDGenerator {
 
 	/**
-	 * 用以Hex
+	 * Hex alphabet
 	 */
 	private static final String ARRAY = PropertiesUtils.get(GuidGenerator.class.getName().toLowerCase() + ".array", "0123456789ABCDEF");
 
@@ -40,12 +40,12 @@ public class GuidGenerator implements IDGenerator {
 	}
 
 	/**
-	 * 写入 Int 
+	 * Write an int 
 	 * 
 	 * @param bytes
 	 * @param index
 	 * @param data
-	 * @return 当前索引
+	 * @return current index
 	 */
 	private int write(byte[] bytes, int index, int data) {
 		bytes[(index++)] = (byte) (0xff & data);
@@ -68,12 +68,12 @@ public class GuidGenerator implements IDGenerator {
 	@Override
 	public byte[] generate() {
 		byte bytes[] = new byte[12];
-		// 写入时间相关信息
+		// Write the timestamp part
 		int offset = 0;
 		offset = this.write(bytes, offset, (int) (System.currentTimeMillis() / 1000));
-		// 写入机器相关信息
+		// Write the machine part
 		offset = this.write(bytes, offset, this.machine | this.pid);
-		// 写入自增信息
+		// Write the auto-increment part
 		this.write(bytes, offset, this.incr.incrementAndGet());
 		return bytes;
 	}

@@ -1,7 +1,7 @@
 package com.kepler.generic.reflect.analyse;
 
 /**
- * 属性集合
+ * Property set
  * 
  * @author KimShen
  *
@@ -9,10 +9,10 @@ package com.kepler.generic.reflect.analyse;
 public interface Fields {
 
 	/**
-	 * 获取真实参数
+	 * Get the actual argument
 	 * 
-	 * @param source 原始参数
-	 * @return 真实参数
+	 * @param source original argument
+	 * @return actual argument
 	 * @throws Exception
 	 */
 	public Object actual(Object source) throws Exception;

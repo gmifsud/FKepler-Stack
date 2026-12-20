@@ -3,12 +3,12 @@ package com.kepler.channel;
 import com.kepler.host.Host;
 
 /**
- * @author kim 2015年7月9日
+ * @author kim 2015-07-09
  */
 public interface ChannelContext {
 
 	/**
-	 * 获取指定Host的ChannelInvoker
+	 * Get the ChannelInvoker for the given Host
 	 * 
 	 * @param host
 	 * @return
@@ -16,7 +16,7 @@ public interface ChannelContext {
 	public ChannelInvoker get(Host host);
 
 	/**
-	 * 删除指定Host的ChannelInvoker
+	 * Remove the ChannelInvoker for the given Host
 	 * 
 	 * @param host
 	 * @return
@@ -24,7 +24,7 @@ public interface ChannelContext {
 	public ChannelInvoker del(Host host);
 
 	/**
-	 * 注册指定Host的ChannelInvoker
+	 * Register the ChannelInvoker for the given Host
 	 * 
 	 * @param host
 	 * @param invoker
@@ -33,7 +33,7 @@ public interface ChannelContext {
 	public ChannelInvoker put(Host host, ChannelInvoker invoker);
 
 	/**
-	 * 指定Host是否已注册ChannelInvoker
+	 * Whether a ChannelInvoker is registered for the given Host
 	 * 
 	 * @param host
 	 * @return

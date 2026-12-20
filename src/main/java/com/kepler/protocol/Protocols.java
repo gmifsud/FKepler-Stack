@@ -7,7 +7,7 @@ package com.kepler.protocol;
 public interface Protocols {
 
 	/**
-	 * 获取Response/Request在指定序列化协议中的Class
+	 * Get the Response/Request Class for the given serialisation protocol
 	 * 
 	 * @param serial
 	 * @param protocol

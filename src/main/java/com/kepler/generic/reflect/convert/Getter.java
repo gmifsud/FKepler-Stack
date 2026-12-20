@@ -1,7 +1,7 @@
 package com.kepler.generic.reflect.convert;
 
 /**
- * 取值器
+ * Value getter
  * 
  * @author KimShen
  *
@@ -9,21 +9,21 @@ package com.kepler.generic.reflect.convert;
 public interface Getter {
 
 	/**
-	 * 是否为空
+	 * Whether it is empty
 	 * 
 	 * @return
 	 */
 	public boolean empty();
 
 	/**
-	 * 下一个值
+	 * Next value
 	 * 
 	 * @return
 	 */
 	public Object next();
 
 	/**
-	 * 总长度
+	 * Total length
 	 * 
 	 * @return
 	 */

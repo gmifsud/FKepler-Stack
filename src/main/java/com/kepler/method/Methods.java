@@ -1,7 +1,7 @@
 package com.kepler.method;
 
 /**
- * 方法获取
+ * Method lookup
  * 
  * @author KimShen
  *
@@ -9,21 +9,21 @@ package com.kepler.method;
 public interface Methods {
 
 	/**
-	 * @param 按参数长度查找
+	 * @param look up by parameter count
 	 * 
 	 * @throws Exception
 	 */
 	public MethodInfo method(Class<?> service, String method, int size) throws Exception;
 
 	/**
-	 * @param 按参数类型查找
+	 * @param look up by parameter types
 	 * 
 	 * @throws Exception
 	 */
 	public MethodInfo method(Class<?> service, String method, Class<?>[] classes) throws Exception;
 
 	/**
-	 * @param 按参数名称查找
+	 * @param look up by parameter names
 	 * 
 	 * @throws Exception
 	 */

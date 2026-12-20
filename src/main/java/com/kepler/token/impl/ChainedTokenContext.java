@@ -11,7 +11,7 @@ import com.kepler.token.TokenContext;
 /**
  * @author kim
  *
- * 2016年4月20日
+ * 2016-04-20
  */
 public class ChainedTokenContext implements TokenContext {
 

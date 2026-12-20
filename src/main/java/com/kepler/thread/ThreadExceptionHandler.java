@@ -6,7 +6,7 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 
 /**
- * @author kim 2016年1月6日
+ * @author kim 2016-01-06
  */
 public class ThreadExceptionHandler implements UncaughtExceptionHandler {
 

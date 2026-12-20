@@ -30,12 +30,12 @@ public class KeplerBoot implements ApplicationContextInitializer<ConfigurableApp
 		}
 		Map<String, String> properties = new HashMap<String, String>();
 		/**
-		 * 倒序，以便于让列表中靠前的PropertySource覆盖之后的PropertySource中的同名的属性。
+		 * Iterate in reverse so that earlier PropertySources in the list override same-named properties in later ones.
 		 */
 		for (int i = copies.size() - 1; i >= 0; i--) {
 			PropertySource<?> source = copies.get(i);
 			/**
-			 * 不是EnumerablePropertySource类型的, 没有办法预先知道属性名所有没有办法取出来
+			 * Non-EnumerablePropertySource sources cannot list their property names in advance, so they cannot be read
 			 */
 			if (!(source instanceof EnumerablePropertySource)) {
 				continue;

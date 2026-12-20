@@ -5,7 +5,7 @@ import java.util.Map;
 import com.kepler.service.Service;
 
 /**
- * @author zhangjiehao 2016年1月11日
+ * @author zhangjiehao 2016-01-11
  */
 public interface ExportedServices {
 

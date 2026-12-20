@@ -8,7 +8,7 @@ import com.kepler.service.Service;
 import com.kepler.service.ServiceInstance;
 
 /**
- * @author 张皆浩 2015年9月11日
+ * @author zhangjiehao 2015-09-11
  */
 public class DefaultImportedListener implements ImportedListener {
 
@@ -27,7 +27,7 @@ public class DefaultImportedListener implements ImportedListener {
 
 	@Override
 	public void add(ServiceInstance instance) throws Exception {
-		// 阻断
+		// Blocked
 		if (this.blocker.blocked(instance)) {
 			return;
 		}
@@ -42,7 +42,7 @@ public class DefaultImportedListener implements ImportedListener {
 
 	@Override
 	public void change(ServiceInstance current, ServiceInstance newInstance) throws Exception {
-		// 阻断
+		// Blocked
 		if (this.blocker.blocked(current)) {
 			return;
 		}

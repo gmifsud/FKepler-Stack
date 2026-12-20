@@ -1,7 +1,7 @@
 package com.kepler.host;
 
 /**
- * @author kim 2015年12月30日
+ * @author kim 2015-12-30
  */
 public enum HostState {
 

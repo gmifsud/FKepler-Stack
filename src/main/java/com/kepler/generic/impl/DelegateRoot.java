@@ -31,11 +31,11 @@ public class DelegateRoot implements GenericDelegate {
 
 	@Override
 	public GenericResponse delegate(Object instance, String method, Request request) throws KeplerGenericException {
-		// Header校验
+		// Header check
 		if (!StringUtils.equals(request.get(DefaultDelegate.DELEGATE_KEY), DefaultDelegate.DELEGATE_VAL)) {
 			return this.factory.unvalid();
 		}
-		// 泛化分发
+		// Generic dispatch
 		Object args = request.args()[0];
 		request.headers().delete(DefaultDelegate.DELEGATE_KEY);
 		if (GenericBean.class.isAssignableFrom(args.getClass())) {

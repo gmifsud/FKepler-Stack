@@ -43,12 +43,12 @@ public class QueueExecutorImpl extends ThreadShutdown implements QueueExecutor, 
 	private static final int THREAD_QUEUE_DEF = PropertiesUtils.get(QueueExecutorImpl.THREAD_QUEUE_KEY, 50);
 
 	/**
-	 * 是否使用ShutdownNow
+	 * Whether to use ShutdownNow
 	 */
 	private static final boolean SHUTDOWN_WAITING = PropertiesUtils.get(QueueExecutorImpl.class.getName().toLowerCase() + ".shutdown_waiting", false);
 
 	/**
-	 * 扫描线程池是否完毕间隔
+	 * Interval for polling whether the thread pool has terminated
 	 */
 	private static final int SHUTDOWN_INTERVAL = PropertiesUtils.get(QueueExecutorImpl.class.getName().toLowerCase() + ".shutdown_interval", 1000);
 

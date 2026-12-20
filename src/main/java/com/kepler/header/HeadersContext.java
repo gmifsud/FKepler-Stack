@@ -1,7 +1,7 @@
 package com.kepler.header;
 
 /**
- * @author kim 2015年7月14日
+ * @author kim 2015-07-14
  */
 public interface HeadersContext {
 
@@ -10,7 +10,7 @@ public interface HeadersContext {
 	public Headers set(Headers headers);
 
 	/**
-	 * 删除当前Headers
+	 * Remove the current Headers
 	 * 
 	 * @return
 	 */

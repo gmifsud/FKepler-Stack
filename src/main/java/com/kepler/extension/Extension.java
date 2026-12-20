@@ -1,12 +1,12 @@
 package com.kepler.extension;
 
 /**
- * @author kim 2015年7月14日
+ * @author kim 2015-07-14
  */
 public interface Extension {
 
 	/**
-	 * 安装扩展点
+	 * Install extension point
 	 * 
 	 * @param instance
 	 * @return

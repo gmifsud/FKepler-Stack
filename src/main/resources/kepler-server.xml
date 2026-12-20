@@ -20,6 +20,6 @@
 		<constructor-arg ref="kepler.service.exported.context" />
 	</bean>
 
-	<!-- 优先启动Server -->
+	<!-- Start the server first -->
 	<import resource="kepler-core.xml" />
 </beans>

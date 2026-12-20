@@ -6,7 +6,7 @@ import com.kepler.config.PropertiesUtils;
 /**
  * @author kim
  *
- * 2016年2月11日
+ * 2016-02-11
  */
 public interface SerialID {
 
@@ -15,17 +15,17 @@ public interface SerialID {
 	public static final String SERIAL_KEY = SerialID.class.getName().toLowerCase() + ".serial";
 
 	/**
-	 * 默认序列化策略
+	 * Default serialisation strategy
 	 */
 	public static final String SERIAL_VAL = PropertiesUtils.get(SerialID.SERIAL_KEY, SerialID.SERIAL_DEF);
 
 	/**
-	 * 是否允许动态化序列化策略(Profile)
+	 * Whether a dynamic serialisation strategy (Profile) is allowed
 	 */
 	public static final boolean DYAMIC = PropertiesUtils.get(SerialID.class.getName().toLowerCase() + ".dynamic", false);
 
 	/**
-	 * 获取序列化策略
+	 * Get the serialisation strategy
 	 * 
 	 * @return
 	 */

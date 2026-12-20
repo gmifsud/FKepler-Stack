@@ -39,7 +39,7 @@ public interface GenericBean extends Serializable {
 	public GenericBean mapping(Map<String, String> mapping);
 
 	/**
-	 * 获取实际参数
+	 * Get the actual arguments
 	 * 
 	 * @return
 	 */

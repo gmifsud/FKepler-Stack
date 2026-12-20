@@ -7,9 +7,9 @@ import com.kepler.annotation.Config;
 import com.kepler.annotation.Internal;
 
 /**
- * @author kim 2016年1月4日 
+ * @author kim 2016-01-04
  * 
- * ThreadFactory隐性依赖ThreadFactory -> DefaultConnect -> DefaultImportedListener -> ZkContext -> ChainedExported -> ExportedDiscovery, 无法被DefaultConfig加载.使用此代理类
+ * ThreadFactory has an implicit dependency chain ThreadFactory -> DefaultConnect -> DefaultImportedListener -> ZkContext -> ChainedExported -> ExportedDiscovery, so it cannot be loaded by DefaultConfig. Use this delegate class instead
  * 
  */
 @Internal

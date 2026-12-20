@@ -14,10 +14,10 @@ import com.kepler.generic.reflect.convert.Getter;
 abstract class ComplexConvertor implements Convertor {
 
 	/**
-	 * 集合或数组转换为Getter
+	 * Convert a collection or array into a Getter
 	 * 
-	 * @param source 数据源
-	 * @param extension 目标类型
+	 * @param source data source
+	 * @param extension target type
 	 * @return
 	 */
 	@SuppressWarnings("unchecked")
@@ -26,7 +26,7 @@ abstract class ComplexConvertor implements Convertor {
 	}
 
 	/**
-	 * 处理数组的Getter
+	 * Getter for arrays
 	 * 
 	 * @author KimShen
 	 *
@@ -61,7 +61,7 @@ abstract class ComplexConvertor implements Convertor {
 	}
 
 	/**
-	 * 处理集合的Getter
+	 * Getter for collections
 	 * 
 	 * @author KimShen
 	 *

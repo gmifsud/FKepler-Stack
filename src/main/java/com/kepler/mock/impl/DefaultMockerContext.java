@@ -19,14 +19,14 @@ import com.kepler.mock.ServiceMocker;
 import com.kepler.service.Service;
 
 /**
- * @author kim 2016年1月13日
+ * @author kim 2016-01-13
  */
 public class DefaultMockerContext implements ApplicationContextAware, InitializingBean, MockerContext {
 
 	public static final String MOCK_KEY = DefaultMockerContext.class.getName().toLowerCase() + ".mock";
 
 	/**
-	 * 是否默认开启Mock
+	 * Whether Mock is enabled by default
 	 */
 	private static final boolean MOCK_DEF = PropertiesUtils.get(DefaultMockerContext.MOCK_KEY, false);
 
@@ -46,7 +46,7 @@ public class DefaultMockerContext implements ApplicationContextAware, Initializi
 	}
 
 	/**
-	 * 是否默认开启Mock
+	 * Whether Mock is enabled by default
 	 */
 	public void mock(boolean mock) {
 		this.mock = mock;
@@ -54,7 +54,7 @@ public class DefaultMockerContext implements ApplicationContextAware, Initializi
 
 	@Override
 	public Mocker get(Service service) throws KeplerRoutingException {
-		// 如果开启Mock则获取
+		// If Mock is enabled, get it
 		return PropertiesUtils.profile(this.profile.profile(service), DefaultMockerContext.MOCK_KEY, this.mock) ? this.getAndWarning(service) : null;
 	}
 

@@ -9,7 +9,7 @@ import com.kepler.service.Service;
 public interface CacheExpired {
 
 	/**
-	 * 失效指定缓存
+	 * Invalidate the given cache
 	 * 
 	 * @param service
 	 * @param method

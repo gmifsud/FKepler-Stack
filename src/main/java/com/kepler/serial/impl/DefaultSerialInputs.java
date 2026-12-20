@@ -13,13 +13,13 @@ import com.kepler.serial.SerialInput;
 /**
  * @author kim
  *
- * 2016年2月15日
+ * 2016-02-15
  */
 public class DefaultSerialInputs implements Extension {
 
 	private static final Log LOGGER = LogFactory.getLog(DefaultSerialInputs.class);
 
-	// Pakcage访问策略
+	// Pakcage-private access
 	final Map<String, SerialInput> inputs4name = new HashMap<String, SerialInput>();
 
 	// 0 - 127
@@ -27,7 +27,7 @@ public class DefaultSerialInputs implements Extension {
 
 	final SerialInput def4input;
 
-	// 被DefaultSerialInputs引用的Input将不会被Extension加载(@see com.kepler.thread.ThreadFactoryConfig)
+	// Inputs referenced by DefaultSerialInputs will not be loaded by Extension (@see com.kepler.thread.ThreadFactoryConfig)
 	public DefaultSerialInputs(SerialInput def4input) {
 		super();
 		this.install(def4input);

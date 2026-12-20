@@ -7,7 +7,7 @@ import com.kepler.id.IDGenerator;
 /**
  * @author kim
  *
- * 2016年2月3日
+ * 2016-02-03
  */
 public class IncrGenerator implements IDGenerator {
 

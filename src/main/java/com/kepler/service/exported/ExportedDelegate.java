@@ -10,9 +10,9 @@ import com.kepler.service.Exported;
 import com.kepler.service.Service;
 
 /**
- * 代理发布
+ * Delegated export
  * 
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public class ExportedDelegate {
 
@@ -35,7 +35,7 @@ public class ExportedDelegate {
 	}
 
 	/**
-	 * @param service 从@Service获取信息
+	 * @param service metadata taken from @Service
 	 * @param instance
 	 * @param exported
 	 * @param profiles
@@ -45,7 +45,7 @@ public class ExportedDelegate {
 	}
 
 	/**
-	 * @param service 从@Service获取信息
+	 * @param service metadata taken from @Service
 	 * @param instance
 	 * @param profile
 	 * @param exported
@@ -59,7 +59,7 @@ public class ExportedDelegate {
 	 * @param service
 	 * @param instance
 	 * @param profile
-	 * @param version 指定Version, 不从@Service获取信息
+	 * @param version explicit version; metadata not taken from @Service
 	 * @param exported
 	 * @param profiles
 	 */
@@ -81,7 +81,7 @@ public class ExportedDelegate {
 		this.service = new Service(service.getName(), version, catalog);
 		this.exported = exported;
 		this.instance = instance;
-		// 先Profile后Register
+		// Profile first, then register
 		profiles.add(this.service, profile);
 		register.register(this.service, AdvisedFinder.get(instance, Queue.class));
 

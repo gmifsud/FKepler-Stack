@@ -7,7 +7,7 @@ import com.kepler.annotation.Internal;
 import com.kepler.annotation.Service;
 
 /**
- * @author kim 2015年7月22日
+ * @author kim 2015-07-22
  */
 @Service(version = "0.0.8")
 @Internal

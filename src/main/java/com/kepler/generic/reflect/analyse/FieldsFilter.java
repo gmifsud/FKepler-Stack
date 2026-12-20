@@ -1,7 +1,7 @@
 package com.kepler.generic.reflect.analyse;
 
 /**
- * 属性集合过滤器
+ * Property set filter
  * 
  * @author KimShen
  *
@@ -9,7 +9,7 @@ package com.kepler.generic.reflect.analyse;
 public interface FieldsFilter {
 
 	/**
-	 * 指定Class是否符合属性集合条件
+	 * Whether the given Class meets the property set criteria
 	 * 
 	 * @param clazz
 	 * @return 

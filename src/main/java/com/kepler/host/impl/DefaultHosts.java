@@ -19,7 +19,7 @@ import com.kepler.host.Hosts;
 import com.kepler.service.Service;
 
 /**
- * @author kim 2015年12月30日
+ * @author kim 2015-12-30
  */
 public class DefaultHosts implements Hosts {
 
@@ -28,7 +28,7 @@ public class DefaultHosts implements Hosts {
 	private static final Log LOGGER = LogFactory.getLog(DefaultHosts.class);
 
 	/**
-	 * 所有主机(所有状态)
+	 * All hosts (any state)
 	 */
 	private final List<Host> hosts = new ArrayList<Host>();
 
@@ -52,7 +52,7 @@ public class DefaultHosts implements Hosts {
 	}
 
 	/**
-	 * (任意状态)是否含指定Host, 调用者加锁
+	 * Whether the given Host is present (in any state); caller must hold the lock
 	 * 
 	 * @param host
 	 * @return
@@ -83,7 +83,7 @@ public class DefaultHosts implements Hosts {
 
 	public void remove(Host host) {
 		synchronized (this) {
-			// 从Host&&Tag&Address删除(运行时Host)或从Ban||Waiting删除(待连接Host)
+			// Remove from Host&&Tag&Address (runtime Host) or from Ban||Waiting (Host pending connection)
 			boolean remove4active = this.remove4active(host);
 			boolean remove4wait = this.remove4wait(host);
 			boolean remove4ban = this.remove4ban(host);
@@ -95,7 +95,7 @@ public class DefaultHosts implements Hosts {
 
 	public void wait(Host host) {
 		synchronized (this) {
-			// 不在任意列表
+			// Not in any list
 			if (!this.contain(host)) {
 				this.waiting.add(host);
 				DefaultHosts.LOGGER.warn(this.detail(host, "waiting"));
@@ -105,7 +105,7 @@ public class DefaultHosts implements Hosts {
 
 	public void active(Host host) {
 		synchronized (this) {
-			// 从Ban&&Waiting(待连接Host)移除并加入到Tags&&Hosts&&Address(运行时Host)
+			// Remove from Ban&&Waiting (Host pending connection) and add to Tags&&Hosts&&Address (runtime Host)
 			if (this.bans.remove(host) || this.waiting.remove(host)) {
 				this.sids.put(host);
 				this.tags.put(host);
@@ -127,7 +127,7 @@ public class DefaultHosts implements Hosts {
 
 	public boolean ban(Host host) {
 		synchronized (this) {
-			// 从Hosts&&Tags&Address移除或从Waiting(运行时Host)移除
+			// Remove from Hosts&&Tags&Address or from Waiting (runtime Host)
 			boolean removeActive = this.hosts.remove(host) && this.tags.remove(host);
 			boolean removeWaiting = this.waiting.remove(host);
 			if (removeActive || removeWaiting) {
@@ -136,7 +136,7 @@ public class DefaultHosts implements Hosts {
 				DefaultHosts.LOGGER.warn(this.detail(host, "baned"));
 				return true;
 			}
-			// 处理已在Ban队列中的Ban操作(如重连失败)
+			// Handle a Ban on a Host already in the Ban queue (e.g. reconnect failed)
 			return this.bans.contains(host);
 		}
 	}
@@ -186,29 +186,29 @@ public class DefaultHosts implements Hosts {
 		}
 
 		/**
-		 * 由外部调用进行同步安全
+		 * Thread safety is the caller's responsibility
 		 * 
 		 * @param host
 		 * @return
 		 */
 		public Tags put(Host host) {
 			List<Host> hosts = this.get(host.tag());
-			// 不存在则创建
+			// Create if absent
 			(hosts = hosts != DefaultHosts.EMPTY ? hosts : new ArrayList<Host>()).add(host);
 			this.tags.put(host.tag(), hosts);
 			return this;
 		}
 
 		/**
-		 * 由外部调用进行同步安全
+		 * Thread safety is the caller's responsibility
 		 * 
 		 * @param host
 		 * @return
 		 */
 		public boolean remove(Host host) {
 			List<Host> hosts = this.get(host.tag());
-			// InvokerHandler.channelInactive回调此方法.
-			// 禁止对DefaultHosts.EMPTY调用Remove
+			// Called back from InvokerHandler.channelInactive.
+			// Never call Remove on DefaultHosts.EMPTY
 			return hosts != DefaultHosts.EMPTY ? hosts.remove(host) : false;
 		}
 	}
@@ -226,7 +226,7 @@ public class DefaultHosts implements Hosts {
 		}
 
 		public Host remove(Host host) {
-			// 对比当前Host, 如果一致则删除
+			// Compare with the current Host; remove if equal
 			Host snapshot = this.sid.get(host.sid());
 			Host removed = (snapshot != null) ? snapshot.equals(host) ? this.sid.remove(host.sid()) : null : null;
 			DefaultHosts.this.detail(host, "sid removed");

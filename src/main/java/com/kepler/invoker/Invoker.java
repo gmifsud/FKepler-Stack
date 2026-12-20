@@ -5,7 +5,7 @@ import java.lang.reflect.Method;
 import com.kepler.protocol.Request;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public interface Invoker {
 
@@ -13,14 +13,14 @@ public interface Invoker {
 
 	/**
 	 * @param request
-	 * @param method 原始方法, 可为空
+	 * @param method original method, may be null
 	 * @return
 	 * @throws Throwable
 	 */
 	public Object invoke(Request request, Method method) throws Throwable;
 
 	/**
-	 * 当前Invoker是否激活
+	 * Whether this Invoker is activated
 	 * 
 	 * @return
 	 */

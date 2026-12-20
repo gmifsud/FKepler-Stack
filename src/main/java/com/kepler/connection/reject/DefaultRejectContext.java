@@ -17,19 +17,19 @@ import com.kepler.protocol.Request;
 /**
  * @author kim
  *
- * 2016年3月9日
+ * 2016-03-09
  */
 public class DefaultRejectContext implements Extension, Reject {
 
 	public static final String REJECT_KEY = DefaultRejectContext.class.getName().toLowerCase() + ".reject";
 
 	/**
-	 * 是否开启
+	 * Whether enabled
 	 */
 	private static final boolean ENABLED = PropertiesUtils.get(DefaultRejectContext.class.getName().toLowerCase() + ".enabled", false);
 
 	/**
-	 * 默认处理器名称
+	 * Default handler name
 	 */
 	private static final String REJECT_VAL = PropertiesUtils.get(DefaultRejectContext.REJECT_KEY, "default");
 
@@ -43,7 +43,7 @@ public class DefaultRejectContext implements Extension, Reject {
 
 	public DefaultRejectContext(Profile profile) {
 		this.profile = profile;
-		// 加载默认处理器
+		// Register the default handler
 		this.rejects.put(DefaultRejectContext.REJECT_VAL, new NothingReject());
 	}
 
@@ -66,19 +66,19 @@ public class DefaultRejectContext implements Extension, Reject {
 
 	@Override
 	public void reject(Request request, SocketAddress address) throws KeplerValidateException {
-		// 如果开启Reject则获取当前可用Reject, 如果无法获取则使用默认
-		// 尝试加载Profile, 如果不存在则使用Default
+		// If Reject is enabled, use the currently configured Reject, falling back to the default
+		// Try the profile first, falling back to Default
 		if (DefaultRejectContext.ENABLED) {
 			this.rejects.get(PropertiesUtils.profile(this.profile.profile(request.service()), DefaultRejectContext.REJECT_KEY, DefaultRejectContext.REJECT_VAL)).reject(request, address);
 		}
 	}
 
 	/**
-	 * 不做任何处理
+	 * No-op
 	 *
 	 * @author kim
 	 *
-	 * 2016年3月9日
+	 * 2016-03-09
 	 */
 	private class NothingReject implements Reject {
 

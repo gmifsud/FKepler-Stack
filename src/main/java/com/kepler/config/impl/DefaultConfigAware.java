@@ -11,7 +11,7 @@ import com.kepler.config.ConfigAware;
 import com.kepler.extension.Extension;
 
 /**
- * @author zhangjiehao 2015年12月30日
+ * @author zhangjiehao 2015-12-30
  */
 public class DefaultConfigAware implements ConfigAware, Extension {
 

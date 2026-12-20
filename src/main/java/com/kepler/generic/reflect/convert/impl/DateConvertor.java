@@ -15,13 +15,13 @@ import com.kepler.org.apache.commons.lang.math.NumberUtils;
 public class DateConvertor extends SimpleConvertor {
 
 	/**
-	 * 日期格式化
+	 * Date format
 	 */
 	private static final String FORMAT = PropertiesUtils.get(DateConvertor.class.getName().toLowerCase() + ".format", "yyyy-MM-dd HH:mm:ss");
 
 	@Override
 	public Object doConvert(Object source, Class<?> expect, Class<?>[] extension, FieldsAnalyser analyser) throws Exception {
-		// 如果Source为Long则使用new Date(long), 否则使用字符串格式化
+		// If Source is a Long use new Date(long), otherwise parse the string with the format
 		if (source.getClass() == Long.class || source.getClass() == long.class) {
 			return new Date(Long.class.cast(source));
 		} else if(source.getClass() == Integer.class || source.getClass() == int.class) {

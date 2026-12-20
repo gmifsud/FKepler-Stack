@@ -4,9 +4,9 @@ import com.kepler.header.Headers;
 import com.kepler.header.HeadersContext;
 
 /**
- * 线程绑定Headers
+ * Thread-bound Headers
  * 
- * @author kim 2015年7月14日
+ * @author kim 2015-07-14
  */
 public class ThreadHeaders implements HeadersContext {
 

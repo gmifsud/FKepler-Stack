@@ -7,14 +7,14 @@ import com.kepler.config.PropertiesUtils;
 import com.kepler.org.apache.commons.lang.StringUtils;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public interface Host extends Serializable {
 
 	public static final String PRIORITY_KEY = Host.class.getName().toLowerCase() + ".priority";
 
 	/**
-	 * 实际主机优先级
+	 * Actual host priority
 	 */
 	public static final int PRIORITY_DEF = Math.min(10, PropertiesUtils.get(Host.PRIORITY_KEY, 5));
 
@@ -23,46 +23,46 @@ public interface Host extends Serializable {
 	public static final String TAG_KEY = Host.class.getName().toLowerCase() + ".tag";
 
 	/**
-	 * 主机Tag
+	 * Host Tag
 	 */
 	public static final String TAG_VAL = PropertiesUtils.get(Host.TAG_KEY, Host.TAG_DEF);
 
 	/**
-	 * 主机Tag分隔
+	 * Host Tag separator
 	 */
 	public static final String TAG_MULTI = PropertiesUtils.get(Host.class.getName().toLowerCase() + ".tag_multi", ",");
 
 	/**
-	 * 主机令牌
+	 * Host token
 	 */
 	public static final String TOKEN_KEY = Host.class.getName().toLowerCase() + ".token";
 
 	public static final String TOKEN_VAL = PropertiesUtils.get(Host.TOKEN_KEY, UUID.randomUUID().toString());
 
 	/**
-	 * 主机名称, 默认使用unknow(用于Admin)
+	 * Host name, defaults to unknow (used by Admin)
 	 */
 	public static final String NAME = PropertiesUtils.get(Host.class.getName().toLowerCase() + ".name", "unknow");
 
 	/**
-	 * 物理位置
+	 * Physical location
 	 */
 	public static final String LOCATION = PropertiesUtils.get(Host.class.getName().toLowerCase() + ".location", "").toLowerCase();
 
 	/**
-	 * 主机默认分组
+	 * Default host group
 	 */
 	public static final String GROUP_DEF = "unknow";
 
 	/**
-	 * 主机分组, 默认使用环境变量USER(用于Admin)
+	 * Host group, defaults to the USER environment variable (used by Admin)
 	 */
 	public static final String GROUP_VAL = PropertiesUtils.get(Host.class.getName().toLowerCase() + ".group", StringUtils.defaultString(System.getenv("USER"), Host.GROUP_DEF));
 
 	public static final String LOOP = "localhost";
 
 	/**
-	 * 主机功能集合
+	 * Host feature set
 	 */
 	public static final int FEATURE = 1;
 
@@ -80,7 +80,7 @@ public interface Host extends Serializable {
 	public String sid();
 
 	/**
-	 * 线程号
+	 * Process ID
 	 * 
 	 * @return
 	 */
@@ -104,14 +104,14 @@ public interface Host extends Serializable {
 	public String address();
 
 	/**
-	 * 物理位置
+	 * Physical location
 	 * 
 	 * @return
 	 */
 	public String location();
 
 	/**
-	 * 是否为本地回路
+	 * Whether this is the local loopback
 	 * 
 	 * @param host
 	 * @return

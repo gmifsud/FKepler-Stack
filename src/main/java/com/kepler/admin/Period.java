@@ -12,7 +12,7 @@ import org.apache.commons.logging.LogFactory;
 import com.kepler.config.PropertiesUtils;
 
 /**
- * @author kim 2015年7月22日
+ * @author kim 2015-07-22
  */
 public class Period implements Runnable {
 
@@ -29,7 +29,7 @@ public class Period implements Runnable {
 	public Period(ThreadPoolExecutor threads, List<PeriodTask> tasks) {
 		super();
 		this.threads = threads;
-		// 初始化PeriodTask
+		// Initialise PeriodTask
 		for (PeriodTask task : tasks) {
 			this.tasks.offer(task.prepare());
 		}
@@ -53,7 +53,7 @@ public class Period implements Runnable {
 		try {
 			task.command();
 		} finally {
-			// 重置Task并放入队列
+			// Reset the task and put it back in the queue
 			this.tasks.add(task.prepare());
 		}
 	}

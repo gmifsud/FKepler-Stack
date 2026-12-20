@@ -12,9 +12,9 @@ import org.apache.commons.logging.LogFactory;
 import com.kepler.KeplerLocalException;
 
 /**
- * 代理Future. Warning: 监视器使用this避免创建无用对象(协商)
+ * Delegate Future. Warning: uses this as the monitor to avoid allocating unnecessary objects (by convention)
  * 
- * @author kim 2016年1月15日
+ * @author kim 2016-01-15
  */
 public class FutureDelegate implements Serializable, Future<Object> {
 
@@ -30,17 +30,17 @@ public class FutureDelegate implements Serializable, Future<Object> {
 	volatile private Throwable throwable;
 
 	/**
-	 * 是否绑定
+	 * Whether bound
 	 */
 	volatile private boolean binding;
 
 	/**
-	 * 是否释放
+	 * Whether released
 	 */
 	volatile private boolean release;
 
 	/**
-	 * 异常校验
+	 * Exception check
 	 * 
 	 * @throws InterruptedException
 	 * @throws ExecutionException
@@ -48,7 +48,7 @@ public class FutureDelegate implements Serializable, Future<Object> {
 	 */
 	private FutureDelegate check4exception() {
 		if (this.throwable != null) {
-			// 如果为Runtime则直接抛出否则包装为KeplerLocalException
+			// Throw directly if Runtime, otherwise wrap in KeplerLocalException
 			if (RuntimeException.class.isAssignableFrom(this.throwable.getClass())) {
 				throw RuntimeException.class.cast(this.throwable);
 			}
@@ -58,13 +58,13 @@ public class FutureDelegate implements Serializable, Future<Object> {
 	}
 
 	/**
-	 * 等待, 直到绑定或释放
+	 * Wait until bound or released
 	 * 
 	 * @throws InterruptedException
 	 */
 	private FutureDelegate waiting() throws InterruptedException {
 		synchronized (this) {
-			// 尚未绑定, 尚未释放则等待
+			// Wait while neither bound nor released
 			while (!this.binding && !this.release) {
 				FutureDelegate.LOGGER.debug("Waiting future binding ... ");
 				this.wait();
@@ -75,9 +75,9 @@ public class FutureDelegate implements Serializable, Future<Object> {
 
 	public Future<Object> release(Throwable throwable) {
 		synchronized (this) {
-			// 标记释放
+			// Mark as released
 			this.release = true;
-			// 标记异常
+			// Record the exception
 			this.throwable = throwable;
 			this.notifyAll();
 		}
@@ -87,7 +87,7 @@ public class FutureDelegate implements Serializable, Future<Object> {
 	public Future<Object> binding(Future<Object> future) {
 		synchronized (this) {
 			this.actual = future;
-			// 标记绑定
+			// Mark as bound
 			this.binding = true;
 			this.notifyAll();
 		}
@@ -120,7 +120,7 @@ public class FutureDelegate implements Serializable, Future<Object> {
 
 	@Override
 	public Object get(long timeout, TimeUnit unit) throws InterruptedException, ExecutionException, TimeoutException {
-		// Waiting, 并在调用实际Future前对错误进行校验
+		// Waiting, and check for errors before calling the actual Future
 		this.waiting().check4exception();
 		return this.actual == null ? null : this.actual.get(timeout, unit);
 	}

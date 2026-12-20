@@ -3,15 +3,15 @@ package com.kepler.config;
 import java.util.Map;
 
 /**
- * 配置更新
+ * Config update
  * 
- * @author zhangjiehao 2015年12月30日
+ * @author zhangjiehao 2015-12-30
  */
 public interface ConfigAware {
 
 	/**
-	 * @param current 当前配置
-	 * @param newconfig 新配置
+	 * @param current current config
+	 * @param newconfig new config
 	 */
 	public void changed(Map<String, String> current, Map<String, String> newconfig);
 

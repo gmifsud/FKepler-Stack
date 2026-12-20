@@ -7,9 +7,9 @@ import com.kepler.serial.SerialID;
 import com.kepler.service.Service;
 
 /**
- * SerialID, 序列化策略
+ * SerialID, serialisation strategy
  * 
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public interface Request extends SerialID, Serializable {
 
@@ -20,14 +20,14 @@ public interface Request extends SerialID, Serializable {
 	public byte[] ack();
 
 	/**
-	 * 实际参数
+	 * Actual arguments
 	 * 
 	 * @return
 	 */
 	public Object[] args();
 
 	/**
-	 * 是否为异步调用
+	 * Whether this is an async invocation
 	 * 
 	 * @return
 	 */
@@ -36,14 +36,14 @@ public interface Request extends SerialID, Serializable {
 	public Headers headers();
 	
 	/**
-	 * 精确参数类型
+	 * Exact parameter types
 	 * 
 	 * @return
 	 */
 	public Class<?>[] types();
 
 	/**
-	 * 快捷代理
+	 * Shortcut delegate
 	 * 
 	 * @param key
 	 * @return

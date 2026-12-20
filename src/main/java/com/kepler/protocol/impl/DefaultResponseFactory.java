@@ -4,7 +4,7 @@ import com.kepler.protocol.Response;
 import com.kepler.protocol.ResponseFactory;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 abstract public class DefaultResponseFactory implements ResponseFactory {
 

@@ -11,7 +11,7 @@ import com.kepler.service.Service;
 /**
  * @author kim
  *
- * 2016年2月14日
+ * 2016-02-14
  */
 public class DefaultRequest implements Request {
 
@@ -28,7 +28,7 @@ public class DefaultRequest implements Request {
 	private final Object[] args;
 
 	/**
-	 * 是否为异步请求
+	 * Whether this is an async request
 	 */
 	private final boolean async;
 
@@ -65,7 +65,7 @@ public class DefaultRequest implements Request {
 	}
 
 	/**
-	 * 复制Headers
+	 * Copy Headers
 	 * 
 	 * @param headers
 	 * @return

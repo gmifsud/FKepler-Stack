@@ -9,9 +9,9 @@ import com.kepler.protocol.Request;
 import com.kepler.router.filter.HostFilter;
 
 /**
- * 定向过滤
+ * Targeted (SID) filtering
  * 
- * @author kim 2015年11月24日
+ * @author kim 2015-11-24
  */
 public class SIDFilter implements HostFilter {
 

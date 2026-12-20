@@ -1,12 +1,12 @@
 package com.kepler.mock;
 
 /**
- * @author kim 2016年1月13日
+ * @author kim 2016-01-13
  */
 public interface ServiceMocker extends Mocker {
 
 	/**
-	 * Mock支持的Service
+	 * Service supported by this Mock
 	 * 
 	 * @return
 	 */

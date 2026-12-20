@@ -5,7 +5,7 @@ import java.util.Collection;
 import com.kepler.ack.Ack;
 
 /**
- * @author kim 2015年7月21日
+ * @author kim 2015-07-21
  */
 public interface Collector {
 

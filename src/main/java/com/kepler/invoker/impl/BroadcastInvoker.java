@@ -27,7 +27,7 @@ import com.kepler.service.Service;
 /**
  * @author kim
  *
- * 2016年2月17日
+ * 2016-02-17
  */
 public class BroadcastInvoker implements Imported, Invoker {
 
@@ -102,12 +102,12 @@ public class BroadcastInvoker implements Imported, Invoker {
 
 	@Override
 	public Object invoke(Request request, Method method) throws Throwable {
-		// 是否开启了Broadcast, 否则进入下一个Invoker
+		// Is Broadcast enabled? Otherwise pass to the next Invoker
 		return this.broadcast.containsKey(request.service(), this.methods.method(Service.clazz(request.service()), request.method(), request.types())) ? this.broadcast(request, method) : Invoker.EMPTY;
 	}
 
 	/**
-	 * 向所有在线主机发送Request
+	 * Send Request to all online hosts
 	 * 
 	 * @param request
 	 * @return
@@ -117,14 +117,14 @@ public class BroadcastInvoker implements Imported, Invoker {
 	private List<Future<Object>> futures(Request request, Method method) throws Throwable {
 		List<Future<Object>> futures = new ArrayList<Future<Object>>();
 		for (Host host : this.router.hosts(request)) {
-			// 转换为底层Future(异步)并定向发送Request
+			// Convert to underlying Future (async) and send Request to the target host
 			futures.add(Future.class.cast(this.context.get(host).invoke(this.request.factory(request.serial()).request(request, this.generators.get(request.service(), request.method()).generate(), true), method)));
 		}
 		return futures;
 	}
 
 	/**
-	 * 通知所有服务并等待结果, 任意服务出错则抛出异常
+	 * Notify all services and wait for results; throw if any service fails
 	 * 
 	 * @param request
 	 * @return
@@ -138,11 +138,11 @@ public class BroadcastInvoker implements Imported, Invoker {
 			}
 			return null;
 		} catch (Throwable throwable) {
-			// 是否回调Cancel
+			// Whether to call Cancel
 			if (PropertiesUtils.profile(this.profile.profile(request.service()), BroadcastInvoker.CANCEL_KEY, BroadcastInvoker.CANCEL_DEF)) {
-				// 尝试取消剩余任务
+				// Try to cancel remaining tasks
 				for (Future<Object> each : futures) {
-					// Future.cancel本身不抛出异常
+					// Future.cancel itself does not throw
 					each.cancel(true);
 				}
 			}

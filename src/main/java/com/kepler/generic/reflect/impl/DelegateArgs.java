@@ -6,7 +6,7 @@ import com.kepler.generic.reflect.GenericBean;
 import com.kepler.generic.reflect.GenericUtils;
 
 /**
- * 参数代理
+ * Argument delegate
  * 
  * @author KimShen
  *
@@ -58,7 +58,7 @@ public class DelegateArgs implements GenericArgs {
 	}
 
 	public boolean guess() {
-		// 参数类型不存在并且参数数量不等于0
+		// No parameter types and argument count is not 0
 		return this.classes == null && this.args.length != 0;
 	}
 }

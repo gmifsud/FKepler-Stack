@@ -18,16 +18,16 @@ public class MapConvertor implements Convertor {
 	@SuppressWarnings("unchecked")
 	public Object convert(Object source, Class<?> expect, Class<?>[] extension, FieldsAnalyser analyser) throws Exception {
 		Map<Object, Object> source_convert = Map.class.cast(source);
-		// Guard case, Map为空并且Map类型兼容
+		// Guard case, empty Map with a compatible Map type
 		if (source_convert.isEmpty() && expect.isAssignableFrom(source_convert.getClass())) {
 			return source_convert;
 		}
-		// 如果为Map或HashMap则使用HashMap
+		// If Map or HashMap, use HashMap
 		return this.convert(analyser, extension, source_convert, (Map.class.equals(expect) || HashMap.class.equals(expect)) ? new HashMap<Object, Object>(source_convert.size()) : Map.class.cast(expect.newInstance()));
 	}
 
 	private Object convert(FieldsAnalyser analyser, Class<?>[] extension, Map<Object, Object> source, Map<Object, Object> actual) throws Exception {
-		// 分别获取Key, Value对应Fields
+		// Get the Fields for Key and Value respectively
 		Fields fields_key = analyser.get(extension[0]);
 		Fields fields_value = analyser.get(extension[1]);
 		for (Object key : source.keySet()) {

@@ -21,7 +21,7 @@ public class DefaultSelector implements ConvertorSelector {
 	private static final Log LOGGER = LogFactory.getLog(DefaultSelector.class);
 
 	/**
-	 * 用于无法找到任何转换器, 比如String
+	 * Used when no converter can be found, e.g. String
 	 */
 	private final Convertor nothing = new NothingConvertor();
 
@@ -48,7 +48,7 @@ public class DefaultSelector implements ConvertorSelector {
 
 		@Override
 		public int compare(Convertor o1, Convertor o2) {
-			// 数值越小优先级越高
+			// Lower value means higher priority
 			return o2.sort() - o1.sort() > 0 ? -1 : 1;
 		}
 	}
@@ -58,7 +58,7 @@ public class DefaultSelector implements ConvertorSelector {
 		@Override
 		public Object convert(Object source, Class<?> expect, Class<?>[] extension, FieldsAnalyser analyser) throws Exception {
 			DefaultSelector.LOGGER.debug("Nothing convertor for source: " + source);
-			// 直接返回
+			// Return as-is
 			return source;
 		}
 

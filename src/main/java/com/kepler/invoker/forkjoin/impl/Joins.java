@@ -7,7 +7,7 @@ import com.kepler.extension.Extension;
 import com.kepler.invoker.forkjoin.Joiner;
 
 /**
- * @author kim 2016年1月16日
+ * @author kim 2016-01-16
  */
 public class Joins implements Extension {
 

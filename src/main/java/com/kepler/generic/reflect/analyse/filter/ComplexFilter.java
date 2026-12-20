@@ -6,7 +6,7 @@ import java.util.Map;
 import com.kepler.generic.reflect.analyse.FieldsFilter;
 
 /**
- * 集合,数组,Map过滤
+ * Filter for collections, arrays and Maps
  * 
  * @author KimShen
  *

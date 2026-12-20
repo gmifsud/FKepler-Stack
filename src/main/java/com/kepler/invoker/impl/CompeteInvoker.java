@@ -26,9 +26,9 @@ import com.kepler.service.Imported;
 import com.kepler.service.Service;
 
 /**
- * 同时发起多次请求并仅采用最快返回结果, 消耗1个Threshold限制
+ * Send multiple requests concurrently and take only the fastest result; consumes 1 Threshold permit
  * 
- * @author kim 2016年1月19日
+ * @author kim 2016-01-19
  */
 public class CompeteInvoker implements Imported, Invoker {
 
@@ -80,7 +80,7 @@ public class CompeteInvoker implements Imported, Invoker {
 			MultiKeyMap competed = new MultiKeyMap();
 			competed.putAll(this.competed);
 			for (Method method : Service.clazz(service).getMethods()) {
-				// 注册Compete方法
+				// Register Compete method
 				Compete compete = method.getAnnotation(Compete.class);
 				if (compete != null) {
 					competed.put(service, method.getName(), compete);
@@ -108,7 +108,7 @@ public class CompeteInvoker implements Imported, Invoker {
 
 	@Override
 	public Object invoke(Request request, Method method) throws Throwable {
-		// 是否开启了Compete, 否则进入下一个Invoker
+		// Is Compete enabled? Otherwise pass to the next Invoker
 		return this.competed.containsKey(request.service(), this.methods.method(Service.clazz(request.service()), request.method(), request.types())) ? this.compete(request, method) : Invoker.EMPTY;
 	}
 
@@ -118,7 +118,7 @@ public class CompeteInvoker implements Imported, Invoker {
 			// Clone Request
 			service.submit(new CompeteCallable(this.request.factory(request.serial()).request(request, this.generators.get(request.service(), request.method()).generate()), method, index));
 		}
-		// 如果没有任何提交则抛出异常,避免死锁
+		// Throw if nothing was submitted, to avoid deadlock
 		return service.valid().select();
 	}
 
@@ -134,7 +134,7 @@ public class CompeteInvoker implements Imported, Invoker {
 		private CompeteService(Executor executor, Request request) {
 			super(executor);
 			this.request = request;
-			// 计算Future数量. 指定Span与最大主机数量的最小值
+			// Compute number of Futures: the minimum of configured Span and host count
 			this.futures = new Future[Math.min(CompeteInvoker.this.router.hosts(this.request).size(), PropertiesUtils.profile(CompeteInvoker.this.profile.profile(this.request.service()), CompeteInvoker.SPAN, Compete.class.cast(CompeteInvoker.this.competed.get(this.request.service(), this.request.method())).span()))];
 		}
 
@@ -151,11 +151,11 @@ public class CompeteInvoker implements Imported, Invoker {
 			try {
 				return super.take().get();
 			} finally {
-				// 是否回调Cancel
+				// Whether to call Cancel
 				if (PropertiesUtils.profile(CompeteInvoker.this.profile.profile(this.request.service()), CompeteInvoker.CANCEL_KEY, CompeteInvoker.CANCEL_DEF)) {
-					// 尝试取消剩余任务
+					// Try to cancel remaining tasks
 					for (Future<Object> each : this.futures) {
-						// Future.cancel本身不抛出异常
+						// Future.cancel itself does not throw
 						each.cancel(true);
 					}
 				}

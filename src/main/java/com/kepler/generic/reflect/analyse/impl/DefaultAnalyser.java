@@ -43,19 +43,19 @@ import com.kepler.service.Service;
 public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 
 	/**
-	 * 是否自动分析全部接口
+	 * Whether to analyse all interfaces automatically
 	 */
 	private static final boolean AUTOMATIC = PropertiesUtils.get(DefaultAnalyser.class.getName().toLowerCase() + ".automatic", false);
 
 	/**
-	 * 是否开启泛化
+	 * Whether generic invocation is enabled
 	 */
 	private static final boolean ENABLED = PropertiesUtils.get(DefaultAnalyser.class.getName().toLowerCase() + ".enabled", true);
 
 	private static final Log LOGGER = LogFactory.getLog(DefaultAnalyser.class);
 
 	/**
-	 * 默认扩展(空)
+	 * Default extension (empty)
 	 */
 	public static final Class<?>[] EMPTY = new Class<?>[] {};
 
@@ -82,7 +82,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 	@Override
 	public void export(Service service, Object instance) throws Exception {
 		if (DefaultAnalyser.ENABLED) {
-			// 分析接口和实现类
+			// Analyse interfaces and implementation classes
 			this.install4interface(this.extensions, this.methods, service, instance);
 			this.install4instance(this.extensions, this.methods, instance);
 		}
@@ -116,7 +116,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 	}
 
 	/**
-	 * 分析接口
+	 * Analyse the interface
 	 * 
 	 * @param service
 	 * @param instance
@@ -125,7 +125,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 	private void install4interface(Map<Extension, Fields> extensions, Map<Method, Fields[]> methods, Service service, Object instance) throws Exception {
 		try {
 			for (Method method_interface : Class.forName(service.service()).getMethods()) {
-				// 通过接口反向查找实现类对应方法并尝试自动分析
+				// Look up the implementation's method from the interface method and try to analyse it automatically
 				Method proxy_before = MethodUtils.getAccessibleMethod(AdvisedFinder.get(instance), method_interface.getName(), method_interface.getParameterTypes());
 				Method proxy_after = MethodUtils.getAccessibleMethod(instance.getClass(), method_interface.getName(), method_interface.getParameterTypes());
 				this.install(extensions, methods, proxy_after, proxy_before, DefaultAnalyser.AUTOMATIC);
@@ -136,40 +136,40 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 	}
 
 	/**
-	 * 分析实现类
+	 * Analyse the implementation class
 	 * 
 	 * @param instance
 	 * @throws Exception
 	 */
 	private void install4instance(Map<Extension, Fields> extensions, Map<Method, Fields[]> methods, Object instance) throws Exception {
-		// 获取实际方法(代理后)并分析
+		// Get the actual methods (post-proxy) and analyse them
 		for (Method method : AdvisedFinder.get(instance).getMethods()) {
-			// 关闭自动分析
+			// Automatic analysis disabled
 			this.install(extensions, methods, method, method, false);
 		}
 	}
 
 	/**
-	 * 分析方法
+	 * Analyse a method
 	 * 
-	 * @param proxy	 代理方法(代理后)
-	 * @parma acutal 实际方法(代理前)
-	 * @param generic 泛化标记
+	 * @param proxy	 proxy method (after proxying)
+	 * @parma acutal actual method (before proxying)
+	 * @param generic generic marker
 	 */
 	private void install(Map<Extension, Fields> extensions, Map<Method, Fields[]> methods, Method proxy, Method actual, boolean automatic) {
-		// 1, 存在方法 
-		// 2, 尚未分析 
-		// 3, 如果没有标记Generic则由是否允许自动分析判断是否继续, 如果标记了Generic则仅当True时继续
+		// 1, method exists
+		// 2, not yet analysed
+		// 3, without @Generic, continue only if automatic analysis is allowed; with @Generic, continue only if it is True
 		if (actual != null && !methods.containsKey(actual)) {
 			Generic generic = AnnotationUtils.findAnnotation(actual, Generic.class);
 			if (generic == null ? automatic : generic.value()) {
 				Fields[] fields = new Fields[actual.getParameterTypes().length];
 				for (int index = 0; index < actual.getParameterTypes().length; index++) {
 					List<Class<?>> annotation_param = this.extension4param(actual.getParameterAnnotations()[index]);
-					// 分析参数, 并传递扩展信息(优先采用Annotation)
+					// Analyse the parameter, passing extension info (Annotation takes precedence)
 					fields[index] = this.set(extensions, actual.getParameterTypes()[index], !annotation_param.isEmpty() ? annotation_param.toArray(new Class<?>[] {}) : this.extension(actual.getParameterTypes()[index], actual.getGenericParameterTypes()[index]));
 				}
-				// 放入Method缓存
+				// Put into the Method cache
 				methods.put(proxy, fields);
 				DefaultAnalyser.LOGGER.info("[install-completed][method=" + actual + "]");
 			}
@@ -177,7 +177,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 	}
 
 	/**
-	 * 遍历参数Annotation获取Generic属性
+	 * Iterate over parameter Annotations to get the Generic attributes
 	 * 
 	 * @param method_service
 	 * @param index
@@ -186,7 +186,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 	private List<Class<?>> extension4param(Annotation[] annotations) {
 		List<Class<?>> extensions = new ArrayList<Class<?>>();
 		for (Annotation each : annotations) {
-			// For Spring, 必须使用IsAssignableFrom
+			// For Spring, IsAssignableFrom must be used
 			if (GenericParam.class.isAssignableFrom(each.getClass())) {
 				for (Class<?> clazz : GenericParam.class.cast(each).value()) {
 					extensions.add(clazz);
@@ -201,25 +201,25 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 	}
 
 	private Fields set(Map<Extension, Fields> extensions, Class<?> clazz, Class<?>[] extension) {
-		// 递归, 尝试分析扩展
+		// Recurse, trying to analyse the extensions
 		for (Class<?> each : extension) {
 			this.set(extensions, each);
 		}
-		// 构建Key
+		// Build the Key
 		Extension actual = new Extension(clazz, extension);
-		// Guard case, 已存在则获取后返回
+		// Guard case, if already present get and return it
 		if (extensions.containsKey(actual)) {
 			return extensions.get(actual);
 		}
-		// 分析ObjectFields (符合Object判定条件)
+		// Analyse as ObjectFields (meets the Object criteria)
 		if (!this.filter.filter(actual.clazz())) {
 			ObjectFields fields = new ObjectFields(actual.clazz(), extension);
-			// 先入缓存后分析(ObjectFields分析过程会产生递归分析)
+			// Cache first, then analyse (ObjectFields analysis recurses)
 			extensions.put(actual, fields);
 			DefaultAnalyser.LOGGER.info("[analyse-fields][object=" + actual + "]");
 			return fields.fields(extensions);
 		} else {
-			// 分析DefaultFields
+			// Analyse as DefaultFields
 			Fields fields = new DefaultFields(this.selector.select(clazz), actual);
 			extensions.put(actual, fields);
 			DefaultAnalyser.LOGGER.info("[analyse-fields][default]=" + actual + "]");
@@ -240,7 +240,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 	}
 
 	/**
-	 * 属性值是否兼容
+	 * Whether the property value is compatible
 	 * 
 	 * @param value
 	 * @return
@@ -250,23 +250,23 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 		if (value == null) {
 			return true;
 		}
-		// 属性兼容并且属性不为Collection, Map或数组(需要额外判断)
+		// Property is compatible and is not a Collection, Map or array (these need extra checks)
 		return clazz.isAssignableFrom(value.getClass()) && !Collection.class.isAssignableFrom(value.getClass()) && !Map.class.isAssignableFrom(value.getClass()) && !clazz.isArray();
 	}
 
 	/**
-	 * 获取参数扩展
+	 * Get the parameter's extension
 	 * 
-	 * @param clazz 参数类型
-	 * @param generic 参数泛化
+	 * @param clazz parameter type
+	 * @param generic parameter generic type
 	 * @return
 	 */
 	private Class<?>[] extension(Class<?> clazz, Type generic) {
-		// Guard case1, 数组
+		// Guard case1, array
 		if (clazz.isArray()) {
 			return new Class<?>[] { clazz.getComponentType() };
 		}
-		// Guard case2, 集合/Map
+		// Guard case2, collection/Map
 		if (ParameterizedType.class.isAssignableFrom(generic.getClass())) {
 			List<Class<?>> extension = new ArrayList<Class<?>>();
 			ParameterizedType param = ParameterizedType.class.cast(generic);
@@ -275,12 +275,12 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 			}
 			return extension.toArray(new Class[] {});
 		}
-		// 不为数组也不为集合/Map使用空扩展
+		// Neither array nor collection/Map: use the empty extension
 		return DefaultAnalyser.EMPTY;
 	}
 
 	/**
-	 * 类型及扩展
+	 * Type and extension
 	 * 
 	 * @author KimShen
 	 *
@@ -295,7 +295,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 		}
 
 		/**
-		 * 常规构造
+		 * Standard constructor
 		 * 
 		 * @param clazz
 		 * @param extension
@@ -328,15 +328,15 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 				return false;
 			}
 			Extension target = Extension.class.cast(ob);
-			// Guard case2, 类型不一致
+			// Guard case2, type differs
 			if (!this.clazz.equals(target.clazz)) {
 				return false;
 			}
-			// Guard case3, 扩展长度不相等
+			// Guard case3, extension lengths differ
 			if (this.extension.length != target.extension.length) {
 				return false;
 			}
-			// Guard case3, 扩展类型不相等
+			// Guard case3, extension types differ
 			for (int index = 0; index < this.extension.length; index++) {
 				if (!this.extension[index].equals(target.extension[index])) {
 					return false;
@@ -351,7 +351,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 	}
 
 	/**
-	 * 自定义对象Fields
+	 * Fields for custom objects
 	 * 
 	 * @author KimShen
 	 *
@@ -363,7 +363,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 		private static final String PREFIX_GET = "get";
 
 		/**
-		 * 与Class绑定的Set操作
+		 * Set operations bound to the Class
 		 */
 		private final List<ObjectFieldSetter> setters = new ArrayList<ObjectFieldSetter>();
 
@@ -372,10 +372,10 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 		private final Class<?> clazz;
 
 		/**
-		 * @param clazz 目标Class
-		 * @param extension 扩展信息
-		 * @param analyser 分析器,用于回调
-		 * @param selector 转换器
+		 * @param clazz target Class
+		 * @param extension extension info
+		 * @param analyser analyser, used for callbacks
+		 * @param selector converter
 		 */
 		private ObjectFields(Class<?> clazz, Class<?>[] extension) {
 			super();
@@ -384,23 +384,23 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 		}
 
 		/**
-		 * 初始化属性集合
+		 * Initialise the property set
 		 * 
 		 * @return
 		 */
 		public ObjectFields fields(Map<Extension, Fields> extensions) {
-			// 分析所有set方法
+			// Analyse all set methods
 			for (Method method : this.clazz.getMethods()) {
 				if (this.allowed(method)) {
 					// Generic from Set/Get
 					GenericElement element = this.annotation(this.clazz, method);
-					// 获取扩展信息(优先从Generic)
+					// Get extension info (Generic takes precedence)
 					Class<?>[] extension = element != null ? element.value() : DefaultAnalyser.this.extension(method.getParameterTypes()[0], method.getGenericParameterTypes()[0]);
-					// 方法缩写
+					// Method abbreviation
 					String abbr = method.getName().replaceFirst(ObjectFields.PREFIX_SET, "");
-					// 追加setter
+					// Add the setter
 					this.setters.add(new ObjectFieldSetter(String.valueOf(abbr.toCharArray()[0]).toLowerCase() + abbr.substring(1, abbr.length()), method, extension, DefaultAnalyser.this.selector.select(method.getParameterTypes()[0])));
-					// 尝试递归分析方法参数及对应扩展
+					// Try to recursively analyse the method parameter and its extension
 					DefaultAnalyser.this.set(extensions, method.getParameterTypes()[0], extension);
 				}
 			}
@@ -408,7 +408,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 		}
 
 		/**
-		 * 指定方法是否需要解析
+		 * Whether the given method needs to be parsed
 		 * 
 		 * @param method
 		 * @return
@@ -423,10 +423,10 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 		}
 
 		/**
-		 * 从Set/Get获取Generic注释
+		 * Get the Generic annotation from the Set/Get method
 		 * 
 		 * @param clazz
-		 * @param method Set方法
+		 * @param method Set method
 		 * @return
 		 */
 		private GenericElement annotation(Class<?> clazz, Method method) {
@@ -434,7 +434,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 			if (element != null) {
 				return element;
 			}
-			// 尝试获取getter
+			// Try to get the getter
 			Method getter = MethodUtils.getAccessibleMethod(clazz, method.getName().replaceFirst(ObjectFields.PREFIX_SET, ObjectFields.PREFIX_GET), new Class<?>[] {});
 			return getter != null ? AnnotationUtils.findAnnotation(getter, GenericElement.class) : null;
 		}
@@ -442,15 +442,15 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 		@Override
 		@SuppressWarnings("unchecked")
 		public Object actual(Object source) throws Exception {
-			// 无法解析为Map则直接返回
+			// Return as-is if it cannot be parsed as a Map
 			if (!Map.class.isAssignableFrom(source.getClass())) {
 				return source;
 			}
-			// Object数据源必须为Map
+			// Object data source must be a Map
 			Map<String, Object> source_actual = Map.class.cast(source);
-			// 如果存在扩展则使用扩展创建对象
+			// If an extension exists, use it to create the object
 			Object bean = this.extension.length != 0 ? this.extension[0].newInstance() : this.clazz.newInstance();
-			// 轮询所有Setter并进行赋值
+			// Iterate over all Setters and assign values
 			for (ObjectFieldSetter setter : this.setters) {
 				setter.invoke(bean, source_actual.get(setter.abbr()));
 			}
@@ -462,7 +462,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 		}
 
 		/**
-		 * 属性写入
+		 * Property writer
 		 * 
 		 * @author KimShen
 		 *
@@ -470,35 +470,35 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 		private class ObjectFieldSetter {
 
 			/**
-			 * 扩展属性
+			 * Extension properties
 			 */
 			private final Class<?>[] extension;
 
 			/**
-			 * 转换器
+			 * Converter
 			 */
 			private final Convertor convertor;
 
 			/**
-			 * 实际类
+			 * Actual class
 			 */
 			private final Class<?> clazz;
 
 			/**
-			 * Set方法
+			 * Set method
 			 */
 			private final String setter;
 
 			/**
-			 * Set方法缩写
+			 * Set method abbreviation
 			 */
 			private final String abbr;
 
 			/**
 			 * @param abbr
 			 * @param setter 
-			 * @param convertor 转换器
-			 * @param extension 扩展信息
+			 * @param convertor converter
+			 * @param extension extension info
 			 */
 			private ObjectFieldSetter(String abbr, Method setter, Class<?>[] extension, Convertor convertor) {
 				super();
@@ -510,7 +510,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 			}
 
 			/**
-			 * 获取方法缩写
+			 * Get the method abbreviation
 			 * 
 			 * @return
 			 */
@@ -519,17 +519,17 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 			}
 
 			/**
-			 * 属性实际写入
+			 * Actually write the property
 			 * 
-			 * @param ob 目标Bean
-			 * @param value 目标值
+			 * @param ob target Bean
+			 * @param value target value
 			 * @throws Exception
 			 */
 			public void invoke(Object ob, Object value) throws Exception {
 				Object actual = DefaultAnalyser.this.assignable(value, this.clazz) ? value : this.convertor.convert(value, this.clazz, this.extension, DefaultAnalyser.this);
 				// Set only not null
 				if (actual != null) {
-					// 转换后写入
+					// Write after conversion
 					MethodUtils.invokeMethod(ob, this.setter, actual);
 				}
 			}
@@ -541,7 +541,7 @@ public class DefaultAnalyser implements Exported, Imported, FieldsAnalyser {
 	}
 
 	/**
-	 * 非自定义对象Fields, List, Set, Map
+	 * Fields for non-custom objects: List, Set, Map
 	 * 
 	 * @author KimShen
 	 *

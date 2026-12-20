@@ -1,7 +1,7 @@
 package com.kepler.cache;
 
 /**
- * 相对于Servce.method的缓存
+ * Cache per Servce.method
  * 
  * @author KimShen
  *
@@ -9,31 +9,31 @@ package com.kepler.cache;
 public interface Cache {
 
 	/**
-	 * 获取缓存
+	 * Get the cached value
 	 * 
 	 * @return
 	 */
 	public Object get();
 
 	/**
-	 * 重置缓存
+	 * Reset the cache
 	 * 
-	 * @param response 缓存内容
+	 * @param response cached content
 	 * @return
 	 */
 	public Object set(Object response);
 
 	/**
-	 * 是否过期
+	 * Whether expired
 	 * 
 	 * @return
 	 */
 	public boolean expired();
 
 	/**
-	 * 重置缓存
+	 * Invalidate the cache
 	 * 
-	 * @reurn 是否重置成功
+	 * @reurn whether the invalidation succeeded
 	 * 
 	 */
 	public boolean invalid();

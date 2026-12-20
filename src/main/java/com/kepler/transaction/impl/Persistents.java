@@ -20,7 +20,7 @@ import com.kepler.transaction.Request;
 public class Persistents implements Persistent, Extension {
 
 	/**
-	 * 持久化策略, 默认文件持久化
+	 * Persistence strategy; file persistence by default
 	 */
 	private static final String NAME = PropertiesUtils.get(Persistents.class.getName().toLowerCase() + ".name", FilePersistent.NAME);
 

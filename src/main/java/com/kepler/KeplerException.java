@@ -5,7 +5,7 @@ import com.kepler.config.PropertiesUtils;
 /**
  * @author kim
  *
- * 2016年2月17日
+ * 2016-02-17
  */
 public class KeplerException extends RuntimeException {
 
@@ -22,7 +22,7 @@ public class KeplerException extends RuntimeException {
 	}
 
 	public Throwable fillInStackTrace() {
-		// 关闭Stack Trace则直接返回
+		// Return immediately if stack traces are disabled
 		return KeplerException.STACK ? super.fillInStackTrace() : null;
 	}
 }

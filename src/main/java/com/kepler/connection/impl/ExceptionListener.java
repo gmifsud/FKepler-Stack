@@ -10,12 +10,12 @@ import io.netty.util.concurrent.Future;
 import io.netty.util.concurrent.GenericFutureListener;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public class ExceptionListener implements GenericFutureListener<Future<Void>> {
 
 	/**
-	 * 等待预警
+	 * Wait-time warning threshold
 	 */
 	private static final int WAIT_WARN = PropertiesUtils.get(ExceptionListener.class.getName().toLowerCase() + ".wait_warn", 50);
 
@@ -53,7 +53,7 @@ public class ExceptionListener implements GenericFutureListener<Future<Void>> {
 			}
 		}
 		if (!future.isSuccess() && future.cause() != null) {
-			// 如果存在Context则获取Remote
+			// Include the remote address if a context is present
 			String message = "[message=" + future.cause().getMessage() + "]" + (this.context != null ? "[remote=" + this.context.channel().remoteAddress() + "]" : "");
 			ExceptionListener.LOGGER.error(message, future.cause());
 		}

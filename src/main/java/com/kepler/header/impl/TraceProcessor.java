@@ -10,9 +10,9 @@ import com.kepler.service.Service;
 import com.kepler.trace.Trace;
 
 /**
- * 在Header中保存当前线程Trace跟踪号
+ * Stores the current thread's Trace ID in the Header
  * 
- * @author zhangjiehao 2016年1月6日
+ * @author zhangjiehao 2016-01-06
  */
 public class TraceProcessor implements HeadersProcessor {
 
@@ -30,7 +30,7 @@ public class TraceProcessor implements HeadersProcessor {
 
 	@Override
 	public Headers process(Service service, Headers headers) {
-		// 如果开启Trace则生成
+		// Generate if Trace is enabled
 		if (PropertiesUtils.profile(this.profile.profile(service), Trace.ENABLED_KEY, Trace.ENABLED_DEF) && headers != null) {
 			this.process4trace(headers);
 			this.process4span(headers);
@@ -43,14 +43,14 @@ public class TraceProcessor implements HeadersProcessor {
 	}
 
 	private void process4span(Headers headers) {
-		// 创建SPAN ID
+		// Create the SPAN ID
 		headers.put(Trace.SPAN, this.generator.toString(this.generator.generate()));
-		// 创建Trace时间
+		// Record the Trace start time
 		headers.put(Trace.START_TIME, String.valueOf(System.currentTimeMillis()));
 	}
 
 	private void process4trace(Headers headers) {
-		// 如果已存在Trace ID则覆盖否则创建新Trace ID
+		// Use the existing Trace ID if present, otherwise create a new Trace ID
 		if (!StringUtils.isEmpty(headers.get(Trace.TRACE_COVER))) {
 			headers.putIfAbsent(Trace.TRACE, headers.get(Trace.TRACE_COVER));
 		} else {

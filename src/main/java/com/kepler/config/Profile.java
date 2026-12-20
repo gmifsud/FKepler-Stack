@@ -7,28 +7,28 @@ import com.kepler.org.apache.commons.lang.StringUtils;
 import com.kepler.service.Service;
 
 /**
- * 偏好
+ * Profile
  * 
- * @author kim 2015年11月16日
+ * @author kim 2015-11-16
  */
 public class Profile {
 
 	/**
-	 * 是否开启偏好
+	 * Whether profiles are enabled
 	 */
 	private static final boolean ENABLED = PropertiesUtils.get(Profile.class.getName().toLowerCase() + ".enabled", false);
 
 	private final Map<Service, String> profiles = new HashMap<Service, String>();
 
 	/**
-	 * 如果没有指定偏好则使用全类名作为偏好
+	 * If no profile is given, use the fully qualified class name as the profile
 	 * 
 	 * @param service
 	 * @param profile
 	 * @return
 	 */
 	public Profile add(Service service, String profile) {
-		// 如果Profile为空(Null | "")则使用全类名
+		// If the profile is empty (Null | "") use the fully qualified class name
 		this.profiles.put(service, StringUtils.isEmpty(profile) ? service.service().toLowerCase() : profile);
 		return this;
 	}

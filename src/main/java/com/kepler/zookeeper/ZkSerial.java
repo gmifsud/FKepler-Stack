@@ -6,7 +6,7 @@ import com.kepler.service.Service;
 import com.kepler.service.ServiceInstance;
 
 /**
- * @author kim 2015年7月20日
+ * @author kim 2015-07-20
  */
 public class ZkSerial implements ServiceInstance {
 

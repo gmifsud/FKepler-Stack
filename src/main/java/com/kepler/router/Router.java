@@ -6,12 +6,12 @@ import com.kepler.host.Host;
 import com.kepler.protocol.Request;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public interface Router {
 
 	/**
-	 * 获取指定Request执行主机
+	 * Get the host that will execute the given request
 	 * 
 	 * @param request
 	 * @return
@@ -19,7 +19,7 @@ public interface Router {
 	public Host host(Request request);
 
 	/**
-	 * 获取指定Request所有主机
+	 * Get all hosts for the given request
 	 * 
 	 * @param request
 	 * @return

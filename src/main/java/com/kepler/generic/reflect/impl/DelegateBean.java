@@ -40,7 +40,7 @@ public class DelegateBean implements GenericBean {
 	@SuppressWarnings("unchecked")
 	public DelegateBean path(String key) {
 		try {
-			// 当前取值路径
+			// Current value path
 			StringBuffer path = new StringBuffer();
 			for (String each : key.split("\\.")) {
 				// Root Path

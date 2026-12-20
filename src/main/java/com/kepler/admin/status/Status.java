@@ -3,7 +3,7 @@ package com.kepler.admin.status;
 import java.util.Map;
 
 /**
- * @author kim 2015年8月8日
+ * @author kim 2015-08-08
  */
 public interface Status {
 

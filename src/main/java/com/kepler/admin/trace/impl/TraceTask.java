@@ -17,14 +17,14 @@ import com.kepler.trace.TraceCauses;
 public class TraceTask extends PeriodTask {
 
 	/**
-	 * 默认Status监控开启 Trace监控开启
+	 * Enabled by default when status monitoring is enabled
 	 */
 	public static final String ENABLED_KEY = TraceTask.class.getName().toLowerCase() + ".enabled";
 
 	public static final boolean ENABLED_DEF = PropertiesUtils.get(TraceTask.ENABLED_KEY, StatusTask.ENABLED);
 
 	/**
-	 * 默认45秒, 最小30秒
+	 * Default 45 s, minimum 30 s
 	 */
 	private static final int PERIOD = Math.max(30000, PropertiesUtils.get(TraceTask.class.getName().toLowerCase() + ".period", 45000));
 

@@ -26,14 +26,14 @@ import com.kepler.serial.SerialOutput;
 /**
  * @author kim
  *
- * 2016年2月14日
+ * 2016-02-14
  */
 public class JacksonSerial implements SerialInput, SerialOutput {
 
 	private static final boolean ACTIVED = PropertiesUtils.get(JacksonSerial.class.getName().toLowerCase() + ".actived", true);
 
 	/**
-	 * 缓冲大小
+	 * Buffer size
 	 */
 	private static final int BUFFER = PropertiesUtils.get(JacksonSerial.class.getName().toLowerCase() + ".buffer", 0x4 << 6);
 
@@ -177,7 +177,7 @@ public class JacksonSerial implements SerialInput, SerialOutput {
 		}
 
 		/**
-		 * 如果底层为字节数组则返回,否则返回空数组
+		 * Return the underlying byte array if there is one, otherwise an empty array
 		 * 
 		 * @return
 		 */
@@ -187,7 +187,7 @@ public class JacksonSerial implements SerialInput, SerialOutput {
 
 		@Override
 		public void close() throws IOException {
-			// Output不会级联关闭
+			// Output does not close in cascade
 			IOUtils.closeQuietly(this.arrays);
 			IOUtils.closeQuietly(this.stream);
 		}
@@ -203,7 +203,7 @@ public class JacksonSerial implements SerialInput, SerialOutput {
 		private final Map<Class<?>, Serializer> serializers = new HashMap<Class<?>, Serializer>();
 
 		/**
-		 * 默认,如果无法获取指定序列化器则使用默认
+		 * Default, used when no specific serialiser can be found
 		 */
 		private final Serializer object = new ObjectSerializer();
 
@@ -213,7 +213,7 @@ public class JacksonSerial implements SerialInput, SerialOutput {
 		}
 
 		/**
-		 * 获取指定Class(精确匹配)对应编码/解码器,不存在则使用默认Object编码器
+		 * Get the codec for the given Class (exact match), falling back to the default Object codec
 		 * 
 		 * @param clazz
 		 * @return

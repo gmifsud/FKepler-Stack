@@ -13,14 +13,14 @@ import com.kepler.config.PropertiesUtils;
 /**
  * @author kim
  *
- * 2016年2月10日
+ * 2016-02-10
  */
 public class TransferTask extends PeriodTask {
 
 	public static final boolean ENABLED = PropertiesUtils.get(TransferTask.class.getName().toLowerCase() + ".enabled", false);
 
 	/**
-	 * 默认10秒, 最短5秒, 最长15秒
+	 * Default 10 s, minimum 5 s, maximum 15 s
 	 */
 	private static final int PERIOD = Math.min(Math.max(5000, PropertiesUtils.get(TransferTask.class.getName().toLowerCase() + ".period", 10000)), 15000);
 
@@ -60,7 +60,7 @@ public class TransferTask extends PeriodTask {
 	}
 
 	/**
-	 * 仅当存在传输数据是标记为激活
+	 * Marked active only when there is transfer data
 	 * 
 	 * @author KimShen
 	 *

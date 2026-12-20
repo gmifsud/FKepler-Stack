@@ -8,16 +8,16 @@ import com.kepler.annotation.Service;
 import com.kepler.host.Host;
 
 /**
- * @author kim 2015年8月8日
+ * @author kim 2015-08-08
  */
 @Service(version = "0.0.8")
 @Internal
 public interface Feeder {
 
 	/**
-	 * @param timestmap 传送时间
-	 * @param local 主机
-	 * @param status 状态集合
+	 * @param timestmap send time
+	 * @param local host
+	 * @param status status map
 	 */
 	@Async
 	public void feed(long timestamp, Host local, Map<String, Point> status);

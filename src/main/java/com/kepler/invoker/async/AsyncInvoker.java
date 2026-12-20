@@ -21,9 +21,9 @@ import com.kepler.service.Imported;
 import com.kepler.service.Service;
 
 /**
- * @Async标签处理
+ * @Async annotation handling
  * 
- * @author kim 2015年10月31日
+ * @author kim 2015-10-31
  */
 public class AsyncInvoker implements Imported, Invoker {
 
@@ -32,7 +32,7 @@ public class AsyncInvoker implements Imported, Invoker {
 	private static final Log LOGGER = LogFactory.getLog(AsyncInvoker.class);
 
 	/**
-	 * 已注册Service, Method(缓存)
+	 * Registered Service, Method (cache)
 	 */
 	private final Map<Service, Set<Method>> async = new HashMap<Service, Set<Method>>();
 
@@ -59,7 +59,7 @@ public class AsyncInvoker implements Imported, Invoker {
 		try {
 			Set<Method> methods = new HashSet<Method>();
 			for (Method method : Service.clazz(service).getMethods()) {
-				// 注册异步方法(@Async && return void)
+				// Register async method (@Async && return void)
 				if (method.getAnnotation(Async.class) != null) {
 					Assert.state(method.getReturnType().equals(void.class), "Method must return void ... ");
 					AsyncInvoker.LOGGER.info("[subscribe][service=" + service + "][method=" + method + "]");
@@ -80,31 +80,31 @@ public class AsyncInvoker implements Imported, Invoker {
 	@Override
 	public Object invoke(Request request, Method method) throws Throwable {
 		AsyncDelegate delegate = AsyncContext.release();
-		// 当前请求支持异步或使用异步上下文则尝试,否则继续下一个Invoker
+		// Try if current request supports async or uses async context, otherwise continue to next Invoker
 		return delegate != null || this.async.get(request.service()).contains(this.methods.method(Service.clazz(request.service()), request.method(), request.types())) ? this.invoke(request, method, delegate) : Invoker.EMPTY;
 	}
 
 	private Object invoke(Request request, Method method, AsyncDelegate delegate) throws Throwable {
-		// 异步策略
+		// Async strategy
 		return delegate == null ? this.async(request, method) : this.async(request, method, delegate);
 	}
 
 	/**
-	 * @Async标签处理
+	 * @Async annotation handling
 	 * 
 	 * @param request
 	 * @return
 	 * @throws Throwable
 	 */
 	private Object async(Request request, Method method) throws Throwable {
-		// 修改Request为异步并发送
+		// Mark Request as async and send
 		AsyncInvoker.this.delegate.invoke(AsyncInvoker.this.factory.factory(request.serial()).request(request, request.ack(), true), method);
-		// 异步无返回值
+		// Async has no return value
 		return null;
 	}
 
 	/**
-	 * AsyncDelegate处理
+	 * AsyncDelegate handling
 	 * 
 	 * @param request
 	 * @param delegate
@@ -114,10 +114,10 @@ public class AsyncInvoker implements Imported, Invoker {
 	@SuppressWarnings("unchecked")
 	private Object async(Request request, Method method, AsyncDelegate delegate) throws Throwable {
 		try {
-			// 修改请求为异步, 并发送后获取原始Future(AckFuture)
+			// Mark request as async, send, then get the original Future (AckFuture)
 			delegate.future().binding(Future.class.cast(AsyncInvoker.this.delegate.invoke(AsyncInvoker.this.factory.factory(request.serial()).request(request, request.ack(), true), method)));
 		} catch (Throwable throwable) {
-			// 任何异常释放delegate
+			// Release delegate on any exception
 			delegate.future().release(throwable);
 		}
 		return delegate.blocking() ? delegate.future().get() : null;

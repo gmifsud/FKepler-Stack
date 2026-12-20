@@ -11,7 +11,7 @@ import com.kepler.protocol.RequestProcessor;
 
 /**
  * 
- * @author blueszhang 2016年3月16日
+ * @author blueszhang 2016-03-16
  *
  */
 public class ChainedProcessor implements RequestProcessor, Extension {
@@ -38,7 +38,7 @@ public class ChainedProcessor implements RequestProcessor, Extension {
 	@Override
 	public ChainedProcessor install(Object instance) {
 		this.processors.add(RequestProcessor.class.cast(instance));
-		// 每次加载后重新排序
+		// Re-sort after each load
 		Collections.sort(this.processors, this.comparator);
 		return this;
 	}
@@ -49,7 +49,7 @@ public class ChainedProcessor implements RequestProcessor, Extension {
 	}
 
 	/**
-	 * Sort 排序
+	 * Sort ordering
 	 * 
 	 * @author KimShen
 	 *

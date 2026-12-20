@@ -3,7 +3,7 @@ package com.kepler.generic.reflect;
 import java.io.Serializable;
 
 /**
- * 泛化参数包装
+ * Generic argument wrapper
  * 
  * @author KimShen
  *
@@ -11,7 +11,7 @@ import java.io.Serializable;
 public interface GenericArgs extends Serializable {
 
 	/**
-	 * 获取实际Class
+	 * Get the actual Class
 	 * 
 	 * @return
 	 * @throws Exception
@@ -19,7 +19,7 @@ public interface GenericArgs extends Serializable {
 	public Class<?>[] classes() throws Exception;
 
 	/**
-	 * 获取实际参数
+	 * Get the actual arguments
 	 * 
 	 * @return
 	 */

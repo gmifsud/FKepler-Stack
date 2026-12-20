@@ -8,13 +8,13 @@ import com.kepler.admin.status.Refresh;
 import com.kepler.config.PropertiesUtils;
 
 /**
- * 动态收集
+ * Dynamic collection
  * 
- * @author kim 2016年1月2日
+ * @author kim 2016-01-02
  */
 public class StatusMemory extends StatusDynamic implements Refresh {
 
-	// 允许收集的最大数量(每个周期)
+	// Maximum number of samples collected (per period)
 	private static final byte MAX = PropertiesUtils.get(StatusMemory.class.getName().toLowerCase() + ".max", (byte) 10);
 
 	private final MemoryMXBean memory = ManagementFactory.getMemoryMXBean();
@@ -26,7 +26,7 @@ public class StatusMemory extends StatusDynamic implements Refresh {
 	@Override
 	public void refresh() {
 		MemoryUsage usage4heap = this.memory.getHeapMemoryUsage();
-		// 当前时间
+		// Current time
 		long current = System.currentTimeMillis();
 		super.add("memory_heap_max", current, usage4heap.getMax());
 		super.add("memory_heap_used", current, usage4heap.getUsed());

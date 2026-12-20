@@ -46,7 +46,7 @@ abstract public class DefaultDelegate implements GenericDelegate {
 	}
 
 	/**
-	 * 获取Fields, 如果不存在则抛出异常
+	 * Get the Fields, throwing an exception if absent
 	 * 
 	 * @param method
 	 * @return
@@ -61,7 +61,7 @@ abstract public class DefaultDelegate implements GenericDelegate {
 	}
 
 	/**
-	 * 是否输出异常(或静默)
+	 * Whether to log the exception (or stay quiet)
 	 */
 	private void exception(Object instance, Request request, String method, Throwable e) {
 		try {
@@ -77,20 +77,20 @@ abstract public class DefaultDelegate implements GenericDelegate {
 		try {
 			MethodInfo info = this.method(instance, method, request);
 			Object[] args = this.args(info, request);
-			// Method对应Fields集合
+			// Fields for the Method
 			Fields[] fields_all = this.fields(info.method());
 			for (int index = 0; index < fields_all.length; index++) {
 				Fields fields = fields_all[index];
-				// 如果参数列表为Null或当前值为Null则使用Null,否则尝试解析
+				// If the argument list or current value is Null use Null, otherwise try to parse
 				args[index] = args[index] == null ? null : fields.actual(args[index]);
 			}
-			// 代理执行
+			// Proxied invocation
 			return this.factory.response(info.method().invoke(instance, this.validation.valid(args)));
 		} catch (InvocationTargetException e) {
 			this.exception(instance, request, method, e);
 			throw new KeplerGenericException(e.getTargetException());
 		} catch (NoSuchMethodException e) {
-			// NoSucheMethod无视静默
+			// NoSucheMethod ignores quiet mode
 			DefaultDelegate.LOGGER.error(e.getMessage(), e);
 			throw new KeplerGenericException(e.getMessage());
 		} catch (Throwable e) {

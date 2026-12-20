@@ -7,7 +7,7 @@ import com.kepler.serial.SerialID;
 import com.kepler.service.Service;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public interface RequestFactory extends SerialID {
 
@@ -19,7 +19,7 @@ public interface RequestFactory extends SerialID {
 	 * @param args
 	 * @param types
 	 * @param ack
-	 * @param serial 序列化策略
+	 * @param serial serialisation strategy
 	 * @return
 	 */
 	public Request request(Headers headers, Service service, String method, boolean async, Object[] args, Class<?>[] types, byte[] ack, byte serial);
@@ -27,7 +27,7 @@ public interface RequestFactory extends SerialID {
 	public Request request(Headers headers, Service service, Method method, boolean async, Object[] args, byte[] ack, byte serial);
 
 	/**
-	 * 复制Request参数并替换Args
+	 * Copy Request and replace Args
 	 * 
 	 * @param request
 	 * @param args
@@ -36,7 +36,7 @@ public interface RequestFactory extends SerialID {
 	public Request request(Request request, byte[] ack, Object[] args);
 
 	/**
-	 * 复制Request参数并替换Async
+	 * Copy Request and replace Async
 	 * 
 	 * @param request
 	 * @param ack
@@ -45,7 +45,7 @@ public interface RequestFactory extends SerialID {
 	public Request request(Request request, byte[] ack, boolean async);
 
 	/**
-	 * 复制Request参数并替换Ack
+	 * Copy Request and replace Ack
 	 * 
 	 * @param request
 	 * @param ack

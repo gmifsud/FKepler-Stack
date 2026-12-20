@@ -16,7 +16,7 @@ public class SetConvertor extends CollectionConvertor {
 	@SuppressWarnings("unchecked")
 	@Override
 	protected Collection<Object> collection(Class<?> expect, Getter getter) throws Exception {
-		// 如果为Set或HashSet类型则使用HashSet
+		// If Set or HashSet type, use HashSet
 		return (Set.class.equals(expect) || HashSet.class.equals(expect)) ? new HashSet<Object>(getter.length()) : Set.class.cast(expect.newInstance());
 	}
 

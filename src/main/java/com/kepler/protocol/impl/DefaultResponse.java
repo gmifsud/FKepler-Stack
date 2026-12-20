@@ -6,7 +6,7 @@ import com.kepler.protocol.Response;
 /**
  * @author kim
  *
- * 2016年2月14日
+ * 2016-02-14
  */
 public class DefaultResponse implements Response {
 

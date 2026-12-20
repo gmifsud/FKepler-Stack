@@ -15,7 +15,7 @@ import io.netty.util.ReferenceCountUtil;
 public class Decoder {
 
 	/**
-	 * 调整因子
+	 * Adjustment factor
 	 */
 	private static final double ADJUST = PropertiesUtils.get(Decoder.class.getName().toLowerCase() + ".adjust", 0.75);
 
@@ -31,12 +31,12 @@ public class Decoder {
 
 	public Object decode(ByteBuf buffer) throws Exception {
 		try {
-			// buffer.readByte(), 首个字节保存序列化策略
-			// buffer.readableBytes() * Decoder.ADJUST确定Buffer大小
+			// buffer.readByte(), the first byte holds the serialisation strategy
+			// buffer.readableBytes() * Decoder.ADJUST determines the Buffer size
 			byte serial = buffer.readByte();
 			return this.serials.input(serial).input(new WrapInputStream(buffer), (int) (buffer.readableBytes() * Decoder.ADJUST), this.protocols.protocol(serial));
 		} finally {
-			// 释放引用
+			// Release the reference
 			if (buffer.refCnt() > 0) {
 				ReferenceCountUtil.release(buffer);
 			}

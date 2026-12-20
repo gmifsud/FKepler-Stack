@@ -12,7 +12,7 @@ public class DefaultMarker implements GenericMarker {
 
 	@Override
 	public Headers mark(Headers headers) {
-		// 泛化标记, 不调整KEY位置以兼容
+		// Generic marker; KEY position not changed, for compatibility
 		return headers.put(DefaultDelegate.DELEGATE_KEY, DefaultDelegate.DELEGATE_VAL);
 	}
 }

@@ -14,7 +14,7 @@ import io.netty.channel.ChannelInboundHandlerAdapter;
 /**
  * @author kim
  *
- * 2016年2月17日
+ * 2016-02-17
  */
 @Sharable
 public class ResourceHandler extends ChannelInboundHandlerAdapter {
@@ -37,7 +37,7 @@ public class ResourceHandler extends ChannelInboundHandlerAdapter {
 	}
 
 	public void channelInactive(ChannelHandlerContext ctx) throws Exception {
-		// 钝化时释放
+		// Release on channel inactive
 		this.resources.decrementAndGet();
 		ctx.fireChannelInactive();
 	}

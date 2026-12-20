@@ -5,7 +5,7 @@ import java.util.LinkedHashMap;
 import com.kepler.service.Service;
 
 /**
- * 泛化调用代理
+ * Generic invocation proxy
  * 
  * @author KimShen
  *

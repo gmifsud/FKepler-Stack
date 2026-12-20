@@ -27,12 +27,12 @@ import com.kepler.service.Service;
 import com.kepler.trace.TraceCauses;
 
 /**
- * @author kim 2015年7月22日
+ * @author kim 2015-07-22
  */
 public class DefaultCollector implements Runnable, Collector, Imported {
 
 	/**
-	 * 队列长度
+	 * Queue capacity
 	 */
 	private static final int QUEUE_SIZE = PropertiesUtils.get(DefaultCollector.class.getName().toLowerCase() + ".queue_size", Integer.MAX_VALUE);
 
@@ -41,12 +41,12 @@ public class DefaultCollector implements Runnable, Collector, Imported {
 	private static final Log LOGGER = LogFactory.getLog(DefaultCollector.class);
 
 	/**
-	 * 等待队列
+	 * Pending ACK queue
 	 */
 	private final BlockingQueue<Ack> acks = new LinkedBlockingQueue<Ack>(DefaultCollector.QUEUE_SIZE);
 
 	/**
-	 * 当前, 切换, 清理
+	 * Buffers: current, switch, clear
 	 */
 	volatile private MultiKeyMap[] transfers = new MultiKeyMap[] { new MultiKeyMap(), new MultiKeyMap(), new MultiKeyMap() };
 
@@ -71,7 +71,7 @@ public class DefaultCollector implements Runnable, Collector, Imported {
 	 * For Spring
 	 */
 	public void init() {
-		// 单线程操作
+		// Single-threaded processing
 		this.threads.execute(this);
 	}
 
@@ -119,7 +119,7 @@ public class DefaultCollector implements Runnable, Collector, Imported {
 			transfers[index] = new MultiKeyMap();
 			for (Object each : this.transfers[index].keySet()) {
 				MultiKey key = MultiKey.class.cast(each);
-				// 如果Key不属于指定Service则追加
+				// Keep the entry if the key does not belong to the given service
 				if (!key.getKey(0).equals(service)) {
 					transfers[index].put(key.getKey(0), key.getKey(1), this.transfers[index].get(key.getKey(0), key.getKey(1)));
 				}
@@ -140,19 +140,19 @@ public class DefaultCollector implements Runnable, Collector, Imported {
 	@Override
 	public void collect(Ack ack) {
 		if (StatusTask.ENABLED && !this.acks.offer(ack)) {
-			// 插入失败提示
+			// Warn when the offer fails
 			DefaultCollector.LOGGER.warn("Collect ack failed: " + Arrays.toString(ack.request().ack()));
 		}
 	}
 
 	@SuppressWarnings("unchecked")
 	public Collection<Transfers> transfers() {
-		// 交换缓存区并获取本次收集结果
+		// Swap buffers and return this round's collected results
 		return this.exchange().values();
 	}
 
 	/**
-	 * 清理下次待使用缓存区
+	 * Clear the buffer to be used next
 	 * 
 	 * @return
 	 */
@@ -164,7 +164,7 @@ public class DefaultCollector implements Runnable, Collector, Imported {
 	}
 
 	/**
-	 * 重置下次待使用缓存区
+	 * Reset the buffer to be used next
 	 * 
 	 * @return
 	 */
@@ -188,7 +188,7 @@ public class DefaultCollector implements Runnable, Collector, Imported {
 	}
 
 	/**
-	 * 获取指定索引位置缓存区
+	 * Get the buffer at the given index offset
 	 * 
 	 * @param index
 	 * @return
@@ -198,11 +198,11 @@ public class DefaultCollector implements Runnable, Collector, Imported {
 	}
 
 	private MultiKeyMap exchange() {
-		// 重置待使用缓存区
+		// Reset the buffer about to be used
 		this.reset();
-		// 切换待使用缓存区为当前缓存区
+		// Make the pending buffer the current buffer
 		this.indexes++;
-		// 清理下次使用缓存区并返回上次使用缓存区
+		// Clear the buffer for next use and return the previous buffer
 		return this.clear().prev();
 	}
 
@@ -211,15 +211,15 @@ public class DefaultCollector implements Runnable, Collector, Imported {
 		while (!this.shutdown) {
 			try {
 				Ack ack = this.acks.poll(DefaultCollector.INTERVAL, TimeUnit.MILLISECONDS);
-				// Guard case, 无需处理
+				// Guard case, nothing to do
 				if (ack == null) {
 					continue;
 				}
-				// 绑定ACK Trace
+				// Bind the ACK trace
 				TraceContext.getTraceOnCreate(ack.trace());
 				Transfers transfers = Transfers.class.cast(this.curr().get(ack.request().service(), ack.request().method()));
 				if (transfers == null) {
-					// 泛化请求
+					// Generic request
 					this.subscribe(ack.request().service(), ack.request().method());
 					transfers = Transfers.class.cast(this.curr().get(ack.request().service(), ack.request().method()));
 					DefaultCollector.LOGGER.info("Create Transfers for [service =" + ack.request().service() + "][method=" + ack.request().method() + "]");
@@ -228,7 +228,7 @@ public class DefaultCollector implements Runnable, Collector, Imported {
 			} catch (Throwable e) {
 				DefaultCollector.LOGGER.debug(e.getMessage(), e);
 			} finally {
-				// 释放ACK Trace
+				// Release the ACK trace
 				TraceContext.release();
 			}
 		}

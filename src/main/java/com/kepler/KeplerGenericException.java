@@ -21,9 +21,9 @@ import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
 import com.kepler.config.PropertiesUtils;
 
 /**
- * 泛化调用错误
+ * Generic invocation error
  * 
- * @author zhangjiehao 2016年8月16日
+ * @author zhangjiehao 2016-08-16
  */
 @JsonAutoDetect(fieldVisibility = Visibility.ANY, getterVisibility = Visibility.NONE, isGetterVisibility = Visibility.NONE)
 public class KeplerGenericException extends KeplerLocalException implements Cloneable {
@@ -41,7 +41,7 @@ public class KeplerGenericException extends KeplerLocalException implements Clon
 	private static final long serialVersionUID = 1L;
 
 	static {
-		// 追加过滤属性
+		// Add filtered properties
 		for (String field : KeplerGenericException.FILTER.split(";")) {
 			KeplerGenericException.FILTER_FIELD.add(field);
 		}
@@ -51,17 +51,17 @@ public class KeplerGenericException extends KeplerLocalException implements Clon
 	}
 
 	/**
-	 * 用来保存原始异常属性
+	 * Holds the original exception's properties
 	 */
 	private Map<String, Object> fields;
 
 	/**
-	 * 用来保存原始异常类型
+	 * Holds the original exception's type hierarchy
 	 */
 	private List<String> classes;
 
 	/**
-	 * 文本错误
+	 * Error text
 	 */
 	private String reason;
 
@@ -97,20 +97,20 @@ public class KeplerGenericException extends KeplerLocalException implements Clon
 	}
 
 	/**
-	 * 采集异常
+	 * Collect exception classes
 	 * 
 	 * @param throwable
 	 */
 	private void classes(Class<?> throwable) {
 		this.classes.add(throwable.getName());
-		// 如果未被阻断则继续解析
+		// Keep walking up unless the superclass is filtered
 		if (!KeplerGenericException.FILTER_CLASS.contains(throwable.getSuperclass())) {
 			this.classes(throwable.getSuperclass());
 		}
 	}
 
 	/**
-	 * 解析异常属性
+	 * Extract exception properties
 	 * 
 	 * @param throwable
 	 */
@@ -118,12 +118,12 @@ public class KeplerGenericException extends KeplerLocalException implements Clon
 		try {
 			PropertyDescriptor[] descriptors = Introspector.getBeanInfo(throwable.getClass()).getPropertyDescriptors();
 			for (PropertyDescriptor descriptor : descriptors) {
-				// Guard case1, 仅处理Get/Is
+				// Guard case 1, only getters (get/is)
 				if (descriptor.getReadMethod() == null) {
 					continue;
 				}
 				String field = descriptor.getName();
-				// Guard case2, 忽略GetClass及过滤属性
+				// Guard case 2, skip getClass and filtered properties
 				if ("class".equals(field) || KeplerGenericException.FILTER_FIELD.contains(field)) {
 					continue;
 				}
@@ -135,7 +135,7 @@ public class KeplerGenericException extends KeplerLocalException implements Clon
 	}
 
 	public KeplerGenericException clone() {
-		// 克隆, 如果存在Field则使用其字符串形式, 如果不存在Field则检查Reason
+		// Clone: use the fields' string form if present, otherwise check the reason
 		return new KeplerGenericException(this.fields != null ? this.fields.toString() : StringUtils.isEmpty(this.reason) ? this.reason : "unknow");
 	}
 
