@@ -2,7 +2,7 @@ com.kepler.ack.impl.ackfuture.timeout=60000
 #ACK timeout
 com.kepler.ack.impl.acktimer.executor=1
 #ACK timeout handler thread count
-com.kepler.connection.impl.defaultconnect.timeout=Integer.MAX_VALUE
+com.kepler.connection.impl.defaultconnect.timeout=5000
 #Client connection timeout
 com.kepler.connection.impl.defaultconnect.max_frame_length=Integer.MAX_VALUE
 #Client maximum frame length
@@ -11,8 +11,8 @@ com.kepler.connection.impl.defaultconnects.delay=5000
 com.kepler.connection.impl.defaultserver.max_frame_length=Integer.MAX_VALUE
 #Server maximum frame length
 
-com.kepler.host.impl.defaulthosts.routing=com.kepler.router.routing.RandomLoadBalance
-#Client load-balancing strategy
+com.kepler.host.impl.defaulthostcontext.routing=default
+#Client load-balancing strategy (routing name; "default" = random)
 com.kepler.host.impl.segmentlocks.locks=10
 #Number of built-in host lock slots
 com.kepler.host.impl.serverhost.port=9876
@@ -35,9 +35,9 @@ com.kepler.host.host.tag=
 com.kepler.host.host.group=
 #Service group
 
-com.kepler.invoker.impl.actualinvoker.interval=1000
+com.kepler.invoker.impl.actualinvoker.interval=500
 #Client KeplerRoutingException retry interval
-com.kepler.invoker.impl.actualinvoker.timeout=5000
+com.kepler.invoker.impl.actualinvoker.timeout=3000
 #Client KeplerRoutingException retry timeout
 
 com.kepler.invoker.impl.thresholdinvoker.threshold=Integer.MAX_VALUE

@@ -122,7 +122,8 @@ The project has no database. "Data model" below means wire-protocol and registry
      - redirect clients to their own host;
      - push arbitrary configuration, which is applied and persisted;
      - read every loaded property, including tokens, because `PropertiesUtils.memory()` is published at `:245`.
-   - *Remediation:* use digest or SASL ACLs (`CREATOR_ALL_ACL` with an authenticated session), and publish a redacted configuration view.
+   - *Partial mitigation already present:* `ZkFactory` can authenticate the session with digest auth (`zookeeper/ZkFactory.java:24-26`, `.auth` and `.scheme` keys). It has no effect on node access, because every node is still created with `OPEN_ACL_UNSAFE`.
+   - *Remediation:* create nodes with `CREATOR_ALL_ACL` on the authenticated session (plus a read ACL for consumers), and publish a redacted configuration view.
 3. **High: unbounded frame length (memory DoS).**
    - *Location:* `DefaultServer.java:80`, `:179`; `DefaultConnect.java:84`, `:493`.
    - *Issue:* `LengthFieldBasedFrameDecoder` defaults to a 2 GiB maximum. One peer sending one length prefix can force a huge allocation. The socket buffers also default to `Integer.MAX_VALUE` (`DefaultServer.java:56-58`).

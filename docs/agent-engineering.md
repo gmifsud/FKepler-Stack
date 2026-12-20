@@ -3,67 +3,80 @@ title: Project workflow guide
 type: context-map
 date: 2026-12-20
 revision: 3633dde
-adoption_approach: pending
-workflow_selection: pending
+adoption_approach: baseline
+workflow_selection: default
 tags: [agent-engineering, context-map, kepler]
 ---
 
 # Project workflow guide
 
-**Scope:** this repository, which is a single Maven module (`com.kepler:kepler-all`).
+**Scope:** this repository, a single Maven module (`com.kepler:kepler-all`).
 **Purpose:** find the current project authorities. This map grants no execution or publication permissions. It does not show that any check passes.
 
 ## Source map
 
 | Concern | Read when | Authoritative source |
 |---|---|---|
-| Instructions | Every task | **None exists.** There is no `AGENTS.md` or `CLAUDE.md`. Host defaults apply. |
-| Purpose and architecture | Before changing module boundaries, wiring or the invocation path | [architecture.md](architecture.md) (descriptive, not normative) |
-| Configuration keys and defaults | Before reading or changing any `PropertiesUtils.get(...)` key | The code's inline defaults. [`kepler.readme`](../src/main/resources/kepler.readme) has drifted; see [architecture.md § Configuration model](architecture.md#configuration-model) |
-| Spring wiring | Before adding or replacing an extension point | [`src/main/resources/kepler-server.xml`](../src/main/resources/kepler-server.xml) → [`kepler-core.xml`](../src/main/resources/kepler-core.xml) → `kepler-<area>.xml` |
-| Known defects and security posture | Before any change to `connection`, `ack`, `serial`, `token`, `zookeeper` or `transaction` | [audits/2026-12-20-backend-audit.md](audits/2026-12-20-backend-audit.md) |
+| Instructions | Every task | [AGENTS.md](../AGENTS.md) |
+| Engineering standards | Any change under the paths in its *When to read* table. Preserve rule IDs. | [standards.md](standards.md) |
+| Known defects and security posture | Before changing `connection`, `ack`, `serial`, `token`, `zookeeper` or `transaction` | [audits/2026-12-20-backend-audit.md](audits/2026-12-20-backend-audit.md) |
+| Architecture | Changing module boundaries, wiring or the invocation path | [architecture.md](architecture.md) (descriptive, not normative) |
+| Decisions | Significant trade-offs, and exceptions to standards | [adr/README.md](adr/README.md) |
+| Configuration keys and defaults | Reading or changing any `PropertiesUtils.get(...)` key | The code's inline defaults. [`kepler.readme`](../src/main/resources/kepler.readme) is partly stale; see [architecture.md § Configuration model](architecture.md#configuration-model) |
+| Spring wiring | Adding or replacing an extension point | [`kepler-server.xml`](../src/main/resources/kepler-server.xml) → [`kepler-core.xml`](../src/main/resources/kepler-core.xml) → `kepler-<area>.xml` |
 | Comment and code discrepancies | When a comment's claim matters to the change | [architecture.md § Comments that contradict the code](architecture.md#comments-that-contradict-the-code) |
-| Vocabulary and translation | When writing comments or docs, or reading former Chinese terms | [translation-glossary.md](translation-glossary.md) |
-| Dependencies and build | Identifying versions; cwd: repository root | [`pom.xml`](../pom.xml). Its declared build lifecycle is the only command catalogue; there are no scripts or CI. |
-| Vendored third-party code | Before editing anything under `src/main/java/com/kepler/com/caucho/**` or `.../org/apache/**` | No owner is documented. These are repackaged forks; treat them as third-party. |
-| Tests | Any behavioural change | **None exist.** There is no `src/test`. |
-| Requirements and tracker | Planning | **Not established.** |
-| Commit, branch and PR conventions | Publishing | **Not established.** The history uses short Chinese messages; no convention is documented. |
-| Environment | Running the framework | A ZooKeeper ensemble is required. Configuration comes from `classpath:kepler.conf` (overridable with `-Dconf`), which this repository does not ship. **No local isolation procedure is documented.** |
+| Vocabulary | Writing comments or docs | [translation-glossary.md](translation-glossary.md) |
+| README diagrams | Changing [README.md](../README.md) figures | [`images/gen_svgs.py`](images/gen_svgs.py) generates `images/*.svg`. Edit the generator, run `python3 docs/images/gen_svgs.py docs/images` (cwd: repository root), and commit both. |
+| Dependencies and build | Identifying versions; cwd: repository root | [`pom.xml`](../pom.xml). Its lifecycle is the only command catalogue; there are no scripts or CI. |
+| Vendored third-party code | Before editing `src/main/java/com/kepler/com/caucho/**` or `.../org/apache/**` | No owner is documented. These are repackaged forks; treat them as third-party. |
+| Tests | Any behavioural change | **None exist.** There is no `src/test`. See P3. |
+| Requirements and tracker | Planning | **Not established** (D3) |
+| Commit, branch and PR conventions | Publishing | **Not established** (D3) |
+| Environment | Running the framework | A ZooKeeper ensemble is required. Configuration comes from `classpath:kepler.conf` (override with `-Dconf`), which is not shipped. **No local isolation procedure is documented.** |
+
+## Workflow routing (active)
+
+| Requested outcome | Skill |
+|---|---|
+| Project setup or refresh | `setup-project` |
+| Plan only | `plan-change` |
+| Full implementation workflow | `deliver-change` |
+| Implement an accepted slice only | `implement-change` |
+| Verify only | `verify-change` |
+| Analyse a change | `review-change` |
+| Review a GitHub PR | `review-pr`, preserving report-only or feedback permissions |
+| Correct review findings | `remediate-findings` |
+| Authorised commit, push or draft PR | `publish-change` |
+
+Routing is guidance for agents. It does not authorise test execution during review, PR comments, commits, pushes, approval, merge or deployment beyond the task's own authority.
 
 ## Documentation baseline coverage
 
-| Topic | Coverage | Gap or note |
-|---|---|---|
-| Purpose and architecture | Drafted from inspected code | [architecture.md](architecture.md). The intent behind the design is not confirmed by the maintainers. |
-| Engineering standards | **Gap** | No standards exist. Proposal P1. |
-| Verification | **Gap** | The build cannot resolve `com.kepler:kepler-annotation:0.0.14` (`pom.xml:19-23`), and there are no tests. Proposals P2 and P3. |
-| Work and collaboration | **Gap** | Pending decision D3. |
-| Environment | Partial | ZooKeeper and the config-file sources are documented above. There is no local stack procedure. |
-| Decisions and vocabulary | Partial | The glossary exists. There are no ADRs; proposal P4. |
-| Workflow selection | **Pending** | Decision D2. |
+| Topic | Coverage |
+|---|---|
+| Purpose and architecture | [architecture.md](architecture.md), drafted from inspected code. The design intent is not confirmed by the maintainers. |
+| Engineering standards | [standards.md](standards.md): 10 rules, each with path triggers |
+| Verification | **Gap.** The build cannot resolve `com.kepler:kepler-annotation:0.0.14` (`pom.xml:19-23`), and there are no tests (P2, P3). |
+| Work and collaboration | **Gap** (D3) |
+| Environment | Partial: ZooKeeper and config sources are documented; there is no local stack procedure. |
+| Decisions and vocabulary | [adr/README.md](adr/README.md) (no ADRs yet), [translation-glossary.md](translation-glossary.md) |
+| Workflow selection | Default routing via [AGENTS.md](../AGENTS.md) |
 
 ## Adoption record
 
-**Approach:** Pending. No explicit choice has been made between *Preserve and complement existing standards* and *Adopt our recommended baseline* (recommended; there are no existing standards to preserve).
-**Workflow selection:** Pending. No explicit choice has been made between *On demand* and *Default for matching tasks*.
+**Approach:** Adopt our recommended baseline (user choice, 2026-12-20).
+**Workflow selection:** Default for matching tasks (user choice, 2026-12-20).
 
 | Practice | Disposition | Source or decision | Scope and rationale |
 |---|---|---|---|
-| Bug fixes need original-failure evidence; criteria are defined before implementation | Established | Shared agent-engineering workflow contract | All changes. The project currently has no mechanism to meet this (see P2 and P3). |
-| Comments and docs in English, with British spelling | Proposed | 2026-12-20 translation | All new comments and docs. The glossary is the vocabulary owner. |
-| P1: a small standards index with stable rule IDs, seeded from the audit (for example: no unrestricted deserialisation, ZooKeeper ACLs required, finite frame limits) | Proposed | No adoption decision | `connection`, `serial`, `zookeeper`. Prevents the critical audit classes from recurring. |
-| P2: a reproducible build: publish or vendor `kepler-annotation`, or declare its repository | Proposed | No adoption decision | Blocks every executable check |
-| P3: real-boundary tests for the frame codec, the Hessian envelope and ACK correlation (Netty `EmbeddedChannel` plus an in-process ZooKeeper `TestingServer`) | Proposed | No adoption decision | The critical paths have no tests (audit § Build and test determinism) |
-| P4: ADRs for the security remediations (deserialisation allow-list, ZooKeeper ACL model) | Proposed | No adoption decision | Significant trade-offs: wire compatibility and operational ACL management |
-| P5: reconcile `kepler.readme` with the code defaults, or generate it from the code | Proposed | No adoption decision | Four drifted entries documented |
-| P6: a short `AGENTS.md` that points to this guide | Proposed | No instruction entrypoint exists to edit | Not created, because creating a governance entrypoint needs explicit acceptance |
-| D1: documentation approach | Pending | — | Blocks promoting any Proposed row above to Accepted |
-| D2: workflow selection | Pending | — | Blocks default task-to-skill routing in instructions |
+| Bug fixes need original-failure evidence; criteria are defined before implementation | Established | Shared agent-engineering workflow contract | All changes. The mechanism is missing until P2 and P3 land. |
+| P1: standards index with stable rule IDs | Accepted | User, 2026-12-20 → [standards.md](standards.md) | Rules come from the audit. Known violations are separate work. |
+| P4: ADR convention | Accepted | User, 2026-12-20 → [adr/README.md](adr/README.md) | Real decisions only |
+| P5: reconcile the four known-drifted `kepler.readme` entries | Accepted (done) | User, 2026-12-20 | The four entries are fixed. A wider check found more drift; see P7. |
+| P6: `AGENTS.md` pointer with default routing | Accepted | User, 2026-12-20 → [AGENTS.md](../AGENTS.md) | Default workflow |
+| README diagrams as generated SVG with English labels | Accepted | User request, 2026-12-20 | Replaces the externally hosted Chinese PNGs |
+| Comments and docs in English, British spelling, glossary terms | Proposed | No adoption decision | New comments and docs |
+| P2: reproducible build (publish or vendor `kepler-annotation`, or declare its repository) | Proposed | Code and build change; separate scope | Blocks every executable check |
+| P3: real-boundary tests (Netty `EmbeddedChannel` for the codec and ACK path; in-process ZooKeeper) | Proposed | Code change; separate scope | The critical paths have no tests |
+| P7: correct the remaining stale `kepler.readme` entries, or generate the file from the code | Proposed | No adoption decision | About 15 entries name missing classes or wrong keys |
 | D3: requirements owner, tracker and commit/branch/PR conventions | Pending | — | Blocks publication conventions only |
-
-## Workflow routing (shown for D2; not active)
-
-If you choose *Default for matching tasks*, P6's `AGENTS.md` would contain:
-
-> For development tasks, use the installed agent-engineering skill matching the requested outcome. Use `deliver-change` for full implementation; use the relevant phase skill (`plan-change`, `implement-change`, `verify-change`, `review-change`, `review-pr`, `remediate-findings`, `publish-change`) for narrower requests. Read `docs/agent-engineering.md` for routing and applicable sources. Explicit task limits and project authorities govern. Report a missing skill; do not treat this reference as permission to install or publish.
