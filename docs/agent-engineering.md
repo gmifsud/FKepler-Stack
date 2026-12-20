@@ -56,10 +56,10 @@ Routing is guidance for agents. It does not authorise test execution during revi
 |---|---|
 | Purpose and architecture | [architecture.md](architecture.md), drafted from inspected code. The design intent is not confirmed by the maintainers. |
 | Engineering standards | [standards.md](standards.md): 10 rules, each with path triggers |
-| Verification | **Gap.** The build cannot resolve `com.kepler:kepler-annotation:0.0.14` (`pom.xml:19-23`), and there are no tests (P2, P3). |
+| Verification | Partial. `mvn -B -DskipTests verify` builds from Maven Central alone (P2, [ADR 0001](adr/0001-restore-kepler-annotation-sources.md)). There are no tests (P3). |
 | Work and collaboration | **Gap** (D3) |
 | Environment | Partial: ZooKeeper and config sources are documented; there is no local stack procedure. |
-| Decisions and vocabulary | [adr/README.md](adr/README.md) (no ADRs yet), [translation-glossary.md](translation-glossary.md) |
+| Decisions and vocabulary | [adr/README.md](adr/README.md) (1 ADR, proposed), [translation-glossary.md](translation-glossary.md) |
 | Workflow selection | Default routing via [AGENTS.md](../AGENTS.md) |
 
 ## Adoption record
@@ -69,14 +69,14 @@ Routing is guidance for agents. It does not authorise test execution during revi
 
 | Practice | Disposition | Source or decision | Scope and rationale |
 |---|---|---|---|
-| Bug fixes need original-failure evidence; criteria are defined before implementation | Established | Shared agent-engineering workflow contract | All changes. The mechanism is missing until P2 and P3 land. |
+| Bug fixes need original-failure evidence; criteria are defined before implementation | Established | Shared agent-engineering workflow contract | All changes. Compilation is executable (P2); the test mechanism is missing until P3 lands. |
 | P1: standards index with stable rule IDs | Accepted | User, 2026-12-20 → [standards.md](standards.md) | Rules come from the audit. Known violations are separate work. |
 | P4: ADR convention | Accepted | User, 2026-12-20 → [adr/README.md](adr/README.md) | Real decisions only |
 | P5: reconcile the four known-drifted `kepler.readme` entries | Accepted (done) | User, 2026-12-20 | Completed together with P7 |
 | P6: `AGENTS.md` pointer with default routing | Accepted | User, 2026-12-20 → [AGENTS.md](../AGENTS.md) | Default workflow |
 | README diagrams as generated SVG with English labels | Accepted | User request, 2026-12-20 | Replaces the externally hosted Chinese PNGs |
 | Comments and docs in English, British spelling, glossary terms | Proposed | No adoption decision | New comments and docs |
-| P2: reproducible build (publish or vendor `kepler-annotation`, or declare its repository) | Proposed | Code and build change; separate scope | Blocks every executable check |
+| P2: reproducible build (publish or vendor `kepler-annotation`, or declare its repository) | Done; approach in ADR 0001 (Proposed) | User request, 2026-12-20 → [ADR 0001](adr/0001-restore-kepler-annotation-sources.md) | Sources restored from `173f741^`, dependency removed; a clean build needs only Maven Central |
 | P3: real-boundary tests (Netty `EmbeddedChannel` for the codec and ACK path; in-process ZooKeeper) | Proposed | Code change; separate scope | The critical paths have no tests |
 | P7: correct the remaining stale `kepler.readme` entries | Accepted (done) | User, 2026-12-20 | All 31 keys resolve to code; 3 entries with no code equivalent removed |
 | D3: requirements owner, tracker and commit/branch/PR conventions | Pending | — | Blocks publication conventions only |

@@ -16,11 +16,6 @@
 	</properties>
 
 	<dependencies>
-		<dependency>
-			<groupId>com.kepler</groupId>
-			<artifactId>kepler-annotation</artifactId>
-			<version>0.0.14</version>
-		</dependency>
 		<!-- Netty -->
 		<dependency>
 			<groupId>io.netty</groupId>

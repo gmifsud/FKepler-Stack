@@ -106,6 +106,7 @@ The project has no database. "Data model" below means wire-protocol and registry
 ## Build and test determinism
 
 - **Build:** **Risk.** It does not resolve: `com.kepler:kepler-annotation:0.0.14` is not on Maven Central (`pom.xml:19-23`), and no repository is declared.
+  - *Resolved 2026-12-20 (P2):* the sources were restored from `173f741^` and the dependency was removed ([ADR 0001](../adr/0001-restore-kepler-annotation-sources.md)). `mvn -B -DskipTests verify` now succeeds with an empty local repository.
 - **Tests:** **Gap.** There is no `src/test`. The critical paths have no tests: the frame codec, the ACK correlation and timeout logic in `ack/impl/AckFuture.java`, and the Hessian request envelope in `serial/hessian/HessianSerial.java`.
 
 ## Top 5 issues to fix first
