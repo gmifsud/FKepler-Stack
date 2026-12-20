@@ -22,7 +22,7 @@ tags: [agent-engineering, context-map, kepler]
 | Known defects and security posture | Before changing `connection`, `ack`, `serial`, `token`, `zookeeper` or `transaction` | [audits/2026-12-20-backend-audit.md](audits/2026-12-20-backend-audit.md) |
 | Architecture | Changing module boundaries, wiring or the invocation path | [architecture.md](architecture.md) (descriptive, not normative) |
 | Decisions | Significant trade-offs, and exceptions to standards | [adr/README.md](adr/README.md) |
-| Configuration keys and defaults | Reading or changing any `PropertiesUtils.get(...)` key | The code's inline defaults. [`kepler.readme`](../src/main/resources/kepler.readme) is partly stale; see [architecture.md § Configuration model](architecture.md#configuration-model) |
+| Configuration keys and defaults | Reading or changing any `PropertiesUtils.get(...)` key | The code's inline defaults. [`kepler.readme`](../src/main/resources/kepler.readme) is a hand-maintained catalogue that matches the code as of 2026-12-20; see [architecture.md § Configuration model](architecture.md#configuration-model) |
 | Spring wiring | Adding or replacing an extension point | [`kepler-server.xml`](../src/main/resources/kepler-server.xml) → [`kepler-core.xml`](../src/main/resources/kepler-core.xml) → `kepler-<area>.xml` |
 | Comment and code discrepancies | When a comment's claim matters to the change | [architecture.md § Comments that contradict the code](architecture.md#comments-that-contradict-the-code) |
 | Vocabulary | Writing comments or docs | [translation-glossary.md](translation-glossary.md) |
@@ -72,11 +72,11 @@ Routing is guidance for agents. It does not authorise test execution during revi
 | Bug fixes need original-failure evidence; criteria are defined before implementation | Established | Shared agent-engineering workflow contract | All changes. The mechanism is missing until P2 and P3 land. |
 | P1: standards index with stable rule IDs | Accepted | User, 2026-12-20 → [standards.md](standards.md) | Rules come from the audit. Known violations are separate work. |
 | P4: ADR convention | Accepted | User, 2026-12-20 → [adr/README.md](adr/README.md) | Real decisions only |
-| P5: reconcile the four known-drifted `kepler.readme` entries | Accepted (done) | User, 2026-12-20 | The four entries are fixed. A wider check found more drift; see P7. |
+| P5: reconcile the four known-drifted `kepler.readme` entries | Accepted (done) | User, 2026-12-20 | Completed together with P7 |
 | P6: `AGENTS.md` pointer with default routing | Accepted | User, 2026-12-20 → [AGENTS.md](../AGENTS.md) | Default workflow |
 | README diagrams as generated SVG with English labels | Accepted | User request, 2026-12-20 | Replaces the externally hosted Chinese PNGs |
 | Comments and docs in English, British spelling, glossary terms | Proposed | No adoption decision | New comments and docs |
 | P2: reproducible build (publish or vendor `kepler-annotation`, or declare its repository) | Proposed | Code and build change; separate scope | Blocks every executable check |
 | P3: real-boundary tests (Netty `EmbeddedChannel` for the codec and ACK path; in-process ZooKeeper) | Proposed | Code change; separate scope | The critical paths have no tests |
-| P7: correct the remaining stale `kepler.readme` entries, or generate the file from the code | Proposed | No adoption decision | About 15 entries name missing classes or wrong keys |
+| P7: correct the remaining stale `kepler.readme` entries | Accepted (done) | User, 2026-12-20 | All 31 keys resolve to code; 3 entries with no code equivalent removed |
 | D3: requirements owner, tracker and commit/branch/PR conventions | Pending | — | Blocks publication conventions only |

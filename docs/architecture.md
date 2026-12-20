@@ -72,25 +72,12 @@ Kepler is a Java 8 distributed-service (RPC) framework. Services are exported an
 - **Defaults:** set inline as `PropertiesUtils.get(key, default)` static fields in each class. The code is the authority for defaults.
 - **Profiles:** when `com.kepler.config.profile.enabled=true`, `PropertiesUtils.profile` resolves `<profile>.<key>` first, then falls back to `<key>` (`config/Profile.java`).
 - **Dynamic configuration:** values pushed through the ZooKeeper config node are applied and persisted at runtime (`ZkContext.java:856-906`, `DefaultConfig.java:127-134`).
-- **[`kepler.readme`](../src/main/resources/kepler.readme):** a hand-written key catalogue. No code loads it.
-  - **Reconciled on 2026-12-20 (P5):** `defaultconnect.timeout` (now `5000`), `actualinvoker.interval` (`500`), `actualinvoker.timeout` (`3000`), and the routing key (now `defaulthostcontext.routing=default`).
-  - **Still drifted:** each key below was checked against the code on 2026-12-20. The code is the authority.
-
-  | `kepler.readme` line | Problem | Actual key or default in code |
-  |---|---|---|
-  | 3 `ack.impl.acktimer.executor` | Class does not exist | Unknown; `AckTimeOutImpl` is the nearest class. Not traced. |
-  | 7 `defaultconnect.max_frame_length` | Wrong field name | `com.kepler.connection.impl.defaultconnect.fragement` (sic), `Integer.MAX_VALUE` (`DefaultConnect.java:84`) |
-  | 11 `defaultserver.max_frame_length` | Wrong field name | `com.kepler.connection.impl.defaultserver.fragment`, `Integer.MAX_VALUE` (`DefaultServer.java:80`) |
-  | 16 `host.impl.segmentlocks.locks` | Class does not exist | Unknown. Not traced. |
-  | 26 `serverhost.priority=1` | Wrong class and default | `com.kepler.host.host.priority`, default `5`, capped at `10` (`host/Host.java:14-19`) |
-  | 43, 45 `invoker.impl.thresholdinvoker.*` | Class does not exist | Throttling now lives in `MainInvoker`. Keys not traced. |
-  | 48 `main.impl.start.xml` | No matching key found in `Start.java` | Unknown |
-  | 55 `serial.impl.hessianserialfactory.buffer` | Class does not exist | Unknown; Hessian buffers are configured per serial class. Not traced. |
-  | 58, 59 `threadfactory.max=100`, `core=25` | Defaults differ | `core = max(cores × 2, 16)`, `max = core × 2` (`thread/ThreadFactory.java`) |
-  | 61 `threadfactory.interval` | Key not found | `threadfactory.shutdown_interval`, `1000` (`thread/ThreadFactory.java:37`) |
-  | 65-69 `service.zookeeper.*` | Package moved | Now `com.kepler.zookeeper.*`, for example `com.kepler.zookeeper.zkfactory.host` (`zookeeper/ZkFactory.java:22`). The `zkroadmapimpl` and `zkconnection` keys were not traced. |
-
-  Correcting these entries is proposal P7, not yet accepted.
+- **[`kepler.readme`](../src/main/resources/kepler.readme):** a hand-written key catalogue. No code loads it. It was reconciled with the code on 2026-12-20 (P5 and P7): each of its 31 keys names an existing class and a field that class reads, and the values are the code defaults.
+  - **Symbolic values:** some defaults are expressions, not literals, for example `threadfactory.core=max(availableProcessors * 2, 16)`.
+  - **Empty values mean "unset":** the code computes a default. `serverhost.sid` becomes a random UUID; `host.group` becomes `$USER`, or `unknow` if that is unset.
+  - **Removed:** three entries with no equivalent anywhere in the code (`acktimer.executor`, `segmentlocks.locks`, `zkroadmapimpl.ephemeral_node_prefix`).
+  - **Startup file:** chosen with the JVM system property `-Dkepler.main` (default `kepler-runtime.xml`, `main/impl/Start.java:74`), not a config key.
+  - **Upkeep:** the catalogue is maintained by hand. Re-check it whenever a `PropertiesUtils.get` key changes.
 
 ## Comments that contradict the code
 

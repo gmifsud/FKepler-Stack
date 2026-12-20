@@ -1,20 +1,16 @@
 com.kepler.ack.impl.ackfuture.timeout=60000
 #ACK timeout
-com.kepler.ack.impl.acktimer.executor=1
-#ACK timeout handler thread count
 com.kepler.connection.impl.defaultconnect.timeout=5000
 #Client connection timeout
-com.kepler.connection.impl.defaultconnect.max_frame_length=Integer.MAX_VALUE
+com.kepler.connection.impl.defaultconnect.fragement=Integer.MAX_VALUE
 #Client maximum frame length
 com.kepler.connection.impl.defaultconnects.delay=5000
 #Client reconnect interval (ms)
-com.kepler.connection.impl.defaultserver.max_frame_length=Integer.MAX_VALUE
+com.kepler.connection.impl.defaultserver.fragment=Integer.MAX_VALUE
 #Server maximum frame length
 
 com.kepler.host.impl.defaulthostcontext.routing=default
 #Client load-balancing strategy (routing name; "default" = random)
-com.kepler.host.impl.segmentlocks.locks=10
-#Number of built-in host lock slots
 com.kepler.host.impl.serverhost.port=9876
 #Service port
 com.kepler.host.impl.serverhost.range=1000
@@ -23,8 +19,8 @@ com.kepler.host.impl.serverhost.interval=500
 #Service port retry interval
 
 
-com.kepler.host.impl.serverhost.priority=1
-#Service priority
+com.kepler.host.host.priority=5
+#Service priority (capped at 10)
 com.kepler.host.impl.serverhost.pattern=.*
 #Service network interface match pattern
 com.kepler.host.impl.serverhost.sid=
@@ -40,31 +36,30 @@ com.kepler.invoker.impl.actualinvoker.interval=500
 com.kepler.invoker.impl.actualinvoker.timeout=3000
 #Client KeplerRoutingException retry timeout
 
-com.kepler.invoker.impl.thresholdinvoker.threshold=Integer.MAX_VALUE
+com.kepler.invoker.impl.maininvoker.threshold=Integer.MAX_VALUE
 #Client throttling limit
-com.kepler.invoker.impl.thresholdinvoker.timeout=5000
-#Client throttling wait time
+com.kepler.invoker.impl.maininvoker.threshold_enabled=false
+#Client throttling enabled
 
-com.kepler.main.impl.start.xml=
-#Service startup file
+#Service startup file: JVM system property -Dkepler.main (default kepler-runtime.xml), not a config key
 com.kepler.main.impl.startpid.file=kepler
 #Service PID file
 com.kepler.main.prepare.class=
 #Service warm-up
 
-com.kepler.serial.impl.hessianserialfactory.buffer=1024
+com.kepler.serial.hessian.hessian1serial.buffer=256
+com.kepler.serial.hessian.hessian2serial.buffer=256
 #Hessian buffer
 
-com.kepler.thread.threadfactory.max=100
-com.kepler.thread.threadfactory.core=25
+com.kepler.thread.threadfactory.max=core * 2
+com.kepler.thread.threadfactory.core=max(availableProcessors * 2, 16)
 com.kepler.thread.threadfactory.queue=50
-com.kepler.thread.threadfactory.interval=10
+com.kepler.thread.threadfactory.shutdown_interval=1000
 com.kepler.thread.threadfactory.keepalive=60000
 #Built-in thread pool
 
-com.kepler.service.zookeeper.impl.zkroadmapimpl.root=/kepler
-com.kepler.service.zookeeper.impl.zkroadmapimpl.ephemeral_node_prefix=kepler_
-com.kepler.service.zookeeper.zkconnection.timeout=15000
-com.kepler.service.zookeeper.zkfactory.timeout=120000
-com.kepler.service.zookeeper.zkfactory.host=
+com.kepler.zookeeper.zkcontext.root=/kepler
+com.kepler.zookeeper.zkfactory.timeout_connect=120000
+com.kepler.zookeeper.zkfactory.timeout_session=120000
+com.kepler.zookeeper.zkfactory.host=
 #ZooKeeper configuration
