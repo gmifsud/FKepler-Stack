@@ -36,6 +36,10 @@ public class JacksonResponse extends DefaultResponse {
 	}
 
 	public static Object inner(Object response) {
+		// Guard case, Null (failure responses and null results carry no value)
+		if (response == null) {
+			return null;
+		}
 		// Guard case, convert to wrapper Map
 		if (Map.class.isAssignableFrom(response.getClass())) {
 			return new JacksonInnerMap(Map.class.cast(response));
@@ -64,6 +68,15 @@ public class JacksonResponse extends DefaultResponse {
 	@JsonTypeInfo(use = Id.CLASS, include = As.WRAPPER_OBJECT)
 	public Object inner() throws Exception {
 		return super.response();
+	}
+
+	/**
+	 * Serialised counterpart of the creator's "throwable" parameter: without it a failure response decodes as a successful null result
+	 */
+	@JsonProperty
+	@JsonTypeInfo(use = Id.CLASS, include = As.WRAPPER_OBJECT)
+	public Throwable throwable() {
+		return super.throwable();
 	}
 
 	public Object response() {

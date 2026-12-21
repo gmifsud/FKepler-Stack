@@ -9,13 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Method;
-import java.util.Collection;
-import java.util.Collections;
-import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -34,31 +28,20 @@ import org.junit.jupiter.api.Timeout;
 import com.kepler.KeplerLocalException;
 import com.kepler.KeplerRemoteException;
 import com.kepler.KeplerTimeoutException;
-import com.kepler.KeplerValidateException;
-import com.kepler.ack.Ack;
 import com.kepler.ack.AckTimeOut;
 import com.kepler.ack.Status;
-import com.kepler.admin.transfer.Collector;
-import com.kepler.admin.transfer.Transfer;
-import com.kepler.admin.transfer.Transfers;
 import com.kepler.channel.ChannelInvoker;
 import com.kepler.channel.impl.DefaultChannelContext;
 import com.kepler.config.Profile;
-import com.kepler.generic.reflect.analyse.Fields;
-import com.kepler.generic.reflect.analyse.FieldsAnalyser;
 import com.kepler.header.impl.LazyHeaders;
 import com.kepler.host.Host;
-import com.kepler.host.Hosts;
-import com.kepler.host.HostsContext;
 import com.kepler.host.impl.DefaultHost;
 import com.kepler.host.impl.ServerHost;
-import com.kepler.main.Pid;
 import com.kepler.protocol.Request;
-import com.kepler.service.Quiet;
 import com.kepler.service.Service;
 import com.kepler.testing.CodecBeans;
+import com.kepler.testing.Doubles;
 import com.kepler.testing.ScriptedPeer;
-import com.kepler.token.TokenContext;
 
 /**
  * ACK correlation and timeout through the production client connection: a real DefaultConnect (its own pipeline, InvokerHandler, ACK
@@ -82,7 +65,7 @@ class DefaultConnectAckTest {
 
 	private static final AtomicInteger ACKS = new AtomicInteger();
 
-	private final RecordingAckTimeOut timeouts = new RecordingAckTimeOut();
+	private final Doubles.RecordingAckTimeOut timeouts = new Doubles.RecordingAckTimeOut();
 
 	private final DefaultChannelContext channels = new DefaultChannelContext();
 
@@ -102,8 +85,8 @@ class DefaultConnectAckTest {
 		this.threads = new ThreadPoolExecutor(2, 2, 0, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<Runnable>());
 		Host local = new DefaultHost("test", "test", "", "client", "", "1", "192.0.2.10", 1, 0, 0);
 		// Remote hosts are ServerHosts with a SID (DefaultConnect locks on it); build one as ZkContext does, from a template
-		Host remote = new ServerHost.Builder(new ServerHost(new FixedPid())).setHost("127.0.0.1").setPort(this.peer.port()).setSid("scripted-peer").setName("peer").toServerHost();
-		this.connect = new DefaultConnect(local, new NeverQuiet(), CodecBeans.REQUEST_ENCODER, CodecBeans.RESPONSE_DECODER, new Profile(), new DefaultConnects(), new PassThroughToken(), this.timeouts, new NoopHosts(), this.channels, new NoopCollector(), new NoAnalyser(), this.threads);
+		Host remote = new ServerHost.Builder(new ServerHost(new Doubles.FixedPid())).setHost("127.0.0.1").setPort(this.peer.port()).setSid("scripted-peer").setName("peer").toServerHost();
+		this.connect = new DefaultConnect(local, new Doubles.NeverQuiet(), CodecBeans.REQUEST_ENCODER, CodecBeans.RESPONSE_DECODER, new Profile(), new DefaultConnects(), new Doubles.PassThroughToken(), this.timeouts, new Doubles.NoopHosts(), this.channels, new Doubles.NoopCollector(), new Doubles.NoAnalyser(), this.threads);
 		this.connect.init();
 		this.connect.connect(remote);
 		// channelActive registers the invoker on the event loop, just after connect() returns
@@ -227,11 +210,11 @@ class DefaultConnectAckTest {
 		assertTrue(elapsed >= DefaultConnectAckTest.DEADLINE_MS, "timed out early: " + elapsed + " ms");
 		assertTrue(elapsed < DefaultConnectAckTest.DEADLINE_MS + TimeUnit.SECONDS.toMillis(3), "timed out late: " + elapsed + " ms");
 		assertEquals(1, this.timeouts.calls.size());
-		RecordedTimeout recorded = this.timeouts.calls.get(0);
+		Doubles.RecordedTimeout recorded = this.timeouts.calls.get(0);
 		assertSame(this.invoker, recorded.invoker);
 		assertArrayEquals(request.ack(), recorded.ack.request().ack());
 		assertEquals(Status.TIMEOUT, recorded.ack.status());
-		// First timeout for this ACK: no transfer statistics recorded yet (NoopCollector.peek returns null), so AckFuture reports 1
+		// First timeout for this ACK: no transfer statistics recorded yet (Doubles.NoopCollector.peek returns null), so AckFuture reports 1
 		assertEquals(1, recorded.times);
 	}
 
@@ -256,6 +239,20 @@ class DefaultConnectAckTest {
 
 		assertEquals("fresh", fresh.get(DefaultConnectAckTest.WAIT_S, TimeUnit.SECONDS));
 		assertTrue(this.invoker == this.channels.get(this.invoker.remote()), "the connection was replaced after the late response");
+	}
+
+	@Test
+	@DisplayName("ACK-007: get(timeout, unit) on an asynchronous call honours the unit and returns a response that arrives within it")
+	void timedGetHonoursUnit() throws Throwable {
+		Future<Object> future = this.async(DefaultConnectAckTest.request(true, "timed"));
+		ScriptedPeer.Inbound inbound = this.next();
+		Future<Object> waiter = this.callers.submit(() -> future.get(1, TimeUnit.SECONDS));
+		// Reply well after 1 ms and well within 1 s (and the 1500 ms deadline)
+		Thread.sleep(200);
+		inbound.reply("in-time");
+
+		assertEquals("in-time", waiter.get(DefaultConnectAckTest.WAIT_S, TimeUnit.SECONDS));
+		assertTrue(this.timeouts.calls.isEmpty());
 	}
 
 	@Test
@@ -287,145 +284,5 @@ class DefaultConnectAckTest {
 
 		assertTrue(future.isCancelled());
 		assertThrows(KeplerLocalException.class, () -> future.get());
-	}
-
-	private static final class FixedPid implements Pid {
-
-		@Override
-		public String pid() {
-			return "2";
-		}
-	}
-
-	private static final class RecordedTimeout {
-
-		private final ChannelInvoker invoker;
-
-		private final Ack ack;
-
-		private final long times;
-
-		private RecordedTimeout(ChannelInvoker invoker, Ack ack, long times) {
-			this.invoker = invoker;
-			this.ack = ack;
-			this.times = times;
-		}
-	}
-
-	private static final class RecordingAckTimeOut implements AckTimeOut {
-
-		private final List<RecordedTimeout> calls = new CopyOnWriteArrayList<RecordedTimeout>();
-
-		@Override
-		public void timeout(ChannelInvoker invoker, Ack ack, long times) {
-			this.calls.add(new RecordedTimeout(invoker, ack, times));
-		}
-	}
-
-	private static final class PassThroughToken implements TokenContext {
-
-		@Override
-		public boolean actived() {
-			return false;
-		}
-
-		@Override
-		public Request set(Request request, ChannelInvoker invoker) {
-			return request;
-		}
-
-		@Override
-		public Request valid(Request request) throws KeplerValidateException {
-			return request;
-		}
-	}
-
-	private static final class NeverQuiet implements Quiet {
-
-		@Override
-		public boolean quiet(Request request, Method method, Class<? extends Throwable> throwable) {
-			return false;
-		}
-
-		@Override
-		public boolean quiet(Request request, Class<? extends Throwable> throwable) {
-			return false;
-		}
-
-		@Override
-		public boolean print(Request request, Method method, Throwable throwable) {
-			return true;
-		}
-
-		@Override
-		public boolean print(Request request, Throwable throwable) {
-			return true;
-		}
-	}
-
-	/**
-	 * peek returns null: AckFuture then reports a first timeout (times = 1).
-	 */
-	private static final class NoopCollector implements Collector {
-
-		@Override
-		public void collect(Ack ack) {
-		}
-
-		@Override
-		public Transfer peek(Ack ack) {
-			return null;
-		}
-
-		@Override
-		public Collection<Transfers> transfers() {
-			return Collections.emptyList();
-		}
-	}
-
-	private static final class NoopHosts implements HostsContext {
-
-		@Override
-		public void ban(Host host) {
-		}
-
-		@Override
-		public void active(Host host) {
-		}
-
-		@Override
-		public void remove(Host host, Service service) {
-		}
-
-		@Override
-		public Hosts getOrCreate(Service service) {
-			throw new UnsupportedOperationException();
-		}
-
-		@Override
-		public Map<Service, Hosts> hosts() {
-			return Collections.emptyMap();
-		}
-	}
-
-	/**
-	 * Generic response correction is off by default (AckFuture.CORRECT_ACTIVED), so the analyser is never consulted.
-	 */
-	private static final class NoAnalyser implements FieldsAnalyser {
-
-		@Override
-		public Fields get(Class<?> clazz) {
-			throw new UnsupportedOperationException();
-		}
-
-		@Override
-		public Fields[] get(Method method) {
-			throw new UnsupportedOperationException();
-		}
-
-		@Override
-		public Fields get(Class<?> clazz, Class<?>[] extension) {
-			throw new UnsupportedOperationException();
-		}
 	}
 }

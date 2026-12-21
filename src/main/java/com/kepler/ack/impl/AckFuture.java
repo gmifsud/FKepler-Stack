@@ -275,9 +275,9 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	public void response(Response response) {
 		synchronized (this) {
 			this.receive = System.currentTimeMillis();
-			this.response = response;
-			// If status is waiting, wake up
+			// If status is waiting, keep the response and wake up (a late or duplicate response must not replace an unread one)
 			if (this.stauts == Status.WAITING) {
+				this.response = response;
 				this.stauts = Status.DONE;
 				this.notifyAll();
 			}
@@ -335,8 +335,8 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	@Override
 	public Object get(long timeout, TimeUnit unit) throws InterruptedException {
 		try {
-			// Take the minimum Timeout
-			this.waiting(Math.min(timeout, this.deadline));
+			// Take the minimum Timeout, at least 1 ms (Object.wait(0) would wait without limit)
+			this.waiting(Math.max(1, Math.min(unit.toMillis(timeout), this.deadline)));
 			Object response_source = this.response();
 			// Guard case1, no correction needed
 			if (!AckFuture.CORRECT_ACTIVED) {
@@ -393,7 +393,8 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	 * @return
 	 */
 	private void timeout(long timeout) {
-		if ((System.currentTimeMillis() - this.start) > timeout) {
+		// Only a waiting ACK can time out: a response stored meanwhile completes it
+		if (this.stauts == Status.WAITING && (System.currentTimeMillis() - this.start) > timeout) {
 			this.stauts = Status.TIMEOUT;
 		}
 	}

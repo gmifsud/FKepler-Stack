@@ -83,7 +83,7 @@ The project has no database. "Data model" below means wire-protocol and registry
 ## Concurrency (component-specific)
 
 - **ACK table:** **Risk.** It is a plain `HashMap` (`DefaultConnect.java:610`).
-  - `put` and `remove` run on the Netty event loop (`:437`, `:573`, `AckFuture.java:378`, `:436`).
+  - `put` and `remove` run on the Netty event loop (`:437`, `:573`, `AckFuture.java:378`, `:437`).
   - `get` runs on the worker pool (`DefaultConnect.java:600-601` → `:454`) whenever `eventloop_decode=false`, which is the default (`:116`).
   - This is an unsynchronised cross-thread read and write: lookups can miss, causing spurious timeouts and lost responses.
 - **Async futures leak:** **Risk.** An ACK entry is removed only from `get()` (`AckFuture.java:369`, `:378`). An `@Async` caller that never calls `get()` leaves its entry in the table permanently. Futures still pending when a channel closes are not failed; they wait for the full timeout.
@@ -108,7 +108,7 @@ The project has no database. "Data model" below means wire-protocol and registry
 - **Build:** **Risk.** It does not resolve: `com.kepler:kepler-annotation:0.0.14` is not on Maven Central (`pom.xml:19-23`), and no repository is declared.
   - *Resolved 2026-12-20 (P2):* the sources were restored from `173f741^` and the dependency was removed ([ADR 0001](../adr/0001-restore-kepler-annotation-sources.md)). `mvn -B -DskipTests verify` now succeeds with an empty local repository.
 - **Tests:** **Gap.** There is no `src/test`. The critical paths have no tests: the frame codec, the ACK correlation and timeout logic in `ack/impl/AckFuture.java`, and the Hessian request envelope in `serial/hessian/HessianSerial.java`.
-  - *Partly resolved 2026-12-21 (P3):* the frame codec (Hessian 1, Hessian 2 and Jackson) and the client ACK path now have real-boundary tests ([testing.md](../testing.md)). The server pipeline is still untested. Writing the tests uncovered pre-existing defects: a JDK 16+ startup failure (`JacksonSerial.java:71`), undecodable Jackson failure responses (`JacksonResponse.java:40`), undecodable generic-serial requests, and two `AckFuture` timeout defects ([testing.md § Known gaps](../testing.md#known-gaps)).
+  - *Partly resolved 2026-12-21 (P3):* the frame codec (Hessian 1, Hessian 2 and Jackson) and the client ACK path now have real-boundary tests ([testing.md](../testing.md)). The server pipeline is still untested. Writing the tests uncovered pre-existing defects: a JDK 16+ startup failure (`JacksonSerial.java:71`), undecodable Jackson failure responses (`JacksonResponse.java:40`), undecodable generic-serial requests, and two `AckFuture` timeout defects ([testing.md § Known gaps](../testing.md#known-gaps)). The Jackson and `AckFuture` defects were fixed on 2026-12-21 ([testing.md § Fixed defects](../testing.md#fixed-defects)).
 
 ## Top 5 issues to fix first
 

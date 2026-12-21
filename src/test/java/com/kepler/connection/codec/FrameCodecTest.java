@@ -120,10 +120,9 @@ class FrameCodecTest {
 		assertEquals("pong", decoded.response());
 	}
 
-	// Jackson (2) is excluded: JacksonResponse.inner(null) throws while decoding any failure response (docs/testing.md, Known gaps)
 	@ParameterizedTest(name = "serial={0}")
-	@ValueSource(bytes = { 0, 1 })
-	@DisplayName("CODEC-003: a failure response crosses the frame boundary with its exception type and message for both Hessian serialisations")
+	@ValueSource(bytes = { 0, 1, 2 })
+	@DisplayName("CODEC-003: a failure response crosses the frame boundary with its exception type and message for Hessian 1, Hessian 2 and Jackson")
 	void failureResponseRoundTrip(byte serial) throws Exception {
 		byte[] ack = { 3, 3, serial };
 		ByteBuf wire = this.wire(CodecBeans.RESPONSE_ENCODER, CodecBeans.RESPONSES.factory(serial).throwable(ack, new IllegalStateException("boom"), serial));
@@ -136,6 +135,22 @@ class FrameCodecTest {
 		assertFalse(decoded.valid());
 		assertInstanceOf(IllegalStateException.class, decoded.throwable());
 		assertEquals("boom", decoded.throwable().getMessage());
+	}
+
+	@ParameterizedTest(name = "serial={0}")
+	@ValueSource(bytes = { 0, 1, 2 })
+	@DisplayName("CODEC-007: a successful null result crosses the frame boundary for Hessian 1, Hessian 2 and Jackson")
+	void nullResultRoundTrip(byte serial) throws Exception {
+		byte[] ack = { 5, 5, serial };
+		ByteBuf wire = this.wire(CodecBeans.RESPONSE_ENCODER, CodecBeans.RESPONSES.factory(serial).response(ack, null, serial));
+
+		EmbeddedChannel receiver = this.receiver();
+		assertTrue(receiver.writeInbound(wire));
+		Response decoded = (Response) CodecBeans.RESPONSE_DECODER.decode((ByteBuf) receiver.readInbound());
+
+		assertArrayEquals(ack, decoded.ack());
+		assertTrue(decoded.valid());
+		assertNull(decoded.response());
 	}
 
 	/**
