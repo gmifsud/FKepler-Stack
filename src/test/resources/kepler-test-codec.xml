@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Codec slice of the production context for tests: the production serial, protocol and codec modules, plus the production
+     Extensions post-processor restricted to the extension points those modules need. kepler-extension.xml itself cannot be imported
+     because its list references beans from the whole of kepler-core.xml. -->
+<beans xmlns="http://www.springframework.org/schema/beans" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:util="http://www.springframework.org/schema/util" xsi:schemaLocation="http://www.springframework.org/schema/beans
+	http://www.springframework.org/schema/beans/spring-beans-3.0.xsd 
+    http://www.springframework.org/schema/util
+	http://www.springframework.org/schema/util/spring-util-3.0.xsd">
+
+	<import resource="classpath:kepler-serial.xml" />
+	<import resource="classpath:kepler-protocol.xml" />
+	<import resource="classpath:kepler-connection-codec.xml" />
+
+	<bean class="com.kepler.extension.impl.Extensions">
+		<constructor-arg>
+			<util:list>
+				<ref bean="kepler.serials.inputs" />
+				<ref bean="kepler.serials.outputs" />
+			</util:list>
+		</constructor-arg>
+	</bean>
+
+</beans>

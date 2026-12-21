@@ -29,7 +29,7 @@ tags: [agent-engineering, context-map, kepler]
 | README diagrams | Changing [README.md](../README.md) figures | [`images/gen_svgs.py`](images/gen_svgs.py) generates `images/*.svg`. Edit the generator, run `python3 docs/images/gen_svgs.py docs/images` (cwd: repository root), and commit both. |
 | Dependencies and build | Identifying versions; cwd: repository root | [`pom.xml`](../pom.xml). Its lifecycle is the only command catalogue; there are no scripts or CI. |
 | Vendored third-party code | Before editing `src/main/java/com/kepler/com/caucho/**` or `.../org/apache/**` | No owner is documented. These are repackaged forks; treat them as third-party. |
-| Tests | Any behavioural change | **None exist.** There is no `src/test`. See P3. |
+| Tests | Any behavioural change | [testing.md](testing.md): `mvn -B verify` runs the codec and ACK-path suites. Its catalogue owns test IDs. The server pipeline and ZooKeeper registry have no tests yet (P3, partial). |
 | Requirements and tracker | Planning | **Not established** (D3) |
 | Commit, branch and PR conventions | Publishing | **Not established** (D3) |
 | Environment | Running the framework | A ZooKeeper ensemble is required. Configuration comes from `classpath:kepler.conf` (override with `-Dconf`), which is not shipped. **No local isolation procedure is documented.** |
@@ -56,7 +56,7 @@ Routing is guidance for agents. It does not authorise test execution during revi
 |---|---|
 | Purpose and architecture | [architecture.md](architecture.md), drafted from inspected code. The design intent is not confirmed by the maintainers. |
 | Engineering standards | [standards.md](standards.md): 10 rules, each with path triggers |
-| Verification | Partial. `mvn -B -DskipTests verify` builds from Maven Central alone (P2, [ADR 0001](adr/0001-restore-kepler-annotation-sources.md)). There are no tests (P3). |
+| Verification | Partial. `mvn -B verify` builds from Maven Central alone (P2, [ADR 0001](adr/0001-restore-kepler-annotation-sources.md)) and runs the codec and ACK-path suites ([testing.md](testing.md)). The server pipeline and registry are untested. |
 | Work and collaboration | **Gap** (D3) |
 | Environment | Partial: ZooKeeper and config sources are documented; there is no local stack procedure. |
 | Decisions and vocabulary | [adr/README.md](adr/README.md) (1 ADR, accepted), [translation-glossary.md](translation-glossary.md) |
@@ -69,7 +69,7 @@ Routing is guidance for agents. It does not authorise test execution during revi
 
 | Practice | Disposition | Source or decision | Scope and rationale |
 |---|---|---|---|
-| Bug fixes need original-failure evidence; criteria are defined before implementation | Established | Shared agent-engineering workflow contract | All changes. Compilation is executable (P2); the test mechanism is missing until P3 lands. |
+| Bug fixes need original-failure evidence; criteria are defined before implementation | Established | Shared agent-engineering workflow contract | All changes. Tests run with `mvn -B verify`; behavioural test IDs are catalogued in [testing.md](testing.md). |
 | P1: standards index with stable rule IDs | Accepted | User, 2026-12-20 → [standards.md](standards.md) | Rules come from the audit. Known violations are separate work. |
 | P4: ADR convention | Accepted | User, 2026-12-20 → [adr/README.md](adr/README.md) | Real decisions only |
 | P5: reconcile the four known-drifted `kepler.readme` entries | Accepted (done) | User, 2026-12-20 | Completed together with P7 |
@@ -77,6 +77,6 @@ Routing is guidance for agents. It does not authorise test execution during revi
 | README diagrams as generated SVG with English labels | Accepted | User request, 2026-12-20 | Replaces the externally hosted Chinese PNGs |
 | Comments and docs in English, British spelling, glossary terms | Proposed | No adoption decision | New comments and docs |
 | P2: reproducible build (publish or vendor `kepler-annotation`, or declare its repository) | Accepted (done) | User request, 2026-12-20; ADR accepted by user, 2026-12-21 → [ADR 0001](adr/0001-restore-kepler-annotation-sources.md) | Sources restored from `173f741^`, dependency removed; a clean build needs only Maven Central |
-| P3: real-boundary tests (Netty `EmbeddedChannel` for the codec and ACK path; in-process ZooKeeper) | Proposed | Code change; separate scope | The critical paths have no tests |
+| P3: real-boundary tests (Netty `EmbeddedChannel` for the codec and ACK path; in-process ZooKeeper) | Accepted (partly done) | User request, 2026-12-21 → [testing.md](testing.md) | Codec and ACK path done (`CODEC-001`–`006`, `ACK-001`–`006`). The server pipeline and in-process ZooKeeper are still open. The tests uncovered four pre-existing defects ([testing.md § Known gaps](testing.md#known-gaps)). |
 | P7: correct the remaining stale `kepler.readme` entries | Accepted (done) | User, 2026-12-20 | All 31 keys resolve to code; 3 entries with no code equivalent removed |
 | D3: requirements owner, tracker and commit/branch/PR conventions | Pending | — | Blocks publication conventions only |

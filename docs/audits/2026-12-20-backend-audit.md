@@ -108,6 +108,7 @@ The project has no database. "Data model" below means wire-protocol and registry
 - **Build:** **Risk.** It does not resolve: `com.kepler:kepler-annotation:0.0.14` is not on Maven Central (`pom.xml:19-23`), and no repository is declared.
   - *Resolved 2026-12-20 (P2):* the sources were restored from `173f741^` and the dependency was removed ([ADR 0001](../adr/0001-restore-kepler-annotation-sources.md)). `mvn -B -DskipTests verify` now succeeds with an empty local repository.
 - **Tests:** **Gap.** There is no `src/test`. The critical paths have no tests: the frame codec, the ACK correlation and timeout logic in `ack/impl/AckFuture.java`, and the Hessian request envelope in `serial/hessian/HessianSerial.java`.
+  - *Partly resolved 2026-12-21 (P3):* the frame codec (Hessian 1, Hessian 2 and Jackson) and the client ACK path now have real-boundary tests ([testing.md](../testing.md)). The server pipeline is still untested. Writing the tests uncovered pre-existing defects: a JDK 16+ startup failure (`JacksonSerial.java:71`), undecodable Jackson failure responses (`JacksonResponse.java:40`), undecodable generic-serial requests, and two `AckFuture` timeout defects ([testing.md § Known gaps](../testing.md#known-gaps)).
 
 ## Top 5 issues to fix first
 
