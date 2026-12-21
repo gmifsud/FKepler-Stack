@@ -22,6 +22,6 @@ Record a significant decision that later work must not silently undo: a security
 
 | ADR | Title | Status | Date |
 |---|---|---|---|
-| [0001](0001-restore-kepler-annotation-sources.md) | Restore the kepler-annotation sources into this module | Proposed | 2026-12-20 |
+| [0001](0001-restore-kepler-annotation-sources.md) | Restore the kepler-annotation sources into this module | Accepted | 2026-12-21 |
 
 The next expected ADRs are the deserialisation allow-list model (SEC-001) and the ZooKeeper ACL model (SEC-003), written when that work is scoped. Both trade off wire compatibility and operational cost.

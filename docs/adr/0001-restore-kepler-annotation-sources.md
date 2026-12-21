@@ -1,8 +1,9 @@
 ---
 title: "0001: Restore the kepler-annotation sources into this module"
 type: adr
-status: Proposed
+status: Accepted
 date: 2026-12-20
+accepted: 2026-12-21
 rules: []
 supersedes: null
 tags: [adr, build, dependencies]
