@@ -31,4 +31,5 @@ public sealed record RemoteFailure(string JavaType, string? Message, string? Cod
 /// <summary>
 /// Bytes that are not a valid message, a value that does not fit its declared type, or a value that the wire format cannot carry.
 /// </summary>
-public sealed class PayloadException(string message, Exception? inner = null) : Exception(message, inner);
+/// <param name="message">Often holds names that a peer has chosen, and always ends up in a log. The message of another exception, which it often is, can be null.</param>
+public sealed class PayloadException(string message, Exception? inner = null) : Exception(PeerText.Shown(message ?? ""), inner);

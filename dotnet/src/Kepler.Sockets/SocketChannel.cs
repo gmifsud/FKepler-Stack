@@ -17,9 +17,6 @@ internal sealed class SocketChannel : IChannel
 
     private const int ReadSize = 64 * 1024;
 
-    /// <summary>Senders wait while more than this is waiting to be written.</summary>
-    private const int MaxWaiting = 1024 * 1024;
-
     private const int SegmentSize = 64 * 1024;
 
     // Find a peer that has vanished without closing the connection after about a minute
@@ -34,17 +31,22 @@ internal sealed class SocketChannel : IChannel
 
     private readonly Socket _socket;
     private readonly SocketOptions _options;
+    private readonly ReceiveBudget? _budget;
     private readonly PipeReader _input;
-    private readonly Pipe _output = new(new PipeOptions(pauseWriterThreshold: MaxWaiting, resumeWriterThreshold: MaxWaiting / 2, minimumSegmentSize: SegmentSize, useSynchronizationContext: false));
+    private readonly Pipe _output;
     private readonly SemaphoreSlim _sending = new(1, 1);
     private readonly CancellationTokenSource _closing = new();
     private readonly Task _pump;
+    private long _held;
 
     /// <param name="socket">Connected. Belongs to the channel from now on.</param>
-    public SocketChannel(Socket socket, SocketOptions options)
+    /// <param name="budget">For incomplete frames. Null for no limit but that of a frame.</param>
+    public SocketChannel(Socket socket, SocketOptions options, ReceiveBudget? budget = null)
     {
+        _budget = budget;
         _socket = socket;
         _options = options;
+        _output = new Pipe(new PipeOptions(pauseWriterThreshold: options.MaxUnsent, resumeWriterThreshold: options.MaxUnsent / 2, minimumSegmentSize: SegmentSize, useSynchronizationContext: false));
         socket.NoDelay = true;
         socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
         socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, KeepAliveIdleSeconds);
@@ -109,16 +111,25 @@ internal sealed class SocketChannel : IChannel
 
     public async ValueTask<Frame?> ReceiveAsync(CancellationToken cancellationToken = default)
     {
+        CancellationTokenSource? late = null;
         try
         {
             while (true)
             {
-                var read = await _input.ReadAsync(cancellationToken).ConfigureAwait(false);
+                var read = await _input.ReadAsync(late?.Token ?? cancellationToken).ConfigureAwait(false);
                 var buffer = read.Buffer;
                 if (TryTakeFrame(ref buffer, out var frame))
                 {
                     _input.AdvanceTo(buffer.Start);
+                    Hold(0);
                     return frame;
+                }
+
+                Hold(buffer.Length);
+                if (late is null && _budget is not null && !buffer.IsEmpty)
+                {
+                    late = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                    late.CancelAfter(_budget.FrameTimeout);
                 }
 
                 _input.AdvanceTo(buffer.Start, buffer.End);
@@ -130,7 +141,38 @@ internal sealed class SocketChannel : IChannel
         }
         catch (Exception failure) when (failure is IOException or SocketException or ObjectDisposedException)
         {
+            Hold(0);
             throw new ConnectionClosedException($"The connection to {Peer} broke: {failure.Message}", failure);
+        }
+        catch (OperationCanceledException failure) when (!cancellationToken.IsCancellationRequested)
+        {
+            Hold(0);
+            throw new ConnectionClosedException($"{Peer} did not finish a frame within {_budget!.FrameTimeout}", failure);
+        }
+        catch (ConnectionClosedException)
+        {
+            Hold(0);
+            throw;
+        }
+        finally
+        {
+            late?.Dispose();
+        }
+    }
+
+    /// <summary>Counts what has arrived of an incomplete frame, and not what the peer has announced.</summary>
+    private void Hold(long bytes)
+    {
+        if (_budget is null || bytes == _held)
+        {
+            return;
+        }
+
+        var fits = _budget.Change(bytes - _held);
+        _held = bytes;
+        if (!fits && bytes > 0)
+        {
+            throw new ConnectionClosedException($"Closed the connection to {Peer}, because incomplete requests take up more than {_budget.Limit} bytes");
         }
     }
 

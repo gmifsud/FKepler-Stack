@@ -34,6 +34,10 @@ public static class Router
         return null;
     }
 
+    /// <summary>Whether no other instance could suit a call better, as far as tags go.</summary>
+    public static bool IsFirstChoice(string instanceTag, string tag) =>
+        Split(tag) is [var first, ..] ? Split(instanceTag).Contains(first) : Split(instanceTag).Length == 0;
+
     /// <summary>
     /// Those with the first tag, those with the second and so on, and last those without a tag. A candidate with a tag that
     /// nobody asked for never receives a call: that is what keeps a trial version away from ordinary calls.

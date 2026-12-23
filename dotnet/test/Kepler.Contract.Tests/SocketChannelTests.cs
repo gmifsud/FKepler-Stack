@@ -193,18 +193,34 @@ public sealed class SocketChannelTests : IDisposable
         Assert.Equal([0, 0, 0, 2, 0, 2], await ReadAsync(peer, 6));
     }
 
+    /// <summary>A server keeps this low, because what is not sent yet is in no other limit.</summary>
+    [Fact, Parity("KP-SRV-05")]
+    public async Task How_much_may_wait_to_be_sent_can_be_set()
+    {
+        // More than the system takes for a peer that does not read
+        const int Size = 50_000_000;
+        foreach (var (maxUnsent, waits) in new[] { (2 * Size, false), (Size / 2, true) })
+        {
+            var (channel, peer) = await ConnectAsync(new SocketOptions { MaxFrame = 2 * Size, MaxUnsent = maxUnsent, CloseTimeout = TimeSpan.FromMilliseconds(100) });
+
+            var sending = channel.SendAsync(new Frame(0, new byte[Size]), Cancel).AsTask();
+
+            Assert.Equal(waits, !sending.IsCompleted);
+            await channel.DisposeAsync();
+            await sending;
+            await peer.DisposeAsync();
+        }
+    }
+
     /// <summary>A sender that blocks its thread must not keep the connection from closing.</summary>
     [Fact, Parity("KP-RES-12")]
     public async Task What_a_sender_does_next_does_not_hold_up_closing()
     {
         var (channel, peer) = await ConnectAsync(new SocketOptions { MaxFrame = 100_000_000, CloseTimeout = TimeSpan.FromMilliseconds(100) });
         using var release = new ManualResetEventSlim();
-        var sender = Task.Run(async () =>
-        {
-            await channel.SendAsync(new Frame(0, new byte[50_000_000]), Cancel).ConfigureAwait(false);
-            release.Wait(Cancel);
-        }, Cancel);
-        await Task.Delay(100, Cancel);
+        // Returns as soon as the frame is taken over and there is no room for another
+        var sender = SendAndBlockAsync();
+        Assert.False(sender.IsCompleted);
 
         var closing = channel.DisposeAsync().AsTask();
         var first = await Task.WhenAny(closing, Task.Delay(TimeSpan.FromSeconds(5), Cancel));
@@ -213,6 +229,12 @@ public sealed class SocketChannelTests : IDisposable
         Assert.Same(closing, first);
         await sender;
         await peer.DisposeAsync();
+
+        async Task SendAndBlockAsync()
+        {
+            await channel.SendAsync(new Frame(0, new byte[50_000_000]), Cancel).ConfigureAwait(false);
+            release.Wait(Cancel);
+        }
     }
 
     /// <summary>What it says decides whether a call may be repeated.</summary>

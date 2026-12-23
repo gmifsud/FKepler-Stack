@@ -37,11 +37,16 @@ public sealed class Oracle : IAsyncLifetime
         (await ReadyAsync(Kepler([$"-Dcom.kepler.zookeeper.zkcontext.root={root}", .. settings.Select(setting => $"-D{setting.Key}={setting.Value}")], ["provider"]))).Process;
 
     /// <summary>Runs a Java client to completion and returns the lines it printed.</summary>
-    public async Task<IReadOnlyList<string>> ClientAsync(string serial, params string[] command)
+    public Task<IReadOnlyList<string>> ClientAsync(string serial, params string[] command) => ClientAsync("/kepler", [("com.kepler.serial.serialid.serial", serial)], command);
+
+    public async Task<IReadOnlyList<string>> ClientAsync(string root, (string Key, string Value)[] settings, params string[] command)
     {
-        await using var client = Kepler([$"-Dcom.kepler.serial.serialid.serial={serial}"], command);
+        await using var client = StartClient(root, settings, command);
         return await client.CompletedAsync(TimeSpan.FromMinutes(2));
     }
+
+    public OracleProcess StartClient(string root, (string Key, string Value)[] settings, params string[] command) =>
+        Kepler([$"-Dcom.kepler.zookeeper.zkcontext.root={root}", .. settings.Select(setting => $"-D{setting.Key}={setting.Value}")], command);
 
     public static async Task<IReadOnlyList<string>> PropertiesAsync(params string[] files)
     {

@@ -92,20 +92,19 @@ Names are in domain vocabulary, and no adapter type appears in a signature.
 | Port | Side | Purpose | First adapter |
 |---|---|---|---|
 | `ICallInvoker` | Driving | Invoke an operation | Proxy, generic client |
-| `IRequestDispatcher` | Driving | Handle one received request | Socket server |
-| `INodeLifecycle` | Driving | Start, withdraw, drain, stop | .NET generic host |
 | `IServiceRegistry` | Driven | Publish, withdraw, observe instances | ZooKeeper |
 | `IChannelFactory`, `IChannel` | Driven | Connect; send a frame; receive frames; report closure | Sockets with `System.IO.Pipelines` |
+| `IChannelListenerFactory`, `IChannelListener` | Driven | Take an address; accept channels | Sockets |
 | `IPayloadCodec` | Driven | Scan an envelope, materialise arguments, write a message. Chosen by serial ID | Hessian |
-| `ICallObserver` | Driven | Told about each attempt and outcome | OpenTelemetry-compatible meters and activities |
-| `ISettingsSource` | Driven | Supply validated setting changes | ZooKeeper push |
-| `ICredentialPolicy` | Driven | Attach and check credentials | Access token, connect token |
-| `IRequestValidator` | Driven | Validate arguments | DataAnnotations |
-| `ICompensationStore` | Driven | Durable compensation records | File |
+| `IConnectionObserver`, `IServerObserver` | Driven | Told about connections to providers, and about what goes wrong while serving | Log |
+| `ICallObserver` (S7) | Driven | Told about each attempt and outcome | OpenTelemetry-compatible meters and activities |
+| `ISettingsSource` (S6) | Driven | Supply validated setting changes | ZooKeeper push |
+| `IRequestValidator` (S8) | Driven | Validate arguments | DataAnnotations |
+| `ICompensationStore` (S9) | Driven | Durable compensation records | File |
 
 `TimeProvider` is the clock port. It is in the base library and has a test double.
 
-**A port is added in the slice that needs it, not before.** The Java stack has 17 extension interfaces, and most have one implementation.
+**A port is added in the slice that needs it, not before.** Dispatching a request, the life cycle of a node and credentials turned out to need none: each has one implementation, in the core or in the hosting project. The Java stack has 17 extension interfaces, and most have one implementation.
 
 ### Projects
 
@@ -119,6 +118,7 @@ dotnet/
   test/Kepler.Core.Tests           unit tests with fakes, architecture test
   test/Kepler.Contract.Tests       one suite per port, run against the fake and the real adapter
   test/Kepler.Interop.Tests        .NET against live Java nodes
+  bench/Kepler.Bench               the workload of performance.md for .NET
   oracle/                          the Java side of the interop tests
 ```
 
@@ -135,10 +135,9 @@ JSON, DataAnnotations and the compensation store become projects only if they br
 
 1. **On connect:** address rules and the connection limit. An oversized frame closes the connection and is logged and counted. **It cannot be answered,** because the ACK is the last field of a request.
 2. **Scan** the envelope without creating service objects: headers, service, method, type names, ACK. See the [two-pass design](wire-contract.md#2-hessian-envelope-serials-0-and-1).
-3. From here on, the server always replies.
+3. From here on, the server always replies. If the node already works on as many requests as it may, it replies `RESOURCE_EXHAUSTED`. S5 adds limits per service.
 4. Check service-level reject rules, credentials and deadline, then find the operation.
-5. Take a slot in the bounded queue, or reply `RESOURCE_EXHAUSTED`. S4 has one queue for the node; S5 adds limits per service.
-6. **Materialise** the arguments into the operation's own parameter types. Validate, invoke and reply.
+5. **Materialise** the arguments into the operation's own parameter types. Validate, invoke and reply.
 
 ### Failure model
 
@@ -213,7 +212,7 @@ Data layer first, as you prefer. **Sign-off covers S0 to S4 only.** S5 to S9 are
 | **S1** Codec. **Done** | Hessian 1 and 2, two-pass envelope, service catalogue, limits | All Hessian vectors decode, except the registry node (S2) and the arguments of generic calls (S8), which are only scanned. Random representable values survive Java round trips, except those the contract lists as Java faults, such as `LocalDateTime` fractions. Unregistered types are refused. The scanner survives fuzzing, and never allocates from a length the peer declared |
 | **S2** Registry. **Done** | Publish, observe, reconcile, recover | A real Java reader decodes our nodes. A garbage node affects only itself. Session expiry recovers |
 | **S3** Client. **Done** | Framing, channels, pending calls, routing with tags, proxy, generic client | The .NET client matches the table against a Java provider. An untagged call never reaches a tagged provider. Killing the provider fails its calls at once |
-| **S4** Server | Dispatch, auth, limits, failure mapping, drain | An unmodified Java client matches the table against .NET. A rolling stop under load causes no failed Java call |
+| **S4** Server. **Done** | Dispatch, auth, limits, failure mapping, drain | An unmodified Java client matches the table against .NET. A rolling stop under load causes no failed Java call |
 | **M1** | **Four-way interop. First usable release, and the re-planning point** | G1, G3, G4, G5 and G6 |
 | S5 Resilience | Breaker, limiters, per-service queues, fallback, deadlines across hops | Fault-injection tests |
 | S6 Configuration | Push, status and configuration nodes | A bad push changes nothing |
@@ -241,7 +240,7 @@ Each slice is test-first, reviewed independently and pushed separately.
 | `ZooKeeperNetEx` was last released in 2019 | High | Medium | It works on .NET 10 against ZooKeeper 3.4.6 (probed). It sits behind `IServiceRegistry`, so it can be replaced alone |
 | No maintained .NET Hessian library was found | Certain | Medium | Purpose-built codec, tested against Java in both directions |
 | Licence is unclear: this repository has no `LICENSE` file | Certain | High if published | Fine for internal work. Settle it before publishing packages ([D5](#decisions-needed)) |
-| Users rely on a Java defect | Low | Medium | Every deviation is a **Fix** row, and M1 release notes list them |
+| Users rely on a Java defect | Low | Medium | Every deviation is a **Fix** row, and the [M1 notes](m1.md) list the ones that matter |
 | Scope: 87 rows | Medium | Medium | M1 is usable alone. Re-plan S5 to S9 there, with any dropped row put to you |
 | Java payloads over the 16 MiB frame limit stop working against .NET | Low | High for those services | The limit is configurable. Measure real payload sizes before moving a service |
 | Java still creates world-writable nodes, so a hostile peer on the ZooKeeper network can forge or delete registrations | Medium | High | Cannot be fixed from .NET alone. Restrict network access until the Java nodes are gone and the parent ACLs have been restricted, including on parents that already exist ([D6](#decisions-needed)) |

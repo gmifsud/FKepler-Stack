@@ -16,23 +16,11 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
 {
     private readonly ConcurrentDictionary<ServiceKey, CallPolicy> _policies = new();
 
-    public async Task<object?> InvokeAsync(Invocation invocation, CancellationToken cancellationToken = default)
+    public Task<object?> InvokeAsync(Invocation invocation, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(invocation);
-        cancellationToken.ThrowIfCancellationRequested();
         var policy = _policies.GetOrAdd(invocation.Operation.Service, service => CallPolicy.From(settings, profileOf(service)));
-        var timeout = invocation.Context.Timeout ?? policy.Timeout;
-        using var deadline = new CancellationTokenSource(timeout > TimeSpan.Zero ? timeout : Timeout.InfiniteTimeSpan, connections.Time);
-        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
-        try
-        {
-            return await RepeatAsync(invocation, policy, either.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (either.IsCancellationRequested)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            throw new KeplerException(FailureCode.DeadlineExceeded, $"{invocation.Operation} did not finish within {timeout}");
-        }
+        return CallDeadline.RunAsync(invocation, policy, connections.Time, either => RepeatAsync(invocation, policy, either), cancellationToken);
     }
 
     private async Task<object?> RepeatAsync(Invocation invocation, CallPolicy policy, CancellationToken cancellationToken)
@@ -41,9 +29,8 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
         // An attempt that may have reached the operation is repeated once at most: the request may be what broke the provider
         var mayRunAgain = invocation.Operation.IsIdempotent;
         var started = connections.Time.GetTimestamp();
-        // Code that comes from Java may set the header itself
-        var tag = invocation.Context.Tag ?? invocation.Context.Headers.GetValueOrDefault(KeplerKeys.HostTag.Name) ?? policy.Tag;
-        var headers = tag.Length > 0 ? invocation.Context.Headers.SetItem(KeplerKeys.HostTag.Name, tag) : invocation.Context.Headers.Remove(KeplerKeys.HostTag.Name);
+        var tag = policy.TagOf(invocation.Context);
+        var headers = policy.HeadersOf(invocation.Context);
         var tried = new HashSet<InstanceId>();
         KeplerException? mayHaveRun = null;
         while (true)
@@ -62,7 +49,11 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
             {
                 try
                 {
-                    return await AttemptAsync(chosen.Link, invocation, headers, cancellationToken).ConfigureAwait(false);
+                    return await AttemptAsync(
+                        chosen.Link,
+                        invocation,
+                        policy.SendsConnectToken && chosen.Instance.Token.Length > 0 ? headers.SetItem(KeplerKeys.HostToken.Name, chosen.Instance.Token) : headers,
+                        cancellationToken).ConfigureAwait(false);
                 }
                 catch (KeplerException again) when (!again.IsFinal && (again.Code.ProvesNothingRan() || (mayRunAgain && again.Code.LeavesItOpen())))
                 {

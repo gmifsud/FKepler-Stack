@@ -1,9 +1,6 @@
 using System.Diagnostics;
 using Kepler.Calls;
 using Kepler.Hosting;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 
 namespace Kepler.Interop.Tests;
 
@@ -89,23 +86,6 @@ public sealed class NetToJavaTests(Oracle oracle)
 
     private Task<Node> NodeAsync(params (string Key, string Value)[] settings) => NodeAsync(kepler => kepler.AddClient<IOracleService>(), settings);
 
-    private async Task<Node> NodeAsync(Action<KeplerBuilder> register, params (string Key, string Value)[] settings)
-    {
-        var node = new Node(new ServiceCollection().AddLogging()
-            .AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(settings
-                .Prepend(("com.kepler.zookeeper.zkcontext.root", _root)).Select(entry => KeyValuePair.Create(entry.Item1, (string?)entry.Item2))).Build())
-            .AddKepler(kepler => register(kepler.UseZooKeeper(oracle.ZooKeeper)))
-            .BuildServiceProvider());
-        await node.StartAsync();
-        return node;
-    }
-
-    private sealed class Node(ServiceProvider services) : IAsyncDisposable
-    {
-        public T Get<T>() where T : notnull => services.GetRequiredService<T>();
-
-        public Task StartAsync() => Task.WhenAll(services.GetServices<IHostedService>().Select(service => service.StartAsync(Cancel)));
-
-        public ValueTask DisposeAsync() => services.DisposeAsync();
-    }
+    private Task<Node> NodeAsync(Action<KeplerBuilder> register, params (string Key, string Value)[] settings) =>
+        Node.StartAsync(oracle, _root, register, settings);
 }

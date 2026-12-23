@@ -1,3 +1,4 @@
+using System.Net;
 using Kepler.Calls;
 using Kepler.Configuration;
 using Kepler.Contracts;
@@ -6,6 +7,7 @@ using Kepler.Hosting.Configuration;
 using Kepler.Messages;
 using Kepler.Registry;
 using Kepler.Routing;
+using Kepler.Serving;
 using Kepler.Sockets;
 using Kepler.Transport;
 using Kepler.ZooKeeper;
@@ -34,7 +36,8 @@ public static class KeplerServices
         services.TryAddSingleton<Membership>();
         services.TryAddSingleton<References>();
         services.TryAddSingleton(provider => new ServiceCatalogue(
-            provider.GetRequiredService<References>().Interfaces, GenericClient.WireTypes.Concat(provider.GetServices<KnownType>().Select(known => known.Type))));
+            provider.GetRequiredService<References>().Interfaces.Concat(provider.GetServices<Export>().Select(export => export.Interface)),
+            GenericClient.WireTypes.Concat(provider.GetServices<KnownType>().Select(known => known.Type))));
         services.TryAddSingleton<PayloadFormats>();
         services.TryAddSingleton<IChannelFactory>(provider => new SocketChannelFactory(SocketOptionsFrom(provider.GetRequiredService<Settings>())));
         services.TryAddSingleton(provider => new ConnectionSettings(
@@ -46,16 +49,37 @@ public static class KeplerServices
             provider.GetRequiredService<IConnectionObserver>()));
         services.TryAddSingleton<IConnectionObserver, ConnectionLog>();
         services.TryAddSingleton<InstanceTable>();
-        services.TryAddSingleton<ICallInvoker>(provider => new CallInvoker(
-            provider.GetRequiredService<InstanceTable>(),
-            provider.GetRequiredService<PayloadFormats>().ForRequests,
-            provider.GetRequiredService<ConnectionSettings>(),
-            provider.GetRequiredService<Settings>(),
-            provider.GetRequiredService<References>().ProfileOf));
+        services.TryAddSingleton<ICallInvoker>(CreateInvoker);
+        services.TryAddSingleton<Exports>();
+        services.TryAddSingleton(provider => provider.GetRequiredService<Exports>().Create());
+        services.TryAddSingleton<IServerObserver, ServerLog>();
+        services.TryAddSingleton<IChannelListenerFactory>(provider => new SocketListenerFactory(ListenerOptionsFrom(provider.GetRequiredService<Settings>())));
+        services.TryAddSingleton(provider => new RequestDispatcher(
+            provider.GetRequiredService<ServiceExports>(),
+            provider.GetRequiredService<ServiceCatalogue>().Types,
+            provider.GetRequiredService<PayloadFormats>().Find,
+            provider.GetRequiredService<IServerObserver>(),
+            provider.GetRequiredService<TimeProvider>()));
+        services.TryAddSingleton(provider => new Admission(LimitsFrom(provider.GetRequiredService<Settings>()), provider.GetRequiredService<IServerObserver>()));
         services.TryAddSingleton(provider => new GenericClient(provider.GetRequiredService<ICallInvoker>(), provider.GetRequiredService<ServiceCatalogue>().Types));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, KeplerNode>());
         configure(new KeplerBuilder(services));
         return services;
+    }
+
+    private static ICallInvoker CreateInvoker(IServiceProvider provider)
+    {
+        var settings = provider.GetRequiredService<Settings>();
+        Func<ServiceKey, string?> profileOf = provider.GetRequiredService<References>().ProfileOf;
+        var remote = new CallInvoker(
+            provider.GetRequiredService<InstanceTable>(),
+            provider.GetRequiredService<PayloadFormats>().ForRequests,
+            provider.GetRequiredService<ConnectionSettings>(),
+            settings,
+            profileOf);
+        return settings.Get(KeplerKeys.LocalCalls)
+            ? new LocalInvoker(remote, provider.GetRequiredService<ServiceExports>(), settings, profileOf, provider.GetRequiredService<Admission>(), provider.GetRequiredService<IServerObserver>(), provider.GetRequiredService<TimeProvider>())
+            : remote;
     }
 
     private static readonly TimeSpan FirstReconnect = TimeSpan.FromMilliseconds(100);
@@ -65,6 +89,29 @@ public static class KeplerServices
         MaxFrame = Positive(settings, KeplerKeys.MaxFrame),
         ConnectTimeout = Milliseconds(settings, KeplerKeys.ConnectTimeout),
     };
+
+    private static ServerLimits LimitsFrom(Settings settings) => new()
+    {
+        Connections = Positive(settings, KeplerKeys.MaxConnections),
+        Requests = Positive(settings, KeplerKeys.MaxRequests),
+        RequestBytes = Positive(settings, KeplerKeys.MaxBuffered),
+        ReplyBytes = Positive(settings, KeplerKeys.MaxBuffered),
+    };
+
+    internal static SocketListenerOptions ListenerOptionsFrom(Settings settings) => new()
+    {
+        Address = Exports.Binding(settings),
+        Port = settings.Get(KeplerKeys.Port) is >= 0 and <= IPEndPoint.MaxPort and var port ? port : throw new InvalidSettingException(KeplerKeys.Port.Name, "a port"),
+        Attempts = settings.Get(KeplerKeys.PortIsFixed) ? 1 : Positive(settings, KeplerKeys.PortRange),
+        MaxBuffered = settings.Get(KeplerKeys.MaxBuffered) is var buffered && buffered >= settings.Get(KeplerKeys.MaxFrame)
+            ? buffered
+            : throw new InvalidSettingException(KeplerKeys.MaxBuffered.Name, $"at least '{KeplerKeys.MaxFrame.Name}'"),
+        FrameTimeout = Milliseconds(settings, KeplerKeys.FrameTimeout),
+        // A node can have many more callers than providers, and none of the limits above counts these bytes
+        Connections = SocketOptionsFrom(settings) with { MaxUnsent = MaxUnsentToCaller },
+    };
+
+    private const int MaxUnsentToCaller = 64 * 1024;
 
     private static TimeSpan Milliseconds(Settings settings, SettingKey<int> key) => TimeSpan.FromMilliseconds(Positive(settings, key));
 
@@ -92,12 +139,27 @@ public sealed class KeplerBuilder
     /// <param name="profile">The configuration profile for its calls.</param>
     public KeplerBuilder AddClient<TService>(string? profile = null) where TService : class
     {
-        var key = ServiceCatalogue.KeyOf(typeof(TService)) ?? throw new ContractException([$"{typeof(TService)} has no [KeplerService(\"its Java name\")]"]);
+        var key = KeyOf<TService>();
         Services.AddSingleton(new Reference(key, typeof(TService), profile));
         Services.AddSingleton(provider =>
         {
             return (TService)ServiceProxy.Create(provider.GetRequiredService<ServiceCatalogue>().Find(key)!, provider.GetRequiredService<ICallInvoker>());
         });
+        return this;
+    }
+
+    /// <summary>Provides a service. Each call gets its own dependency injection scope.</summary>
+    /// <typeparam name="TImplementation">Registered as a scoped service, unless the application has registered it.</typeparam>
+    /// <param name="profile">The configuration profile of the service.</param>
+    /// <param name="versions">The versions that callers may ask for. Null for the contract's own.</param>
+    /// <param name="aliases">Other Java names that callers may use. Their version and catalogue come from the settings.</param>
+    public KeplerBuilder Serve<TService, TImplementation>(string? profile = null, IReadOnlyList<string>? versions = null, IReadOnlyList<string>? aliases = null)
+        where TService : class
+        where TImplementation : class, TService
+    {
+        _ = KeyOf<TService>();
+        Services.TryAddScoped<TImplementation>();
+        Services.AddSingleton(new Export(typeof(TService), typeof(TImplementation), profile, versions, aliases ?? []));
         return this;
     }
 
@@ -108,6 +170,9 @@ public sealed class KeplerBuilder
         Services.AddSingleton(new Reference(service, null, profile));
         return this;
     }
+
+    private static ServiceKey KeyOf<TService>() =>
+        ServiceCatalogue.KeyOf(typeof(TService)) ?? throw new ContractException([$"{typeof(TService)} has no [KeplerService(\"its Java name\")]"]);
 
     /// <summary>Registers a type that contracts use only through <see cref="object"/> or a base class.</summary>
     public KeplerBuilder AddType<T>()

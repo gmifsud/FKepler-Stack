@@ -103,7 +103,14 @@ internal sealed class ValueWriter(HessianVersion version, HessianWriter writer, 
             return;
         }
 
-        var shape = types.Find(failure.Fault.GetType()) ?? throw new PayloadException($"{failure.Fault.GetType()} is not a registered fault");
+        // The caller knows the declared type, and may not know what a service derives from it
+        var known = failure.Fault.GetType();
+        while (known is not null && types.Find(known) is null)
+        {
+            known = known.BaseType;
+        }
+
+        var shape = (known is null ? null : types.Find(known)) ?? throw new PayloadException($"{failure.Fault.GetType()} is not a registered fault");
         writer.TryReference(failure.Fault);
         // Its members already hold every field that its type declares
         Throwable(shape.JavaName, failure.Message, null, shape, failure.Fault);

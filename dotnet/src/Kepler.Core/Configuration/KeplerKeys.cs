@@ -93,7 +93,65 @@ public static class KeplerKeys
     /// <summary>The largest frame in bytes, in both directions.</summary>
     public static SettingKey<int> MaxFrame { get; } = SettingKey.Whole("com.kepler.connection.codec.codecheader.max_frame", 16 * 1024 * 1024);
 
-    public static IReadOnlyList<SettingKey> NotInJava { get; } = [MaxFrame, PublishToken, ZooKeeperOpenAcl, ZooKeeperRestrictParents, ZooKeeperStartUnconnected];
+    /// <summary>The local address to listen on.</summary>
+    public static SettingKey<string> Binding { get; } = SettingKey.Text("com.kepler.connection.impl.defaultserver.binding", "0.0.0.0");
+
+    /// <summary>The first port to try.</summary>
+    public static SettingKey<int> Port { get; } = SettingKey.Whole("com.kepler.host.impl.serverhost.port", 9876);
+
+    /// <summary>How many ports to try.</summary>
+    public static SettingKey<int> PortRange { get; } = SettingKey.Whole("com.kepler.host.impl.serverhost.range", 1000);
+
+    /// <summary>Whether <see cref="Port"/> is the only port to try.</summary>
+    public static SettingKey<bool> PortIsFixed { get; } = SettingKey.Flag("com.kepler.host.impl.serverhost.stable", false);
+
+    /// <summary>The most connections that a node accepts. Java has no limit by default.</summary>
+    public static SettingKey<int> MaxConnections { get; } = SettingKey.Whole("com.kepler.connection.impl.resourcehandler.resources", 10_000);
+
+    /// <summary>The most requests that a node works on. It refuses any others.</summary>
+    public static SettingKey<int> MaxRequests { get; } = SettingKey.Whole("com.kepler.connection.impl.defaultserver.max_requests", 10_000);
+
+    /// <summary>The most bytes that requests may take up while they arrive, again while they are worked on, and that results may while they wait to be sent.</summary>
+    public static SettingKey<int> MaxBuffered { get; } = SettingKey.Whole("com.kepler.connection.impl.defaultserver.max_buffered", 256 * 1024 * 1024);
+
+    /// <summary>Milliseconds that a request may take to arrive, once it has begun.</summary>
+    public static SettingKey<int> FrameTimeout { get; } = SettingKey.Whole("com.kepler.connection.impl.defaultserver.frame_timeout", 60_000);
+
+    public static SettingKey<bool> RejectEnabled { get; } = SettingKey.Flag("com.kepler.connection.reject.defaultrejectcontext.enabled", false);
+
+    /// <summary><c>default</c> for none, <c>service</c>, <c>address</c>, or <c>complex</c> for both together.</summary>
+    public static SettingKey<string> RejectRule { get; } = SettingKey.Text("com.kepler.connection.reject.defaultrejectcontext.reject", "default");
+
+    /// <summary>For the rule <c>service</c>: whether every caller is refused.</summary>
+    public static SettingKey<bool> RejectService { get; } = SettingKey.Flag("com.kepler.connection.reject.servicereject.reject", false);
+
+    /// <summary>For the rule <c>address</c>: IP addresses and ranges. Java expects host names.</summary>
+    public static SettingKey<string> RejectAddress { get; } = SettingKey.Text("com.kepler.connection.reject.addressreject.address", "");
+
+    public static SettingKey<bool> AccessTokenEnabled { get; } = SettingKey.Flag("com.kepler.token.impl.accesstokencontext.enabled", false);
+
+    public static SettingKey<string> AccessTokenHeader { get; } = SettingKey.Text("com.kepler.token.impl.accesstokencontext.token_header", "token_header");
+
+    /// <summary>The secret that callers of a service share with it.</summary>
+    public static SettingKey<string> AccessToken { get; } = SettingKey.Text("com.kepler.token.impl.accesstokencontext.token_profile", "");
+
+    /// <summary>Whether a client sends the token that the provider has published, and a provider with a published token expects it.</summary>
+    public static SettingKey<bool> ConnectTokenEnabled { get; } = SettingKey.Flag("com.kepler.token.impl.connecttokencontext.enabled", false);
+
+    public static SettingKey<string> AliasVersion { get; } = SettingKey.Text("com.kepler.service.exported.exporteddiscovery.alias_version", "");
+
+    public static SettingKey<string> AliasCatalog { get; } = SettingKey.Text("com.kepler.service.exported.exporteddiscovery.alias_catalog", "");
+
+    /// <summary>Whether a call to a service that this node provides itself stays within the process.</summary>
+    public static SettingKey<bool> LocalCalls { get; } = SettingKey.Flag("com.kepler.invoker.impl.actualinvoker.local", true);
+
+    /// <summary>Milliseconds between leaving the registry and refusing requests, for clients to notice.</summary>
+    public static SettingKey<int> WithdrawalGrace { get; } = SettingKey.Whole("com.kepler.main.impl.start.demote_waiting", 500);
+
+    /// <summary>Milliseconds that a stopping node gives the calls it works on.</summary>
+    public static SettingKey<int> DrainTimeout { get; } = SettingKey.Whole("com.kepler.main.impl.start.drain_timeout", 20_000);
+
+    public static IReadOnlyList<SettingKey> NotInJava { get; } = [DrainTimeout, FrameTimeout, MaxBuffered, MaxRequests, MaxFrame, PublishToken, ZooKeeperOpenAcl, ZooKeeperRestrictParents, ZooKeeperStartUnconnected];
 
     public static IReadOnlyList<SettingKey> All { get; } =
     [
@@ -103,6 +161,10 @@ public static class KeplerKeys
         Export, Import, RegistryRefresh, RegistryRoot,
         ZooKeeperCredential, ZooKeeperHosts, ZooKeeperScheme, ZooKeeperConnectTimeout, ZooKeeperSessionTimeout,
         CallTimeout, RetryInterval, RetryTime, ConnectTimeout, ReconnectDelay, Serial,
+        Binding, Port, PortRange, PortIsFixed, MaxConnections,
+        RejectEnabled, RejectRule, RejectService, RejectAddress,
+        AccessTokenEnabled, AccessTokenHeader, AccessToken, ConnectTokenEnabled,
+        AliasVersion, AliasCatalog, LocalCalls, WithdrawalGrace,
         .. NotInJava,
     ];
 }

@@ -9,7 +9,7 @@ namespace Kepler.Calls;
 /// <param name="types">Must hold <see cref="WireTypes"/>.</param>
 public sealed class GenericClient(ICallInvoker invoker, TypeCatalogue types)
 {
-    private const string Marker = "com.kepler.generic.reflect.impl.defaultdelegate.delegate";
+    internal const string Marker = "com.kepler.generic.reflect.impl.defaultdelegate.delegate";
     private const string MarkerValue = "generic_reflect";
 
     /// <summary>What carries the arguments.</summary>

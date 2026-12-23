@@ -127,7 +127,18 @@ public sealed class Order
 }
 
 [KeplerType("oracle.OrderException")]
-public sealed class OrderException(string? message) : Exception(message);
+public sealed class OrderException : Exception
+{
+    public OrderException(string? message)
+        : base(message)
+    {
+    }
+
+    public OrderException(string? message, Exception cause)
+        : base(message, cause)
+    {
+    }
+}
 
 /// <summary>Has a property of every type that both stacks support.</summary>
 [KeplerType("oracle.Everything")]

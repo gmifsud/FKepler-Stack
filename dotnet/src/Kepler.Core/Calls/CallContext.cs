@@ -1,4 +1,6 @@
+using System.Collections.Frozen;
 using System.Collections.Immutable;
+using Kepler.Configuration;
 
 namespace Kepler.Calls;
 
@@ -23,6 +25,20 @@ public sealed record CallContext
 
     /// <summary>How long a call may take in all. Null for the setting.</summary>
     public TimeSpan? Timeout { get; init; }
+
+    /// <summary>The context for a service that answers a request. What the caller sent goes on to the calls that the service makes.</summary>
+    /// <param name="isSecret">Whether a header goes no further. Neither does anything else that concerns one hop only.</param>
+    internal static CallContext Received(IReadOnlyDictionary<string, string?> headers, Func<string, bool> isSecret) => new()
+    {
+        Headers = Empty.Headers.AddRange(headers.Where(header => !isSecret(header.Key) && !HopHeaders.Contains(header.Key))),
+        // A call for a trial version stays in it all the way down
+        Tag = headers.GetValueOrDefault(KeplerKeys.HostTag.Name),
+    };
+
+    /// <summary>In milliseconds since 1970, by the clock of the caller. If it is negative, a Java provider never replies.</summary>
+    internal const string JavaDeadline = "com.kepler.ack.impl.ackfuture.timeout_propagate";
+
+    private static readonly FrozenSet<string> HopHeaders = [KeplerKeys.HostTag.Name, KeplerKeys.HostToken.Name, GenericClient.Marker, JavaDeadline];
 
     public CallContext With(string header, string? value) => this with { Headers = Headers.SetItem(header, value) };
 

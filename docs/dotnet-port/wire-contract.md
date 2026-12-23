@@ -57,7 +57,7 @@ Source: `serial/hessian/HessianSerial.java:421-487`, `:544-567`. *(vectors `H1-R
    - **`char`:** no encoding reaches a Java provider. `java.lang.Character` at least gets an error reply instead of a timeout *(measured)*.
    - **`null` for `Float` or `Byte`:** Java replies with `NullPointerException` *(measured)*.
 3. Never send `true` followed by null, or `false` followed by null in a response. Both throw `NullPointerException` in Java.
-4. The ACK is opaque bytes that the server echoes. Java's default is a 4-byte big-endian counter.
+4. The ACK is opaque bytes that the server echoes. Java's default is a 4-byte big-endian counter. A .NET server treats one of more than 64 bytes as unreadable.
 5. `void` and `null` results are identical on the wire.
 
 **The service and method come after the arguments.** Java therefore instantiates every argument before it knows what is being called or who is calling. The port reads the envelope in two passes:

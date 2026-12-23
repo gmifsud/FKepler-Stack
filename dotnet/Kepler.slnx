@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/bench/">
+    <Project Path="bench/Kepler.Bench/Kepler.Bench.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Kepler.Core/Kepler.Core.csproj" />
     <Project Path="src/Kepler.Hessian/Kepler.Hessian.csproj" />

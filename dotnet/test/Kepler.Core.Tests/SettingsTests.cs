@@ -81,8 +81,17 @@ public partial class SettingsTests
         // Java computes these when it starts. The port does too, where the setting is empty
         SettingKey[] computed = [KeplerKeys.HostGroup, KeplerKeys.HostSid, KeplerKeys.HostToken];
 
+        var different = new Dictionary<SettingKey, (string Java, string Port)>
+        {
+            // NET-001: every limit is finite
+            [KeplerKeys.MaxConnections] = ("2147483647", "10000"),
+            // The same meaning: a setting here is never null
+            [KeplerKeys.AccessToken] = ("null", ""),
+        };
+
         Assert.NotEmpty(KeplerKeys.All);
-        Assert.All(KeplerKeys.All.Except(KeplerKeys.NotInJava).Except(computed), key => Assert.Equal(DefaultOf(java[key.Name]), key.DefaultText));
+        Assert.All(different, entry => Assert.Equal(entry.Value, (DefaultOf(java[entry.Key.Name]), entry.Key.DefaultText)));
+        Assert.All(KeplerKeys.All.Except(KeplerKeys.NotInJava).Except(computed).Except(different.Keys), key => Assert.Equal(DefaultOf(java[key.Name]), key.DefaultText));
         Assert.All(computed, key => Assert.True(java[key.Name].StartsWith("random", StringComparison.Ordinal) || java[key.Name].StartsWith("env", StringComparison.Ordinal), key.Name));
         Assert.All(computed, key => Assert.Empty(key.DefaultText));
         Assert.All(KeplerKeys.NotInJava, key => Assert.DoesNotContain(key.Name, java.Keys));

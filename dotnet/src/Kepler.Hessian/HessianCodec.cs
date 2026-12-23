@@ -11,6 +11,9 @@ public sealed class HessianCodec(HessianVersion version, TypeCatalogue types) : 
 
     public byte SerialId => (byte)version;
 
+    /// <summary>Every reply repeats it. Java's have 4 bytes.</summary>
+    private const int MaxCorrelation = 64;
+
     public ScannedRequest ScanRequest(ReadOnlyMemory<byte> payload) => Guard(() =>
     {
         var reader = HessianReader.Create(version, payload, keepValues: false);
@@ -33,6 +36,11 @@ public sealed class HessianCodec(HessianVersion version, TypeCatalogue types) : 
         var service = new ServiceKey(reader.ReadString(), reader.ReadString(), reader.ReadString());
         var head = new RequestHead(service, reader.ReadString(), reader.ReadBinary(), headers);
         reader.ExpectEnd();
+        if (head.Correlation.Length > MaxCorrelation)
+        {
+            throw new PayloadException($"An ACK of {head.Correlation.Length} bytes, and {MaxCorrelation} are allowed");
+        }
+
         return new ScannedRequest(head, arguments);
     });
 

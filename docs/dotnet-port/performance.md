@@ -1,12 +1,12 @@
 ---
-title: Performance baseline
+title: Performance
 type: baseline
-status: Java measured, .NET not yet
+status: .NET passes (M1)
 date: 2026-12-23
 tags: [kepler, dotnet-port, performance]
 ---
 
-# Performance baseline
+# Performance
 
 Goal [G6](spec.md#goals-and-success-criteria): the .NET stack is not slower than Java's. The workload, the tolerance and the Java numbers were fixed here before any .NET number existed.
 
@@ -21,7 +21,15 @@ Goal [G6](spec.md#goals-and-success-criteria): the .NET stack is not slower than
 | Each run | A new client process, 10 s warm-up, then 10 s measured |
 | Runs | 3. The median counts |
 
-Run it on an idle machine, after `oracle.sh build`. It takes about three minutes.
+Run it on an idle machine. It takes about three minutes for each stack.
+
+```bash
+dotnet/oracle/oracle.sh build
+```
+
+```bash
+cd dotnet && dotnet build -c Release bench/Kepler.Bench
+```
 
 ```bash
 dotnet/oracle/baseline.sh
@@ -50,6 +58,23 @@ Medians of three runs. 4 cores (Xeon, 2.1 GHz), 15 GB, Linux, default JVM settin
 Both limits are wider than the spread of single runs on JDK 8, apart from throughput, where they are about equal. A result close to a limit needs more runs.
 
 **Compare ratios, not these numbers.** Measure Java again in the same session and on the same machine, because absolute numbers do not carry over. The .NET client must use the same loop and the same order of runs.
+
+## .NET to .NET
+
+**Passes.** Measured at M1, straight after Java on JDK 8 on the same machine. Medians of three runs. .NET 10.0.16 with its default settings (workstation garbage collector).
+
+| Callers | | Java | .NET | .NET / Java | Limit |
+|---|---|---|---|---|---|
+| 32 | Calls per second | 36,706 | 59,665 | **163%** | ≥ 90% |
+| | p50 | 788 µs | 500 µs | 63% | |
+| | p99 | 2,225 µs | 1,386 µs | **62%** | ≤ 125% |
+| 1 | Calls per second | 2,777 | 6,006 | **216%** | ≥ 90% |
+| | p50 | 308 µs | 143 µs | 46% | |
+| | p99 | 908 µs | 577 µs | **64%** | ≤ 125% |
+
+The slowest .NET run was faster than the fastest Java run in every cell. Java was slower than in the first measurement above, by 6% with 32 callers and by 35% with one. Even against those older numbers, .NET would pass.
+
+The loop differs in one way: a Java caller is a thread that blocks, and a .NET caller is a task, because that is how each library is used.
 
 ## What this does not show
 

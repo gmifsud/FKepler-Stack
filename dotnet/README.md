@@ -2,7 +2,7 @@
 
 The .NET port of the Kepler RPC stack. It joins a Kepler estate without changes to the Java nodes. The requirements and the plan are in the [PRD](../docs/dotnet-port/spec.md).
 
-**State: slice S3.** A .NET node can call Java providers. It cannot provide services yet.
+**State: slice S4, milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
 
 ## Build and test
 
@@ -25,6 +25,7 @@ Run it from this folder, because `global.json` here selects the test runner. It 
 | `test/Kepler.Contract.Tests` | Tests of each port's adapters, without other processes | |
 | `test/Kepler.Interop.Tests` | Tests against live Java nodes | |
 | `oracle` | The Java side: a service, a client that runs every case, a benchmark | |
+| `bench/Kepler.Bench` | The same benchmark for .NET. `oracle/baseline.sh` runs both | |
 
 ## Rules that the tests enforce
 
@@ -70,6 +71,36 @@ builder.Services.AddKepler(kepler => kepler.UseZooKeeper().AddClient<IOrderServi
   A call with a tag prefers instances with that tag, then untagged ones. A tagged instance never gets a call that did not ask for it. The tag comes from `CallContext.Tag`, else the header `com.kepler.host.host.tag`, else the setting of that name. The setting needs no `headers.enabled` here. A Java client ignores it without that switch.
 - **Generic calls** need no contract. Register the service with `AddGenericClient(key)`, then use `GenericClient`. Results of unregistered types arrive as maps of their fields. The Java method needs `@Generic`. As arguments, use simple types, `object[]`, `string[]`, `List<object>` and `Dictionary<string, object>`. Register any other type with `AddType<T>()`, `List<string>` included.
 
+## Providing a service
+
+```csharp
+builder.Services.AddKepler(kepler => kepler.UseZooKeeper().Serve<IOrderService, OrderService>());
+```
+
+Each call gets its own dependency injection scope. `Serve` can also take a profile, several versions, and aliases: other Java names for the same service. Their version and catalogue are the settings `exporteddiscovery.alias_version` and `alias_catalog`.
+
+- **Every request that can be told apart gets one reply.** A declared exception (`[KeplerFault]`) arrives as itself, but without its cause. For any other, the caller learns only `INTERNAL` and "The service failed", and the log has the rest. A request that cannot be read far enough to find its ACK cannot be answered. It is logged. The same goes for a request in a format that this node does not know, such as JSON.
+- **Services must be asynchronous.** They share the .NET thread pool with everything else in the process, as in ASP.NET Core. One blocked call never holds up its connection, but hundreds of them at once delay the whole node.
+- **The `CancellationToken` of an operation** ends when the caller's connection does, or when a stopping node runs out of patience. For a `[KeplerOneWay]` operation only the second counts, because nobody ever waits for one. It does not follow the caller's deadline yet (slice S5). A request that is already too late when it arrives is refused, if its Java caller sends deadlines (`ackfuture.timeout_propagate` and `com.kepler.header.headers.enabled`). As in Java, that needs clocks that agree.
+- **A stopping node loses no calls.** It leaves the registry, serves for `demote_waiting` (0.5 s) more while clients notice, refuses new requests, waits up to `drain_timeout` (20 s) for the others, and closes. If the registry does not answer within 3 s, it goes on without it. Calls that are still running at the end are cancelled, and the log has their number. The host must allow for that: its `ShutdownTimeout` is 30 s by default. A node that is killed loses what it was working on. One that ends without a stop, because the application failed to start, gives its calls 5 s. The container is then already disposing its services, so calls that need them can fail.
+- **A service is published once the whole application has started,** with the port that it really has. The node tries `serverhost.range` ports from `serverhost.port`, or that one alone if `serverhost.stable` is set.
+- **A call to a service of the same node stays within the process,** also when no other node is reachable. It has the same deadline, context and failures as a remote one. **It is not copied, though:** both sides share the arguments and the result. Credentials and reject rules do not apply. `com.kepler.invoker.impl.actualinvoker.local` set to `false` switches this off.
+
+### Who may call
+
+All of these are off by default, as in Java.
+
+| Setting | Effect |
+|---|---|
+| `com.kepler.token.impl.accesstokencontext.enabled` | Callers must send the secret `token_profile` of the service's profile. A node with the check and without a secret does not start. Java lets everybody in then |
+| `com.kepler.token.impl.connecttokencontext.enabled` | Clients send the token that a provider has published. A .NET provider checks it only if `token_publish` is on, too, because callers cannot know it otherwise. It proves only that the caller can read the registry |
+| `com.kepler.connection.reject.defaultrejectcontext.enabled` | Applies the rule `reject` of the service's profile: `service` refuses everybody if `servicereject.reject` is set, `address` refuses the peers in `addressreject.address`, and `complex` refuses if both do. A peer whose address every service refuses cannot even connect |
+
+- **Secrets go no further than one hop.** A service that calls others does not pass on the tokens it was sent. Java does.
+- **A Java client sends tokens only if `com.kepler.header.headers.enabled` is `true`.**
+- **`addressreject.address` takes IP addresses and ranges,** such as `10.0.0.7,10.1.0.0/16`. Java takes host names from reverse DNS, which whoever owns an address can choose. A node with host names there does not start.
+- **None of this encrypts anything.** Tokens cross the network in the clear, as in Java.
+
 ## Configuration
 
 `AddKeplerConf(path)` reads a `kepler.conf` in Java's `.properties` format as an ordinary configuration source. Sources added later override it, so add environment variables and command-line arguments after it. Java's version and dynamic files need no special support: add them in the same way.
@@ -78,13 +109,17 @@ Keys, defaults and profiles are those of the [Java configuration reference](../d
 
 | Key | Default | Meaning |
 |---|---|---|
+| `com.kepler.connection.impl.defaultserver.max_requests` | `10000` | The most requests that a node works on. It answers others with `RESOURCE_EXHAUSTED` |
+| `com.kepler.connection.impl.defaultserver.max_buffered` | `268435456` | The most bytes in memory, for each of three things: requests that are still arriving, requests that are worked on, and results that wait to be sent. Beyond it, the connection is closed, the request is refused, or the caller learns that the result could not be sent. Of the last, one connection gets an eighth, or one larger result. Up to 64 KiB for each connection are not counted, and neither are results below 4 KiB |
+| `com.kepler.connection.impl.defaultserver.frame_timeout` | `60000` | Milliseconds that a request may take to arrive once it has begun. Then its connection is closed |
+| `com.kepler.main.impl.start.drain_timeout` | `20000` | Milliseconds that a stopping node gives the calls it works on |
 | `com.kepler.connection.codec.codecheader.max_frame` | `16777216` | The largest frame in bytes. A larger request is refused before it is sent. A larger reply ends the connection, because the rest of the stream cannot be trusted. Java allows 2 GB, so raise it if your replies are larger |
 | `com.kepler.host.host.token_publish` | `false` | Publish the connect token, `host.token`, in the registry. Java clients take it from there, and so can anyone else who reaches ZooKeeper |
 | `com.kepler.zookeeper.zkfactory.open_acl` | `false` | Publish without a credential. Anyone who reaches ZooKeeper can then change or remove the node's entries |
 | `com.kepler.zookeeper.zkfactory.restrict_parents` | `false` | Let only the credential add nodes below the parents that this process creates. **This locks Java providers out**, so switch it on only once none are left |
 | `com.kepler.zookeeper.zkfactory.start_unconnected` | `false` | Start without ZooKeeper and keep trying. Otherwise a node fails after `zkfactory.timeout_connect` |
 
-The port ignores `zkfactory.retry_interval` and `retry_times`. It retries for as long as it runs, after 100 ms at first and at most every 10 s.
+One default differs: a node accepts 10,000 connections (`resourcehandler.resources`), and Java any number. The port ignores `defaultserver.fragment`, because `max_frame` limits both directions, and the `idle_*` keys, because an idle connection is a healthy one (Java closes it after nine hours, and TCP keep-alive finds the dead ones). It ignores `zkfactory.retry_interval` and `retry_times`. It retries for as long as it runs, after 100 ms at first and at most every 10 s.
 
 ## Registry
 
@@ -93,6 +128,6 @@ services.AddKepler(kepler => kepler.UseZooKeeper());
 ```
 
 - **Publishing needs a credential**, unless `open_acl` is set. For the default `digest` scheme, set `com.kepler.zookeeper.zkfactory.auth` to `user:password`, from an environment variable or a secret store. With `restrict_parents`, every provider needs the same one. A consumer needs none.
-- **A node publishes a private address that is not loopback, or fails to start.** This applies from slice S4, when a node can provide services. Java falls back to `localhost`. For a public address or a test on one machine, set `com.kepler.host.impl.serverhost.check` to `false`. Loopback is then the last choice, unless `serverhost.pattern` selects it.
+- **A node publishes a private address that is not loopback, or fails to start.** Java falls back to `localhost`. For a public address or a test on one machine, set `com.kepler.host.impl.serverhost.check` to `false`. Loopback is then the last choice, unless `serverhost.pattern` selects it.
 - **A node that cannot be read is skipped.** The counter `kepler.registry.invalid_nodes` of the meter `Kepler.ZooKeeper` counts it once, and a warning names its path.
-- **To use another registry**, register your own `IServiceRegistry`. `test/Shared/ServiceRegistryContract.cs` tests what it must do. `IChannelFactory` and `IPayloadCodec` can be replaced in the same way. A codec replaces the built-in one with the same serial.
+- **To use another registry**, register your own `IServiceRegistry`. `test/Shared/ServiceRegistryContract.cs` tests what it must do. `IChannelFactory`, `IChannelListenerFactory` and `IPayloadCodec` can be replaced in the same way, and `ChannelContract.cs` tests the first two. A codec replaces the built-in one with the same serial.

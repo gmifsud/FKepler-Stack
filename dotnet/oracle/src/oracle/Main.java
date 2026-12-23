@@ -12,6 +12,7 @@ import org.apache.zookeeper.server.NIOServerCnxnFactory;
 import org.apache.zookeeper.server.ZooKeeperServer;
 import org.springframework.context.support.ClassPathXmlApplicationContext;
 
+import com.kepler.KeplerRemoteException;
 import com.kepler.generic.reflect.GenericService;
 
 /**
@@ -47,6 +48,12 @@ public class Main {
 		case "bench":
 			Main.client((service, generic) -> Bench.run(service, Integer.parseInt(args[1]), Integer.parseInt(args[2]), Integer.parseInt(args[3])));
 			break;
+		case "once":
+			Main.once();
+			break;
+		case "load":
+			Main.client((service, generic) -> Load.run(service, Integer.parseInt(args[1]), Integer.parseInt(args[2])));
+			break;
 		case "props":
 			for (int index = 1; index < args.length; index++) {
 				Main.properties(args[index]);
@@ -74,6 +81,27 @@ public class Main {
 		client.run(service, context.getBean(GenericService.class));
 		System.out.println("DONE");
 		// Kepler leaves non-daemon threads running
+		System.exit(0);
+	}
+
+	/** Prints the first answer that comes from a provider, a failure included. */
+	private static void once() throws Exception {
+		OracleService service = (OracleService) new ClassPathXmlApplicationContext("oracle-consumer.xml").getBean("oracle");
+		long end = System.currentTimeMillis() + Main.READY_MILLIS;
+		String answer = null;
+		while (answer == null) {
+			try {
+				answer = service.text("hi");
+			} catch (KeplerRemoteException e) {
+				answer = e.toString();
+			} catch (Exception e) {
+				if (System.currentTimeMillis() > end) {
+					throw e;
+				}
+				Thread.sleep(200);
+			}
+		}
+		System.out.println("ONCE " + answer);
 		System.exit(0);
 	}
 
