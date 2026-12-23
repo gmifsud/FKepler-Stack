@@ -57,6 +57,7 @@ public static class KeplerServices
         });
         services.TryAddSingleton<IConnectionObserver, ConnectionLog>();
         services.TryAddSingleton<InstanceTable>();
+        services.TryAddSingleton<Fallbacks>();
         services.TryAddSingleton<ICallInvoker>(CreateInvoker);
         services.TryAddSingleton<Exports>();
         services.TryAddSingleton(provider => provider.GetRequiredService<Exports>().Create());
@@ -89,9 +90,11 @@ public static class KeplerServices
             settings,
             profileOf,
             telemetry);
-        return settings.Get(KeplerKeys.LocalCalls)
-            ? new LocalInvoker(remote, provider.GetRequiredService<ServiceExports>(), settings, profileOf, provider.GetRequiredService<Admission>(), provider.GetRequiredService<IServerObserver>(), provider.GetRequiredService<TimeProvider>(), telemetry)
+        var time = provider.GetRequiredService<TimeProvider>();
+        ICallInvoker nearest = settings.Get(KeplerKeys.LocalCalls)
+            ? new LocalInvoker(remote, provider.GetRequiredService<ServiceExports>(), settings, profileOf, provider.GetRequiredService<Admission>(), provider.GetRequiredService<IServerObserver>(), time, telemetry)
             : remote;
+        return new GuardedInvoker(nearest, provider.GetRequiredService<Fallbacks>().Services, settings, profileOf, time, telemetry);
     }
 
     private static readonly TimeSpan FirstReconnect = TimeSpan.FromMilliseconds(100);
@@ -167,6 +170,21 @@ public sealed class KeplerBuilder
         {
             return (TService)ServiceProxy.Create(provider.GetRequiredService<ServiceCatalogue>().Find(key)!, provider.GetRequiredService<ICallInvoker>());
         });
+        return this;
+    }
+
+    /// <summary>
+    /// Lets a local implementation answer the calls that no instance could take. Only if
+    /// <c>com.kepler.mock.impl.defaultmockercontext.mock</c> is on, or the calls are switched off. Needs a client for the service.
+    /// </summary>
+    /// <typeparam name="TImplementation">Registered as a scoped service, unless the application has registered it.</typeparam>
+    public KeplerBuilder AddFallback<TService, TImplementation>()
+        where TService : class
+        where TImplementation : class, TService
+    {
+        _ = KeyOf<TService>();
+        Services.TryAddScoped<TImplementation>();
+        Services.AddSingleton(new Fallback(typeof(TService), typeof(TImplementation)));
         return this;
     }
 

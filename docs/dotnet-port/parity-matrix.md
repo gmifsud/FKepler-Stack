@@ -39,8 +39,8 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-INV-09 | Generic calls, client | Calls without DTO classes (`generic/reflect/impl/DefaultService.java:66-84`) | Yes | **Keep** | S3 |
 | KP-INV-10 | Generic calls, server | `@Generic` methods accept them, with 18 convertors (`generic/reflect/analyse/impl/DefaultAnalyser.java:159-177`) | Yes | **Keep** the opt-in. Convert to declared parameter types, with no "first element of a list" coercion | S8 |
 | KP-INV-11 | Result cache | Count-based, zero-argument methods only. Its documented key is never read (`cache/impl/DefaultContext.java:57`) | No | **Drop:** use `HybridCache` in the application | — |
-| KP-INV-12 | Mock fallback | Answers routing failures from a mocker (`invoker/impl/ActualInvoker.java:129-132`) | No | **Keep** as a fallback delegate per service | S5 |
-| KP-INV-13 | Forced degradation | Always answers from the mocker (`invoker/impl/DemoteInvoker.java:49-61`) | No | **Keep**, same delegate as KP-INV-12 | S5 |
+| KP-INV-12 | Mock fallback | Answers routing failures from a mocker (`invoker/impl/ActualInvoker.java:129-132`) | No | **Keep** as a local implementation of the contract, for calls that nobody can have run | S5 |
+| KP-INV-13 | Forced degradation | Always answers from the mocker (`invoker/impl/DemoteInvoker.java:49-61`) | No | **Keep**, same implementation as KP-INV-12. Without one, the call fails | S5 |
 | KP-INV-14 | Method overloads | Resolved from argument types (`method/impl/ActualMethods.java:52-58`) | Yes | **Keep.** Ambiguous overloads fail at start-up | S4 |
 | KP-INV-15 | Client-side validation | `RequestValidation` beans, JSR-303 optional (`protocol/validation/ChainedValidation.java:48-55`) | No | **Keep** as a validator port with a DataAnnotations adapter | S8 |
 

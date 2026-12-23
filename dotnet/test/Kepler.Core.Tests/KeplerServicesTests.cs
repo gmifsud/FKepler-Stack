@@ -140,12 +140,14 @@ public class KeplerServicesTests
     [InlineData("com.kepler.invoker.impl.actualinvoker.timeout", "abc")]
     [InlineData("com.kepler.invoker.impl.actualinvoker.interval", "0")]
     [InlineData("com.kepler.host.impl.defaulthostcontext.routing", "random")]
+    [InlineData("com.kepler.ack.impl.acktimeoutimpl.demotion", "0")]
+    [InlineData("com.kepler.invoker.impl.maininvoker.threshold", "0")]
     [InlineData("com.kepler.service.blocker.hostblocker.blocked_ip", "10.0.0.1")]
     [InlineData("com.kepler.service.blocker.hostblocker.blocked_ip", "[10.0.0.1],[10.0.0.2]")]
     [InlineData("com.kepler.service.blocker.hostblocker.blocked_ip", "[]")]
     public async Task A_setting_that_cannot_work_is_named_when_the_node_starts(string key, string value)
     {
-        var failure = await Assert.ThrowsAsync<InvalidSettingException>(async () => await (await NodeAsync(kepler => kepler.AddClient<IOracleService>(), realNetwork: true, (key, value))).DisposeAsync());
+        var failure = await Assert.ThrowsAsync<InvalidSettingException>(async () => await (await NodeAsync(kepler => kepler.AddClient<IOracleService>(), realNetwork: true, (key, value), (KeplerKeys.ClientLimitEnabled.Name, "true"))).DisposeAsync());
 
         Assert.Equal(key, failure.Key);
     }

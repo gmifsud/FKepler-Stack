@@ -4,7 +4,7 @@ using Kepler.Registry;
 namespace Kepler.Routing;
 
 /// <summary>An instance that can be called now.</summary>
-internal sealed record Candidate(Instance Instance, Link Link);
+internal sealed record Candidate(Instance Instance, Link Link, ConcurrentDictionary<ServiceKey, Breaker> Breakers);
 
 /// <summary>
 /// The instances of every service that this node calls, and a connection to each. Services that one process provides share it.
@@ -119,7 +119,7 @@ public sealed class InstanceTable(ConnectionSettings settings) : IAsyncDisposabl
             foreach (var (service, instances) in _services)
             {
                 _active[service] = [.. instances
-                    .Select(instance => _connections.GetValueOrDefault(instance.Id)?.Link is { } link ? new Candidate(instance, link) : null)
+                    .Select(instance => _connections.GetValueOrDefault(instance.Id) is { Link: { } link } connection ? new Candidate(instance, link, connection.Breakers) : null)
                     .OfType<Candidate>()];
             }
 

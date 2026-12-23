@@ -2,7 +2,7 @@
 
 The .NET port of the Kepler RPC stack. It joins a Kepler estate without changes to the Java nodes. The requirements and the plan are in the [PRD](../docs/dotnet-port/spec.md).
 
-**State: slices S7 and S5a, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
+**State: slices S7, S5a and S5b, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
 
 ## Build and test
 
@@ -83,6 +83,35 @@ Chance decides, in proportion to the weight that each instance publishes (`com.k
 | `com.kepler.router.routing.loadbalance.location_enabled` and `.location_priority.<location>` | Adds a number to the weight of the instances in a location. `.location_priority` alone is the number for all other locations. A sum below zero counts as zero |
 | `com.kepler.service.blocker.hostblocker.blocked_ip` | Hosts that this node never connects to: `[10.0.0.1][10.0.0.2]`. They must be written as in the registry. Without the brackets, Java blocks nothing, and a .NET node does not start |
 
+### When a provider fails
+
+All of this is off by default, as in Java, and each setting can have a value per profile.
+
+| Setting | Effect |
+|---|---|
+| `com.kepler.ack.impl.acktimeoutimpl.demotion` | After so many calls in a row without an answer, an instance gets no more calls to that service, except for one trial at a time. If a trial is answered, the instance gets its share again |
+| `com.kepler.invoker.impl.maininvoker.threshold_enabled` and `.threshold` | The most calls to a service at once. Another one fails at once with `RESOURCE_EXHAUSTED`. Attempts of the same call count once |
+| `com.kepler.mock.impl.defaultmockercontext.mock` | The fallback answers calls that no instance could take |
+| `com.kepler.invoker.impl.demoteinvoker.actived` and `.demote` | Switches the service off: no call leaves the node. The fallback answers, or the call fails with `UNAVAILABLE`. `.actived` has no profiles |
+
+**Suspended instances**
+
+- **What counts:** a timeout, or a connection that is lost before the reply. A provider that is too busy or fails is alive. A timeout does not count if the instance had less than half of the timeout that is configured for the service, because earlier attempts or the caller had used it up. **So give each service a realistic timeout:** with the default of 60 s, a caller that waits for 5 s says nothing about an instance. Several calls that one broken connection ends count one by one, so with a low limit, one break can suspend an instance.
+- **The first trial** comes half to one `com.kepler.connection.impl.defaultconnects.delay` later (5 s by default), and the pauses grow to 12 times that.
+- **A trial can take as long as any call.** So a service without a timeout may keep a provider suspended until the connection ends.
+- **If every instance is suspended,** a call waits as if none were connected, and then fails with `UNAVAILABLE`.
+- **Java counts differently:** timeouts of one method within a reporting period, and only while it reports to an admin server. Then it leaves the instance out for all services.
+
+**A fallback** is an ordinary implementation of the contract, from the container:
+
+```csharp
+kepler.AddClient<IInventory>().AddFallback<IInventory, LocalInventory>();
+```
+
+It never answers a call that may have run: only `UNAVAILABLE` promises that none has. Generic calls have no fallback.
+
+If no instance is there, the call looks for one until `com.kepler.invoker.impl.actualinvoker.timeout` or its own timeout is over, and only then the fallback answers. If the time of the request that caused the call is over first, it fails with `DEADLINE_EXCEEDED`, and no fallback answers. For an answer at once, make that shorter for the service, or switch the service off. If the caller set `CallContext.Timeout`, the calls that the fallback makes have what is left of it, which can be nothing. A fallback must not call its own service: that call would come back to it.
+
 ## Providing a service
 
 ```csharp
@@ -148,6 +177,8 @@ Then add an exporter. Garbage collection, memory and threads come from .NET's `S
 |---|---|
 | `rpc.client.call.duration`, `rpc.server.call.duration` | `rpc.method`, such as `com.acme.OrderService/getOrder`. After a failure `error.type`, and `rpc.status_code` if there is a [code](../docs/dotnet-port/spec.md#failure-model). On the client `server.address` and `server.port`, unless the call stayed within the node |
 | `kepler.client.retries` | `rpc.method`, `error.type` of the attempt before |
+| `kepler.client.suspensions` | `kepler.service`. Counts how often an [instance stopped getting calls](#when-a-provider-fails) |
+| `kepler.client.fallbacks` | `rpc.method`. The call itself counts as failed with `UNAVAILABLE` in `rpc.client.call.duration`: the service has not answered |
 | `kepler.client.pending_calls` | None |
 | `kepler.client.instances` | `kepler.service`, `kepler.state`: `connected` or `disconnected` |
 | `kepler.server.connections`, `.requests`, `.request_bytes`, `.reply_bytes` | None. Results below 4 KiB do not count |

@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using Kepler.Calls;
 using Kepler.Messages;
@@ -36,6 +37,9 @@ internal sealed class InstanceConnection : IAsyncDisposable
     /// <summary>Null while there is no connection.</summary>
     public Link? Link => _link;
 
+    /// <summary>What is known about each service of the instance. Survives a lost connection, and ends with the instance.</summary>
+    public ConcurrentDictionary<ServiceKey, Breaker> Breakers { get; } = new();
+
     /// <summary>Why there was no connection most recently.</summary>
     public Exception? Failure => _failure;
 
@@ -69,7 +73,7 @@ internal sealed class InstanceConnection : IAsyncDisposable
                 if (reported && await LastsAsync(use).ConfigureAwait(false))
                 {
                     reported = false;
-                    Tell(observer => observer.Connected(_instance));
+                    _settings.Tell(observer => observer.Connected(_instance));
                 }
 
                 failure = await use.ConfigureAwait(false);
@@ -93,7 +97,7 @@ internal sealed class InstanceConnection : IAsyncDisposable
             if (!reported)
             {
                 reported = true;
-                Tell(observer => observer.Lost(_instance, failure));
+                _settings.Tell(observer => observer.Lost(_instance, failure));
             }
 
             try
@@ -118,19 +122,6 @@ internal sealed class InstanceConnection : IAsyncDisposable
         catch (TimeoutException)
         {
             return true;
-        }
-    }
-
-    private void Tell(Action<IConnectionObserver> what)
-    {
-        try
-        {
-            what(_settings.Observer);
-        }
-#pragma warning disable CA1031 // The observer is where failures are reported, so there is nobody left to tell. The connection matters more
-        catch (Exception)
-#pragma warning restore CA1031
-        {
         }
     }
 
@@ -188,4 +179,17 @@ public sealed record ConnectionSettings(IChannelFactory Channels, Func<byte, IPa
 {
     /// <summary>Hosts that no connection may go to. Their instances do not exist for this node.</summary>
     public IReadOnlySet<string> Blocked { get; init; } = FrozenSet<string>.Empty;
+
+    internal void Tell(Action<IConnectionObserver> what)
+    {
+        try
+        {
+            what(Observer);
+        }
+#pragma warning disable CA1031 // The observer is where failures are reported, so there is nobody left to tell. The calls matter more
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+        }
+    }
 }

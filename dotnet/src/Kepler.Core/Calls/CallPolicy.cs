@@ -14,9 +14,10 @@ namespace Kepler.Calls;
 /// <param name="AccessToken">The header and the secret that the service expects. Null for none.</param>
 /// <param name="SendsConnectToken">Whether a call carries the token that the chosen instance has published.</param>
 /// <param name="TracesForJava">Whether a call carries what Java nodes trace it by.</param>
+/// <param name="FailureLimit">After how many calls in a row without an answer an instance gets no more. The largest number for never.</param>
 /// <param name="SendsBudget">Whether a call tells its provider how much time is left.</param>
 /// <param name="SendsJavaDeadline">Whether a call carries its deadline by the clock of this node, which Java providers understand.</param>
-public sealed record CallPolicy(TimeSpan Timeout, TimeSpan RetryTime, TimeSpan RetryInterval, string Tag, KeyValuePair<string, string>? AccessToken, bool SendsConnectToken, bool TracesForJava, bool SendsBudget, bool SendsJavaDeadline)
+public sealed record CallPolicy(TimeSpan Timeout, TimeSpan RetryTime, TimeSpan RetryInterval, string Tag, KeyValuePair<string, string>? AccessToken, bool SendsConnectToken, bool TracesForJava, int FailureLimit, bool SendsBudget, bool SendsJavaDeadline)
 {
     /// <exception cref="InvalidSettingException">A setting cannot work.</exception>
     public static CallPolicy From(Settings settings, string? profile)
@@ -31,6 +32,7 @@ public sealed record CallPolicy(TimeSpan Timeout, TimeSpan RetryTime, TimeSpan R
             Calls.AccessToken.From(settings, profile),
             settings.Get(KeplerKeys.ConnectTokenEnabled),
             settings.Get(KeplerKeys.Trace, profile),
+            settings.Get(KeplerKeys.FailureLimit, profile) is > 0 and var limit ? limit : throw new InvalidSettingException(KeplerKeys.FailureLimit.Name, "more than zero"),
             settings.Get(KeplerKeys.Budget, profile),
             settings.Get(KeplerKeys.DeadlineForJava, profile));
     }

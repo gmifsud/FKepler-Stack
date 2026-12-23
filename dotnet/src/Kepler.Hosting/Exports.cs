@@ -41,7 +41,7 @@ internal sealed class Exports(IEnumerable<Export> exports, ServiceCatalogue cata
     {
         var contract = catalogue.Find(ServiceCatalogue.KeyOf(export.Interface)!)!;
         var access = Access(export.Profile);
-        return KeysOf(export, contract.Key).Select(key => new ServiceExport(key, contract, ActivationOf(export.Implementation), access) { Profile = export.Profile, FollowsBudgets = settings.Get(KeplerKeys.Budget, export.Profile) });
+        return KeysOf(export, contract.Key).Select(key => new ServiceExport(key, contract, ActivationOf(export.Implementation, scopes), access) { Profile = export.Profile, FollowsBudgets = settings.Get(KeplerKeys.Budget, export.Profile) });
     }));
 
     /// <summary>In Java, several versions together with an alias fail, because the alias is then registered twice.</summary>
@@ -50,7 +50,7 @@ internal sealed class Exports(IEnumerable<Export> exports, ServiceCatalogue cata
             .Concat(export.Aliases.Select(alias => new ServiceKey(alias, settings.Get(KeplerKeys.AliasVersion), settings.Get(KeplerKeys.AliasCatalog))));
 
     /// <summary>Each call has its own scope, as a web request has.</summary>
-    private ServiceActivation ActivationOf(Type implementation) => async call =>
+    internal static ServiceActivation ActivationOf(Type implementation, IServiceScopeFactory scopes) => async call =>
     {
         var scope = scopes.CreateAsyncScope();
         await using (scope.ConfigureAwait(false))

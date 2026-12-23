@@ -8,24 +8,24 @@ public static class Router
     private const char Separator = ',';
 
     /// <param name="tag">The wanted tags, separated by commas, the preferred one first.</param>
-    /// <param name="except">
-    /// Instances to leave out. That changes nothing for the others: one that would get no calls beside them gets none without them.
+    /// <param name="leavesOut">
+    /// Which candidates to leave out. Null for none. That changes nothing for the others: one that would get no calls beside them gets none without them.
     /// </param>
     /// <param name="isRepeated">
     /// Whether the call has been tried before. It does not use up a turn then, or the same instances could fail first each time.
     /// </param>
     /// <returns>Null if no candidate may receive the call.</returns>
-    public static T? Choose<T>(IReadOnlyList<T> candidates, Func<T, Instance> instanceOf, string tag, Balancer balancer, IReadOnlySet<InstanceId>? except = null, bool isRepeated = false) where T : class
+    public static T? Choose<T>(IReadOnlyList<T> candidates, Func<T, Instance> instanceOf, string tag, Balancer balancer, Func<T, bool>? leavesOut = null, bool isRepeated = false) where T : class
     {
         ArgumentNullException.ThrowIfNull(candidates);
         ArgumentNullException.ThrowIfNull(tag);
         ArgumentNullException.ThrowIfNull(balancer);
         foreach (var (group, matching) in Matching(candidates, instanceOf, tag))
         {
-            if (except is { Count: > 0 })
+            if (leavesOut is not null)
             {
                 var weighted = matching.Exists(candidate => balancer.WeightOf(instanceOf(candidate)) > 0);
-                matching.RemoveAll(candidate => except.Contains(instanceOf(candidate).Id) || (weighted && balancer.WeightOf(instanceOf(candidate)) == 0));
+                matching.RemoveAll(candidate => leavesOut(candidate) || (weighted && balancer.WeightOf(instanceOf(candidate)) == 0));
             }
 
             if (matching.Count > 0)

@@ -73,7 +73,7 @@ public class BalancerTests
         var first = Enumerable.Range(0, 10).Select(_ =>
         {
             var chosen = Router.Choose(instances, instance => instance, "", balancer)!;
-            Assert.NotEqual(chosen, Router.Choose(instances, instance => instance, "", balancer, except: new HashSet<InstanceId> { chosen.Id }, isRepeated: true));
+            Assert.NotEqual(chosen, Router.Choose(instances, instance => instance, "", balancer, instance => instance == chosen, isRepeated: true));
             return chosen.Id.Host;
         }).ToList();
 
@@ -112,7 +112,7 @@ public class BalancerTests
         Instance[] instances = [Instance("a", weight: 5, location: "far"), Instance("b", weight: 5)];
 
         Assert.Equal("b", Router.Choose(instances, instance => instance, "", balancer)!.Id.Host);
-        Assert.Null(Router.Choose(instances, instance => instance, "", balancer, except: new HashSet<InstanceId> { instances[1].Id }));
+        Assert.Null(Router.Choose(instances, instance => instance, "", balancer, instance => instance == instances[1]));
     }
 
     /// <summary>Otherwise all clients that start together would call the same instance first.</summary>

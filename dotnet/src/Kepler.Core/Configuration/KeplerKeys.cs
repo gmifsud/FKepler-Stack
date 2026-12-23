@@ -172,6 +172,26 @@ public static class KeplerKeys
     /// <summary>Milliseconds that a stopping node gives the calls it works on.</summary>
     public static SettingKey<int> DrainTimeout { get; } = SettingKey.Whole("com.kepler.main.impl.start.drain_timeout", 20_000);
 
+    /// <summary>
+    /// How many calls in a row an instance may leave without an answer until it gets no more. In Java, how many calls of one method
+    /// may time out within a reporting period.
+    /// </summary>
+    public static SettingKey<int> FailureLimit { get; } = SettingKey.Whole("com.kepler.ack.impl.acktimeoutimpl.demotion", int.MaxValue);
+
+    public static SettingKey<bool> ClientLimitEnabled { get; } = SettingKey.Flag("com.kepler.invoker.impl.maininvoker.threshold_enabled", false);
+
+    /// <summary>The most calls to one service at once. Java allows one less.</summary>
+    public static SettingKey<int> ClientLimit { get; } = SettingKey.Whole("com.kepler.invoker.impl.maininvoker.threshold", int.MaxValue);
+
+    /// <summary>Whether a local implementation answers calls that no instance could take.</summary>
+    public static SettingKey<bool> FallbackEnabled { get; } = SettingKey.Flag("com.kepler.mock.impl.defaultmockercontext.mock", false);
+
+    /// <summary>Whether <see cref="Demote"/> counts.</summary>
+    public static SettingKey<bool> DemoteEnabled { get; } = SettingKey.Flag("com.kepler.invoker.impl.demoteinvoker.actived", false);
+
+    /// <summary>Whether no call leaves the node, and the local implementation answers all.</summary>
+    public static SettingKey<bool> Demote { get; } = SettingKey.Flag("com.kepler.invoker.impl.demoteinvoker.demote", false);
+
     public static IReadOnlyList<SettingKey> NotInJava { get; } = [Budget, DrainTimeout, FrameTimeout, MaxBuffered, MaxRequests, MaxFrame, PublishToken, ZooKeeperOpenAcl, ZooKeeperRestrictParents, ZooKeeperStartUnconnected];
 
     public static IReadOnlyList<SettingKey> All { get; } =
@@ -182,6 +202,7 @@ public static class KeplerKeys
         Export, Import, RegistryRefresh, RegistryRoot,
         ZooKeeperCredential, ZooKeeperHosts, ZooKeeperScheme, ZooKeeperConnectTimeout, ZooKeeperSessionTimeout,
         CallTimeout, RetryInterval, RetryTime, ConnectTimeout, ReconnectDelay, Serial,
+        FailureLimit, ClientLimitEnabled, ClientLimit, FallbackEnabled, DemoteEnabled, Demote,
         DeadlineForJava, Routing, LocationEnabled, LocationWeight, BlockedHosts,
         Binding, Port, PortRange, PortIsFixed, MaxConnections,
         RejectEnabled, RejectRule, RejectService, RejectAddress,

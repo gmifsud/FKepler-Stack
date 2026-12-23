@@ -219,6 +219,18 @@ public sealed class OracleProcess : IAsyncDisposable
         }
     }
 
+    /// <summary>Sends a signal to the Java process: <c>STOP</c> makes it hang with its connections open, and <c>CONT</c> lets it go on.</summary>
+    public async Task SignalAsync(string signal)
+    {
+        // The script has replaced itself with Java
+        using var kill = Process.Start("kill", [$"-{signal}", $"{_process.Id}"]);
+        await kill.WaitForExitAsync();
+        if (kill.ExitCode != 0)
+        {
+            throw Failure($"SIG{signal} did not reach it");
+        }
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (!_process.HasExited)

@@ -28,6 +28,8 @@ public sealed class NodeTelemetry(Meter meter) : IDisposable
     private readonly Histogram<double> _made = meter.CreateHistogram("rpc.client.call.duration", "s", "How long calls take, further attempts included", advice: Durations);
     private readonly Histogram<double> _served = meter.CreateHistogram("rpc.server.call.duration", "s", "How long requests take", advice: Durations);
     private readonly Counter<long> _retries = meter.CreateCounter<long>("kepler.client.retries", "{attempt}", "Attempts after the first one of a call");
+    private readonly Counter<long> _suspended = meter.CreateCounter<long>("kepler.client.suspensions", "{suspension}", "Instances that got no more calls, because they did not answer");
+    private readonly Counter<long> _fallbacks = meter.CreateCounter<long>("kepler.client.fallbacks", "{call}", "Calls that went to a local implementation");
     private readonly Counter<long> _lost = meter.CreateCounter<long>("kepler.server.lost", "{request}", "Requests that could not be answered, because they do not say which call they belong to");
     private readonly Counter<long> _abandoned = meter.CreateCounter<long>("kepler.server.abandoned", "{request}", "Requests that were cancelled because the node had to stop");
 
@@ -92,6 +94,10 @@ public sealed class NodeTelemetry(Meter meter) : IDisposable
 
     internal void Retried(string? method, FailureCode code) =>
         _retries.Add(1, new(ObservedCall.Method, method ?? ObservedCall.OtherMethod), new(ObservedCall.ErrorType, ObservedCall.NameOf(code)));
+
+    internal void Suspended(ServiceKey service) => _suspended.Add(1, new KeyValuePair<string, object?>("kepler.service", $"{service}"));
+
+    internal void FellBack(string method) => _fallbacks.Add(1, new KeyValuePair<string, object?>(ObservedCall.Method, method));
 
     internal void Lost() => _lost.Add(1);
 

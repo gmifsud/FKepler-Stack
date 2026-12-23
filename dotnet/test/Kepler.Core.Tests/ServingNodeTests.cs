@@ -64,6 +64,13 @@ public sealed class ServingNodeTests : IAsyncDisposable
         public Task<string> ReadAsync() => Task.FromResult("read");
     }
 
+    private sealed class LocalReader(Book book) : IReader, IDisposable
+    {
+        public Task<string> ReadAsync() => Task.FromResult("local");
+
+        public void Dispose() => Interlocked.Increment(ref book.Disposed);
+    }
+
     /// <summary>What the instances of <see cref="Greeter"/> within one node share.</summary>
     private sealed class Book
     {
@@ -449,6 +456,34 @@ public sealed class ServingNodeTests : IAsyncDisposable
         // Neither is copied, as in Java
         Assert.Same(card, await node.Get<IGreeter>().SignAsync(card));
         Assert.Equal((1, 1), (node.Get<Book>().Created, node.Get<Book>().Disposed));
+    }
+
+    [Theory, Parity("KP-INV-12", "KP-INV-13")]
+    [InlineData("true", "false", "false", "read")]
+    [InlineData("false", "false", "false", null)]
+    [InlineData("false", "true", "false", "local")]
+    // Although the node could answer them itself
+    [InlineData("true", "false", "true", "local")]
+    public async Task A_fallback_of_the_application_answers_if_the_settings_say_so(string isThere, string mock, string demote, string? expected)
+    {
+        var node = await StartAsync(
+            kepler => (isThere == "true" ? kepler.Serve<IReader, Reader>() : kepler).AddClient<IReader>().AddFallback<IReader, LocalReader>(),
+            (KeplerKeys.FallbackEnabled.Name, mock), (KeplerKeys.DemoteEnabled.Name, "true"), (KeplerKeys.Demote.Name, demote),
+            // The call's own time ends first, and still nothing has run
+            (KeplerKeys.CallTimeout.Name, isThere == "true" ? "10000" : "100"), (KeplerKeys.RetryTime.Name, "5000"));
+
+        var failure = await Record.ExceptionAsync(async () => Assert.Equal(expected, await node.Get<IReader>().ReadAsync()));
+
+        Assert.Equal(expected is null ? FailureCode.Unavailable : null, (failure as KeplerException)?.Code);
+        // Each call has its own scope, as for a service
+        Assert.Equal(expected == "local" ? 1 : 0, node.Get<Book>().Disposed);
+    }
+
+    [Fact, Parity("KP-INV-12")]
+    public async Task A_fallback_that_cannot_work_stops_the_node_from_starting()
+    {
+        Assert.Contains("a.Reader/1 has a fallback but no client", (await Assert.ThrowsAsync<ContractException>(() => StartAsync(kepler => kepler.Serve<IReader, Reader>().AddFallback<IReader, LocalReader>()))).Message, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<ContractException>(() => StartAsync(kepler => kepler.AddClient<IReader>().AddFallback<IReader, LocalReader>().AddFallback<IReader, Reader>()));
     }
 
     /// <summary>S5a-4: the node does not answer what is meant for another one.</summary>

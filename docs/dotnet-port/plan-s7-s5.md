@@ -12,7 +12,7 @@ tags: [kepler, dotnet-port, plan]
 
 # Plan: S7 observability, then S5 resilience
 
-**Status:** signed off by the user on 2026-12-23, with the [decisions](#decisions) as recommended. S7 and S5a are built. What differs from the plan is noted there.
+**Status:** signed off by the user on 2026-12-23, with the [decisions](#decisions) as recommended. S7, S5a and S5b are built. What differs from the plan is noted there.
 
 This refines two outline slices of the [PRD](spec.md#build-plan) after [M1](m1.md). It covers 16 rows of the [parity matrix](parity-matrix.md), 15 of them for delivery. S6, S8 and S9 stay as they are.
 
@@ -143,6 +143,19 @@ closed ── N failures in a row ──▶ open ── pause ──▶ half-ope
 | S5b-2 | For any order of results, the breaker follows the state machine and sends one probe at a time | Property against a simple model |
 | S5b-3 | Never more calls at once than the limit, and no permit is lost through cancellation, timeout or failure | Property |
 | S5b-4 | The fallback answers when nothing ran, and never when something may have | Unit, each failure code |
+
+**What differs from the plan**
+
+- **`AddFallback<TService, TImplementation>()`** instead of `.AddClient<…>().Fallback<…>()`. Calls to the builder can then still follow each other in any order.
+- **A trial that says nothing** (the caller gave up, or the instance was busy) leaves the breaker half open, and the next call is the trial. The plan did not say.
+- **Results from before a change do not count.** Otherwise the last timeouts of a hung provider would open the breaker again just after it had closed.
+- **A timeout counts if the instance had at least half of the configured timeout.** A call that waited for a trial, or was refused elsewhere first, may have only a moment left. Who set the deadline does not matter: in a chain where every hop has the same timeout, it is always the first caller's that ends the call. A much shorter one says nothing about an instance: whoever configured the service has allowed it more.
+- **The fallback waits for the retries.** Java's answers at once, and only calls without one are retried. Here the call may still succeed, and the profile's retry time says how long that is worth waiting for.
+- **A call that finds no instance fails with `UNAVAILABLE`,** also if its own timeout ends before the retry time. It was `DEADLINE_EXCEEDED`, which hid that nothing had run, and kept the fallback from answering.
+- **A service that is switched off needs no `mock`.** In Java, its calls fail without that setting although there is a fallback.
+- **The limit is exact.** Java allows one call less than the setting says.
+- **A client limit covers local calls, too,** as in Java. A fallback does not count.
+- **Cost with everything off:** interleaved with the S7 build, three runs each with 32 callers, the median fell from 68,900 to 63,500 calls per second. That includes S5a. Each call takes about 1.1 KB more, half of it from S5b. S5c looks at it, together with G6.
 
 ## S5c: Protecting the provider
 

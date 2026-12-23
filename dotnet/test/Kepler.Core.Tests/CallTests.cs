@@ -22,11 +22,13 @@ public sealed class CallTests : IAsyncDisposable
     private readonly FakeNetwork _network = new();
     private readonly ConcurrentQueue<(InstanceId Instance, Exception Failure)> _failures = new();
     private readonly ConcurrentQueue<InstanceId> _recoveries = new();
+    private readonly ConcurrentQueue<(string Host, bool IsSuspended)> _suspensions = new();
     private volatile bool _observerFails;
     private readonly HessianCodec _codec;
     private readonly ServiceCatalogue _catalogue = new([typeof(IShop)]);
     private readonly ConnectionSettings _connections;
     private readonly InstanceTable _table;
+    private readonly Meter _meter = new("test");
     private readonly IShop _shop;
 
     public CallTests()
@@ -244,7 +246,8 @@ public sealed class CallTests : IAsyncDisposable
         using var scope = new CallContext { Timeout = TimeSpan.FromMilliseconds(RetryTime / 4) }.Use();
         var started = Stopwatch.StartNew();
 
-        Assert.Equal(FailureCode.DeadlineExceeded, (await Assert.ThrowsAsync<KeplerException>(() => _shop.EchoAsync("x", Cancel))).Code);
+        // Of what the provider said and that the time is over, the first tells the caller more
+        Assert.Equal(FailureCode.Unavailable, (await Assert.ThrowsAsync<KeplerException>(() => _shop.EchoAsync("x", Cancel))).Code);
 
         Assert.InRange(started.ElapsedMilliseconds, 0, RetryTime * 0.8);
     }
@@ -571,6 +574,352 @@ public sealed class CallTests : IAsyncDisposable
         }
     }
 
+    /// <summary>S5b-1. An observer that fails makes no difference.</summary>
+    [Fact, Parity("KP-RES-09")]
+    public async Task An_instance_that_does_not_answer_gets_only_trials_until_it_does()
+    {
+        const int limit = 3;
+        const int callers = 4;
+        _observerFails = true;
+        var gate = new TaskCompletionSource();
+        FakeProvider[] providers =
+        [
+            Provide("h1"),
+            Provide("h2"),
+            Provide("h3", async (_, text) =>
+            {
+                await gate.Task;
+                return Text(text);
+            }),
+        ];
+        Know("h1", "h2", "h3");
+        await UntilAsync(() => _table.Active(Shop)!.Count == 3);
+        var shop = Client(("com.kepler.ack.impl.acktimeoutimpl.demotion", $"{limit}"), ("com.kepler.ack.impl.ackfuture.timeout", "200"));
+        using var enough = new CancellationTokenSource();
+        var failures = 0;
+        var calling = Enumerable.Range(0, callers).Select(_ => Task.Run(async () =>
+        {
+            while (!enough.IsCancellationRequested)
+            {
+                try
+                {
+                    await shop.EchoAsync("x", Cancel);
+                    await Task.Delay(1, Cancel);
+                }
+                catch (KeplerException)
+                {
+                    Interlocked.Increment(ref failures);
+                }
+            }
+        }, Cancel)).ToList();
+
+        await UntilAsync(() => !_suspensions.IsEmpty);
+        // The limit, and those that were on their way when it was reached
+        Assert.InRange(providers[2].Requests.Count, limit, limit + callers - 1);
+        var (before, others) = (providers[2].Requests.Count, providers[0].Requests.Count);
+        await Task.Delay(1000, Cancel);
+        // A trial takes 200 ms, and the pauses before it at least 40, 80, 160
+        Assert.InRange(providers[2].Requests.Count - before, 1, 4);
+        Assert.InRange(providers[0].Requests.Count - others, 50, int.MaxValue);
+        Assert.Equal([("h3", true)], _suspensions);
+
+        gate.SetResult();
+        await UntilAsync(() => _suspensions.Count == 2);
+        before = providers[2].Requests.Count;
+        await UntilAsync(() => providers[2].Requests.Count > before + 50);
+        await enough.CancelAsync();
+        await Task.WhenAll(calling);
+        Assert.Equal([("h3", true), ("h3", false)], _suspensions);
+        Assert.InRange(failures, limit, limit + callers + 6);
+    }
+
+    public enum Ending
+    {
+        NoAnswer,
+        LateAnswer,
+        LostConnection,
+        TooLittleTime,
+        NoTimeForTheCaller,
+        EndOfTheCaller,
+        NoTimeoutButTheCallers,
+        ShorterTimeoutForOneCall,
+        GivenUp,
+        GivenUpAtOnce,
+        NoReplyExpected,
+        Busy,
+        Leaving,
+        Failed,
+        Declared,
+        TooLong,
+    }
+
+    [Theory, Parity("KP-RES-09")]
+    [InlineData(Ending.NoAnswer, true)]
+    [InlineData(Ending.LateAnswer, true)]
+    [InlineData(Ending.LostConnection, true)]
+    // The usual end of a call in a chain: every hop has the same timeout, and the first one started first
+    [InlineData(Ending.EndOfTheCaller, true)]
+    // Says something about the caller, or that the instance is alive
+    [InlineData(Ending.TooLittleTime, false)]
+    [InlineData(Ending.NoTimeForTheCaller, false)]
+    // Nobody has said how long this operation may take
+    [InlineData(Ending.NoTimeoutButTheCallers, false)]
+    [InlineData(Ending.ShorterTimeoutForOneCall, false)]
+    [InlineData(Ending.GivenUp, false)]
+    [InlineData(Ending.GivenUpAtOnce, false)]
+    [InlineData(Ending.NoReplyExpected, false)]
+    [InlineData(Ending.Busy, false)]
+    [InlineData(Ending.Leaving, false)]
+    [InlineData(Ending.Failed, false)]
+    [InlineData(Ending.Declared, false)]
+    [InlineData(Ending.TooLong, false)]
+    public async Task Only_a_missing_answer_counts_against_an_instance(Ending ending, bool counts)
+    {
+        var never = new TaskCompletionSource<FakeReply?>();
+        var hasBroken = false;
+        using var given = new CancellationTokenSource();
+        FakeProvider? provider = null;
+        provider = Provide("h1", (_, _) =>
+        {
+            switch (ending)
+            {
+                case Ending.LostConnection:
+                    hasBroken = true;
+                    provider!.Break();
+                    return never.Task;
+                case Ending.GivenUpAtOnce:
+                    given.Cancel();
+                    return never.Task;
+                case Ending.LateAnswer: return Task.Delay(275, Cancel).ContinueWith(_ => (FakeReply?)FakeReply.Failure(new RemoteFailure(RemoteFailure.KeplerRemoteException, "late", "DEADLINE_EXCEEDED")), TaskScheduler.Default);
+                case Ending.TooLittleTime when provider!.Requests.Count == 1: return Task.Delay(120, Cancel).ContinueWith(_ => Failure(FailureCode.ResourceExhausted).Result, TaskScheduler.Default);
+                case Ending.Busy: return Failure(FailureCode.ResourceExhausted);
+                case Ending.Leaving: return Failure(FailureCode.Unavailable);
+                case Ending.Failed: return Failure(FailureCode.Internal);
+                case Ending.Declared: return Task.FromResult<FakeReply?>(FakeReply.Failure(new RemoteFailure("a.SoldOut", "none", Fault: new SoldOutException("none"))));
+                default: return never.Task;
+            }
+        });
+        var shop = Client(("com.kepler.ack.impl.acktimeoutimpl.demotion", "1"), ("com.kepler.ack.impl.ackfuture.timeout", ending switch { Ending.GivenUpAtOnce => "50", Ending.NoTimeoutButTheCallers => "0", _ => "300" }), ("com.kepler.invoker.impl.actualinvoker.timeout", ending == Ending.TooLittleTime ? "1000" : "1"));
+        await UntilAsync(() => _table.Active(Shop)!.Count == 1);
+        var budget = ending switch
+        {
+            Ending.NoTimeForTheCaller => new Deadline(TimeSpan.FromMilliseconds(100), TimeProvider.System),
+            Ending.EndOfTheCaller or Ending.NoTimeoutButTheCallers => new Deadline(TimeSpan.FromMilliseconds(270), TimeProvider.System),
+            _ => (Deadline?)null,
+        };
+        // A service that passes its own token on is cancelled when its time is over
+        if ((ending == Ending.GivenUp ? 200 : budget?.Left.TotalMilliseconds) is { } delay)
+        {
+            given.CancelAfter(TimeSpan.FromMilliseconds(delay));
+        }
+
+        using (new CallContext { Deadline = budget, Timeout = ending == Ending.ShorterTimeoutForOneCall ? TimeSpan.FromMilliseconds(100) : null }.Use())
+        {
+            var failure = await Record.ExceptionAsync(() => ending switch
+            {
+                Ending.NoReplyExpected => shop.LogAsync("x"),
+                Ending.Declared => shop.BuyAsync("x"),
+                Ending.TooLong => shop.EchoAsync(new string('x', 2 * 1024 * 1024), Cancel),
+                _ => shop.EchoAsync("x", given.Token),
+            });
+            Assert.Equal(ending == Ending.NoReplyExpected, failure is null);
+        }
+
+        Assert.Equal(ending == Ending.LostConnection, hasBroken);
+        await UntilAsync(() => provider.Requests.Count == (ending == Ending.TooLittleTime ? 2 : ending == Ending.TooLong ? 0 : 1));
+        Assert.Equal(counts ? 1 : 0, _suspensions.Count);
+    }
+
+    public enum Between
+    {
+        Reply,
+        Failed,
+        Declared,
+        Busy,
+        Leaving,
+        NewConnection,
+    }
+
+    /// <summary>What comes between two calls without an answer, if two in a row are too many.</summary>
+    [Theory, Parity("KP-RES-09")]
+    // It has done what it should, or has tried to
+    [InlineData(Between.Reply, false)]
+    [InlineData(Between.Failed, false)]
+    [InlineData(Between.Declared, false)]
+    // The answer of a node, and not of the service
+    [InlineData(Between.Busy, true)]
+    [InlineData(Between.Leaving, true)]
+    [InlineData(Between.NewConnection, true)]
+    public async Task Only_a_service_that_has_run_begins_a_new_count(Between between, bool isSuspended)
+    {
+        Func<string?, Task<FakeReply?>> never = _ => new TaskCompletionSource<FakeReply?>().Task;
+        var answer = never;
+        var provider = Provide("h1", (_, text) => answer(text));
+        Know("h1");
+        await UntilAsync(() => _table.Active(Shop)!.Count == 1);
+        var shop = Client(("com.kepler.ack.impl.acktimeoutimpl.demotion", "2"), ("com.kepler.ack.impl.ackfuture.timeout", "150"), ("com.kepler.invoker.impl.actualinvoker.timeout", "1"));
+        await Assert.ThrowsAsync<KeplerException>(() => shop.EchoAsync("x", Cancel));
+
+        if (between == Between.NewConnection)
+        {
+            provider.Break();
+            await UntilAsync(() => _table.Active(Shop)!.Count == 0);
+            await UntilAsync(() => _table.Active(Shop)!.Count == 1);
+        }
+        else
+        {
+            answer = text => between switch
+            {
+                Between.Reply => Task.FromResult<FakeReply?>(Text(text)),
+                Between.Failed => Failure(FailureCode.Internal),
+                Between.Declared => Task.FromResult<FakeReply?>(FakeReply.Failure(new RemoteFailure("a.SoldOut", "none", Fault: new SoldOutException("none")))),
+                Between.Busy => Failure(FailureCode.ResourceExhausted),
+                _ => Failure(FailureCode.Unavailable),
+            };
+            Assert.Equal(between == Between.Reply, await Record.ExceptionAsync(() => between == Between.Declared ? shop.BuyAsync("x") : shop.EchoAsync("x", Cancel)) is null);
+        }
+
+        Assert.Empty(_suspensions);
+        answer = never;
+        await Assert.ThrowsAsync<KeplerException>(() => shop.EchoAsync("x", Cancel));
+
+        Assert.Equal(isSuspended ? 1 : 0, _suspensions.Count);
+    }
+
+    /// <summary>
+    /// The end can come just before the call starts to wait. It must not look again and again then, until the retry time is over, and
+    /// say at last that no instance was there.
+    /// </summary>
+    [Theory, Parity("KP-RES-09")]
+    [InlineData("com.kepler.x")]
+    [InlineData("com.kepler.ack.impl.acktimeoutimpl.demotion")]
+    public async Task A_cancelled_call_does_not_wait_for_an_instance(string setting)
+    {
+        using var given = new CancellationTokenSource();
+        Know();
+        // The timer is the first thing that the call needs to wait
+        if (setting == "com.kepler.x")
+        {
+            given.CancelAfter(50);
+        }
+
+        var shop = Client(new CancelsAtTimer(TimeSpan.FromMilliseconds(RetryInterval), given), (setting, "1"));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => shop.EchoAsync("x", given.Token));
+    }
+
+    /// <summary>Otherwise the instance would wait for the end of that trial for ever.</summary>
+    [Fact, Parity("KP-RES-09")]
+    public async Task A_trial_that_fails_before_it_is_sent_makes_room_for_the_next()
+    {
+        Func<string?, Task<FakeReply?>> answer = _ => new TaskCompletionSource<FakeReply?>().Task;
+        Provide("h1", (_, text) => answer(text));
+        Know("h1");
+        var shop = Client(("com.kepler.ack.impl.acktimeoutimpl.demotion", "1"), ("com.kepler.ack.impl.ackfuture.timeout", "300"));
+        await Assert.ThrowsAsync<KeplerException>(() => shop.EchoAsync("x", Cancel));
+        Assert.Equal([("h1", true)], _suspensions);
+        answer = _ => Failure(FailureCode.Unavailable);
+        using (var listener = new MeterListener())
+        {
+            listener.InstrumentPublished = (instrument, listener) =>
+            {
+                if (instrument.Meter == _meter && instrument.Name == "kepler.client.retries")
+                {
+                    listener.EnableMeasurementEvents(instrument);
+                }
+            };
+            listener.SetMeasurementEventCallback<long>((_, _, _, _) => throw new InvalidOperationException("a broken exporter"));
+            listener.Start();
+            Assert.Equal("a broken exporter", (await Assert.ThrowsAsync<InvalidOperationException>(() => shop.EchoAsync("x", Cancel))).Message);
+        }
+
+        answer = text => Task.FromResult<FakeReply?>(Text(text));
+        Assert.Equal("back", await shop.EchoAsync("back", Cancel));
+    }
+
+    /// <summary>
+    /// The end of the time says that something may have run only if there was an attempt. If the caller has given up, that comes first.
+    /// </summary>
+    [Theory, Parity("KP-RES-06")]
+    [InlineData(null, "250", FailureCode.Unavailable)]
+    // In the middle between two attempts
+    [InlineData(FailureCode.ResourceExhausted, "250", FailureCode.ResourceExhausted)]
+    [InlineData(FailureCode.ConnectionLost, "250", FailureCode.DeadlineExceeded)]
+    [InlineData(null, "10000", FailureCode.DeadlineExceeded)]
+    public async Task A_call_that_runs_out_of_time_says_whether_it_can_have_run(FailureCode? attempt, string timeout, FailureCode expected)
+    {
+        FakeProvider? provider = null;
+        provider = Provide("h1", (_, _) =>
+        {
+            if (attempt != FailureCode.ConnectionLost)
+            {
+                return Failure(attempt!.Value);
+            }
+
+            Know();
+            provider!.Break();
+            return new TaskCompletionSource<FakeReply?>().Task;
+        });
+        Know(attempt is null ? [] : ["h1"]);
+        var shop = Client(("com.kepler.ack.impl.ackfuture.timeout", timeout), ("com.kepler.invoker.impl.actualinvoker.timeout", "5000"));
+
+        // The last one has no more time than its own caller
+        using (new CallContext { Deadline = timeout == "10000" ? new Deadline(TimeSpan.FromMilliseconds(100), TimeProvider.System) : null }.Use())
+        {
+            Assert.Equal(expected, (await Assert.ThrowsAsync<KeplerException>(() => shop.ReadAsync("x"))).Code);
+        }
+    }
+
+    private sealed class CancelsAtTimer(TimeSpan which, CancellationTokenSource source) : TimeProvider
+    {
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            if (dueTime == which)
+            {
+                source.Cancel();
+            }
+
+            return base.CreateTimer(callback, state, dueTime, period);
+        }
+    }
+
+    /// <summary>As if none were connected: the call waits for one, and fails if none comes back in time. Also if it wants that one.</summary>
+    [Theory, Parity("KP-RES-09")]
+    [InlineData(null)]
+    [InlineData("h1")]
+    public async Task A_call_waits_if_no_instance_answers(string? instance)
+    {
+        var answers = false;
+        var provider = Provide("h1", (_, text) => answers ? Task.FromResult<FakeReply?>(Text(text)) : new TaskCompletionSource<FakeReply?>().Task);
+        var suspensions = new ConcurrentQueue<(long, string?)>();
+        using var listener = new MeterListener
+        {
+            InstrumentPublished = (instrument, listener) =>
+            {
+                if (instrument.Meter == _meter && instrument.Name == "kepler.client.suspensions")
+                {
+                    listener.EnableMeasurementEvents(instrument);
+                }
+            },
+        };
+        listener.SetMeasurementEventCallback<long>((_, count, tags, _) => suspensions.Enqueue((count, $"{tags[0]}")));
+        listener.Start();
+        (string, string) one = ("com.kepler.ack.impl.acktimeoutimpl.demotion", "1");
+        var (shop, impatient) = (Client(one, ("com.kepler.ack.impl.ackfuture.timeout", "150")), Client(one, ("com.kepler.invoker.impl.actualinvoker.timeout", "20")));
+        using var context = new CallContext { Instance = instance }.Use();
+        Assert.Equal(FailureCode.DeadlineExceeded, (await Assert.ThrowsAsync<KeplerException>(() => shop.EchoAsync("x", Cancel))).Code);
+
+        var failure = await Assert.ThrowsAsync<KeplerException>(() => impatient.EchoAsync("x", Cancel));
+
+        Assert.Equal(FailureCode.Unavailable, failure.Code);
+        Assert.Contains("1 that did not answer", failure.Message, StringComparison.Ordinal);
+        Assert.Single(provider.Requests);
+        answers = true;
+        Assert.Equal("back", await Client(one).EchoAsync("back", Cancel));
+        Assert.Equal([("h1", true), ("h1", false)], _suspensions);
+        Assert.Equal([(1, "[kepler.service, a.Shop/1]")], suspensions);
+    }
+
     /// <summary>S5a-4: neither tags nor weights matter for it, and it belongs to nothing but this call.</summary>
     [Fact, Parity("KP-RES-05")]
     public async Task A_call_for_one_instance_reaches_no_other()
@@ -885,12 +1234,14 @@ public sealed class CallTests : IAsyncDisposable
 
     private void Know(params string[] hosts) => _table.Update(Shop, [.. hosts.Select(Instance)]);
 
-    private IShop Client(params (string Key, string Value)[] settings) => (IShop)ServiceProxy.Create(
+    private IShop Client(params (string Key, string Value)[] settings) => Client(TimeProvider.System, settings);
+
+    private IShop Client(TimeProvider time, params (string Key, string Value)[] settings) => (IShop)ServiceProxy.Create(
         _catalogue.Contracts.Single(),
-        new CallInvoker(_table, _codec, _connections, new Settings(((string Key, string Value)[])
+        new CallInvoker(_table, _codec, _connections with { Time = time }, new Settings(((string Key, string Value)[])
         [
             ("com.kepler.invoker.impl.actualinvoker.interval", $"{RetryInterval}"), ("com.kepler.invoker.impl.actualinvoker.timeout", $"{RetryTime}"), .. settings,
-        ] is var all ? all.Select(entry => KeyValuePair.Create(entry.Key, entry.Value)) : []), _ => null, new NodeTelemetry(new Meter("test"))));
+        ] is var all ? all.Select(entry => KeyValuePair.Create(entry.Key, entry.Value)) : []), _ => null, new NodeTelemetry(_meter)));
 
     private sealed class Observer(CallTests test) : IConnectionObserver
     {
@@ -903,6 +1254,19 @@ public sealed class CallTests : IAsyncDisposable
         public void Lost(InstanceId instance, Exception failure)
         {
             test._failures.Enqueue((instance, failure));
+            MayFail();
+        }
+
+        public void Suspended(ServiceKey service, InstanceId instance)
+        {
+            Assert.Equal(Shop, service);
+            test._suspensions.Enqueue((instance.Host, true));
+            MayFail();
+        }
+
+        public void Resumed(ServiceKey service, InstanceId instance)
+        {
+            test._suspensions.Enqueue((instance.Host, false));
             MayFail();
         }
 

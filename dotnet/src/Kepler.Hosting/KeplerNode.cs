@@ -44,6 +44,7 @@ internal sealed partial class KeplerNode(
     Settings settings,
     Exports exports,
     ServiceExports services,
+    Fallbacks fallbacks,
     IChannelListenerFactory listeners,
     RequestDispatcher dispatcher,
     Admission admission,
@@ -70,6 +71,10 @@ internal sealed partial class KeplerNode(
             // Otherwise the first call would find out what is wrong with them
             _ = CallPolicy.From(settings, references.ProfileOf(service));
             _ = Balancer.From(settings, references.ProfileOf(service), Random.Shared);
+            if (Protection.From(settings, references.ProfileOf(service)).IsSwitchedOff)
+            {
+                LogSwitchedOff(service, KeplerKeys.Demote.Name, fallbacks.Services.Find(service) is null ? "fail" : "get the fallback");
+            }
         }
 
         if (references.Keys.Any())
@@ -185,4 +190,7 @@ internal sealed partial class KeplerNode(
 
     [LoggerMessage(4, LogLevel.Information, "Never connecting to {Hosts}, because '{Setting}' names them")]
     private partial void LogBlocked(string hosts, string setting);
+
+    [LoggerMessage(5, LogLevel.Warning, "Calls to {Service} are switched off by '{Setting}', and {Outcome}")]
+    private partial void LogSwitchedOff(ServiceKey service, string setting, string outcome);
 }
