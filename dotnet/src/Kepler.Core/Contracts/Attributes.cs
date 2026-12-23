@@ -45,6 +45,17 @@ public sealed class KeplerIdempotentAttribute : Attribute;
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class KeplerOneWayAttribute : Attribute;
 
+/// <summary>
+/// Marks a failure as an ordinary outcome: it does not count as an error, and is logged for debugging only. Its caller sees no
+/// difference. On an exception, it holds for every operation. On an operation, name the exceptions.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
+public sealed class KeplerExpectedAttribute(params Type[] failures) : Attribute
+{
+    /// <summary>For an operation only. Includes derived exceptions.</summary>
+    public IReadOnlyList<Type> Failures { get; } = failures;
+}
+
 /// <summary>Declares an exception that the operation sends to its caller, like a Java <c>throws</c> clause.</summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
 public sealed class KeplerFaultAttribute(Type fault) : Attribute

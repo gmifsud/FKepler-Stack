@@ -99,7 +99,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-RES-11 | Reconnect | Fixed 5 s, one host at a time (`connection/impl/DefaultConnects.java:25`) | Yes | **Enhance:** exponential backoff with jitter, hosts in parallel | S3 |
 | KP-RES-12 | Dead connections | No heartbeat. Pending calls wait for their timeout (`connection/impl/DefaultConnect.java:406-410`) | — | **Fix:** TCP keepalive, and pending calls fail when the channel closes (REL-001) | S3 |
 | KP-RES-13 | Header isolation | Headers leak into later calls on the same thread (`service/imported/ImportedServiceFactory.java:131-135`) | — | **Fix:** an immutable context per call | S3 |
-| KP-RES-14 | Quiet exceptions | Marked exceptions are not logged or counted as failures (`service/impl/QuietExceptions.java:103-116`) | Yes | **Keep** as an "expected failure" marker | S5 |
+| KP-RES-14 | Quiet exceptions | Marked exceptions are not logged or counted as failures (`service/impl/QuietExceptions.java:103-116`) | Yes | **Keep** as an "expected failure" marker | S7 |
 
 ## Server
 
@@ -144,7 +144,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-OBS-01 | Trace propagation | Flat `trace` ID. No parent links. Removed by nodes with tracing off (`header/impl/TraceProcessor.java:45-67`) | No | **Enhance:** W3C `traceparent` with `ActivitySource`, plus the legacy headers. Never strip | S7 |
 | KP-OBS-02 | Call metrics | Count, errors, timeouts, time per host pair. `max` holds the sum (`admin/transfer/impl/DefaultTransfer.java:138-145`) | No | **Fix**, as `Meter` instruments | S7 |
 | KP-OBS-03 | Node metrics | GC, memory, threads, queue waits (`admin/status/impl/StatusGC.java:53-64`) | No | **Enhance:** the .NET runtime meters, plus Kepler's queue, pending and undecodable counts | S7 |
-| KP-OBS-04 | Kepler-Admin feeds | Three feeder services at version `0.0.8` (`admin/status/Feeder.java:13-23`) | No | **Keep** as an optional adapter over KP-OBS-01 to 03 ([D4](spec.md#decisions-needed)) | S7 |
+| KP-OBS-04 | Kepler-Admin feeds | Three feeder services at version `0.0.8` (`admin/status/Feeder.java:13-23`) | No | **Keep** as an optional adapter over KP-OBS-01 to 03, once someone runs Kepler-Admin ([D4](plan-s7-s5.md#decisions)) | — |
 | KP-OBS-05 | Status and configuration nodes | One per node (`zookeeper/ZkContext.java:221-255`) | Yes | **Keep**, with KP-SEC-04 applied | S6 |
 | KP-OBS-06 | Rankings, trends, dashboards | Not in this repository (`README.md` diagrams) | — | **External:** any OpenTelemetry backend | — |
 

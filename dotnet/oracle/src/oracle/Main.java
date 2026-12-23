@@ -14,6 +14,8 @@ import org.springframework.context.support.ClassPathXmlApplicationContext;
 
 import com.kepler.KeplerRemoteException;
 import com.kepler.generic.reflect.GenericService;
+import com.kepler.header.HeadersContext;
+import com.kepler.trace.Trace;
 
 /**
  * The Java side of the interoperability tests. Lines that start with an upper-case keyword are read by the .NET harness.
@@ -38,9 +40,14 @@ public class Main {
 			Main.zookeeper(new File(args[1]), Integer.parseInt(args[2]));
 			break;
 		case "provider":
-			new ClassPathXmlApplicationContext("oracle-provider.xml");
-			System.out.println("READY");
-			new CountDownLatch(1).await();
+			Main.provider("oracle-provider.xml");
+			break;
+		case "hop":
+			// first or last
+			Main.provider("oracle-hop-" + args[1] + ".xml");
+			break;
+		case "chain":
+			Main.chain();
 			break;
 		case "table":
 			Main.client((service, generic) -> new Table(service, generic).run());
@@ -82,6 +89,31 @@ public class Main {
 		System.out.println("DONE");
 		// Kepler leaves non-daemon threads running
 		System.exit(0);
+	}
+
+	private static void provider(String context) throws Exception {
+		new ClassPathXmlApplicationContext(context);
+		System.out.println("READY");
+		new CountDownLatch(1).await();
+	}
+
+	/** Calls the first node of a chain, and prints the trace that it began and what each node saw of it. */
+	private static void chain() throws Exception {
+		ClassPathXmlApplicationContext context = new ClassPathXmlApplicationContext("oracle-hop-client.xml");
+		Hop first = context.getBean(Hop.class);
+		long end = System.currentTimeMillis() + Main.READY_MILLIS;
+		while (true) {
+			try {
+				String seen = first.pass("");
+				System.out.println("CHAIN " + context.getBean(HeadersContext.class).get().get(Trace.TRACE) + " " + seen);
+				System.exit(0);
+			} catch (Exception e) {
+				if (System.currentTimeMillis() > end) {
+					throw e;
+				}
+				Thread.sleep(200);
+			}
+		}
 	}
 
 	/** Prints the first answer that comes from a provider, a failure included. */

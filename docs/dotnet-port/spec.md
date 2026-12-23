@@ -1,7 +1,7 @@
 ---
 title: "PRD: Kepler for .NET"
 type: prd
-status: accepted (S0 to S4)
+status: accepted (S0 to S5, S7)
 accepted: 2026-12-23
 date: 2026-12-23
 baseline: ddec6bf
@@ -11,7 +11,7 @@ tags: [kepler, dotnet-port, prd, spec]
 
 # PRD: Kepler for .NET
 
-**Status:** signed off for slices S0 to S4 on 2026-12-23. S5 to S9 need a new sign-off; the [plan for S7 and S5](plan-s7-s5.md) is proposed. See [Sign-off](#sign-off).
+**Status:** signed off for slices S0 to S4, and for [S7 and S5](plan-s7-s5.md), on 2026-12-23. S6, S8 and S9 need a new sign-off. See [Sign-off](#sign-off).
 
 | Read | For |
 |---|---|
@@ -97,14 +97,13 @@ Names are in domain vocabulary, and no adapter type appears in a signature.
 | `IChannelListenerFactory`, `IChannelListener` | Driven | Take an address; accept channels | Sockets |
 | `IPayloadCodec` | Driven | Scan an envelope, materialise arguments, write a message. Chosen by serial ID | Hessian |
 | `IConnectionObserver`, `IServerObserver` | Driven | Told about connections to providers, and about what goes wrong while serving | Log |
-| `ICallObserver` (S7) | Driven | Told about each attempt and outcome | OpenTelemetry-compatible meters and activities |
 | `ISettingsSource` (S6) | Driven | Supply validated setting changes | ZooKeeper push |
 | `IRequestValidator` (S8) | Driven | Validate arguments | DataAnnotations |
 | `ICompensationStore` (S9) | Driven | Durable compensation records | File |
 
 `TimeProvider` is the clock port. It is in the base library and has a test double.
 
-**A port is added in the slice that needs it, not before.** Dispatching a request, the life cycle of a node and credentials turned out to need none: each has one implementation, in the core or in the hosting project. The Java stack has 17 extension interfaces, and most have one implementation.
+**A port is added in the slice that needs it, not before.** Dispatching a request, the life cycle of a node and credentials turned out to need none: each has one implementation, in the core or in the hosting project. Telemetry needs none either: `ActivitySource` and `Meter` in the base library already are one ([D7](plan-s7-s5.md#decisions)). The Java stack has 17 extension interfaces, and most have one implementation.
 
 ### Projects
 
@@ -204,7 +203,7 @@ Ranked by value against cost. Each is a row in the matrix.
 
 ## Build plan
 
-Data layer first, as you prefer. **Sign-off covers S0 to S4 only.** S5 to S9 are an outline that I will re-plan with what M1 teaches. **M1 is interoperability, not parity.** Parity needs S5 to S9 as well, and dropping any row from them is your decision.
+Data layer first, as you prefer. **Sign-off covers S0 to S5 and S7.** S6, S8 and S9 are an outline. **M1 is interoperability, not parity.** Parity needs S5 to S9 as well, and dropping any row from them is your decision.
 
 | Slice | Delivers | Exit test |
 |---|---|---|
@@ -214,9 +213,11 @@ Data layer first, as you prefer. **Sign-off covers S0 to S4 only.** S5 to S9 are
 | **S3** Client. **Done** | Framing, channels, pending calls, routing with tags, proxy, generic client | The .NET client matches the table against a Java provider. An untagged call never reaches a tagged provider. Killing the provider fails its calls at once |
 | **S4** Server. **Done** | Dispatch, auth, limits, failure mapping, drain | An unmodified Java client matches the table against .NET. A rolling stop under load causes no failed Java call |
 | **M1** | **Four-way interop. First usable release, and the re-planning point** | G1, G3, G4, G5 and G6 |
-| S5 Resilience | Breaker, limiters, per-service queues, fallback, deadlines across hops | Fault-injection tests |
+| S5a Routing and deadlines | [Plan](plan-s7-s5.md#s5a-routing-and-deadlines) | An operation two hops away is cancelled when the budget ends |
+| S5b Protecting the caller | [Plan](plan-s7-s5.md#s5b-protecting-the-caller) | A hung provider stops getting calls, and recovers |
+| S5c Protecting the provider | [Plan](plan-s7-s5.md#s5c-protecting-the-provider) | A saturated service and a greedy caller cost nobody else a call |
 | S6 Configuration | Push, status and configuration nodes | A bad push changes nothing |
-| S7 Observability | Traces, meters, Kepler-Admin feeds | One trace spans Java, .NET and Java |
+| **S7** Observability. **Done** | [Plan](plan-s7-s5.md#s7-observability). Came before S5 | One trace spans Java, .NET and Java |
 | S8 Formats | JSON, generic server, validation | JSON vectors |
 | S9 Patterns | Fork/join, broadcast, compete, compensation | Crash-restart test never compensates a finished call |
 
@@ -247,18 +248,18 @@ Each slice is test-first, reviewed independently and pushed separately.
 
 ## Decisions needed
 
-D1, D2 and D3 were accepted as recommended on 2026-12-23. The others are open.
+D1 to D4 were accepted on 2026-12-23. D6 was built as recommended. D5 is open. D7 to D9 are in the [plan for S7 and S5](plan-s7-s5.md#decisions).
 
 | # | Question | Recommendation | Alternative |
 |---|---|---|---|
 | **D1** | Does parity mean Java's *intended* or *actual* behaviour? `@Broadcast`, `@Async`, `@Compete` and `@Queue` do nothing today | **Intended**, off by default. Anyone who used the annotation wanted the feature, and off-by-default matches Java's own switches | Actual: leave them out. Less work in S5 and S9, but the port ships dead features or silently drops them |
 | **D2** | Must .NET nodes interoperate with live Java nodes? | **Yes.** It is the main reason to port rather than adopt gRPC | No: drop Hessian and the Java registry format. S1 and S2 shrink sharply, but then compare with gRPC first |
 | **D3** | Where does the code live? | **`dotnet/` in this repository.** It shares the vectors, the oracle and the standards | A new repository: cleaner history, but the contract is then split in two |
-| **D4** | Is Kepler-Admin still in use? | Assume not, and leave its feeds until S7 | If it is, I need its source or a running instance |
+| **D4** | Is Kepler-Admin still in use? | **No feeds for now** ([accepted](plan-s7-s5.md#decisions)) | If it is, I need its source or a running instance |
 | **D5** | Will packages be published outside your organisation? | Assume not until the licence is settled | — |
 | **D6** | Which ZooKeeper credential do .NET nodes use, and what happens without one? | **A digest credential** through Java's existing `zkfactory.auth` key. Without one, a node refuses to publish unless open ACLs are switched on explicitly. Shared parent nodes are open by default, with a setting to restrict them once no Java provider is left. For the status and configuration parents, that means no Java node of any kind | Open ACLs by default, as Java does. Simpler, but breaks SEC-003 |
 
-D6 is needed before S2. D4 and D5 can wait.
+D5 can wait.
 
 ## Sign-off
 
@@ -268,5 +269,5 @@ The sign-off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisi
 |---|---|
 | PRD, S0 to S4 | Signed off by the user, 2026-12-23 |
 | ADR 0002 | Accepted, 2026-12-23 |
-| S7, then S5 | [Plan](plan-s7-s5.md) proposed on 2026-12-23. Not signed off |
+| [S7, then S5](plan-s7-s5.md) | Signed off by the user, 2026-12-23 |
 | S6, S8, S9 | Not signed off. Planned after S5 |

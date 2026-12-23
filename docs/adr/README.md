@@ -24,5 +24,6 @@ Record a significant decision that later work must not silently undo: a security
 |---|---|---|---|
 | [0001](0001-restore-kepler-annotation-sources.md) | Restore the kepler-annotation sources into this module | Accepted | 2026-12-21 |
 | [0002](0002-dotnet-port-architecture.md) | Port Kepler to .NET as a hexagonal, wire-compatible library | Accepted | 2026-12-23 |
+| [0003](0003-expected-failures-at-debug-level.md) | The .NET port logs expected failures at debug level | Accepted | 2026-12-23 |
 
 The next expected ADRs are the deserialisation allow-list model (SEC-001) and the ZooKeeper ACL model (SEC-003) for the Java stack, written when that work is scoped. ADR 0002 covers both for the .NET port. Both trade off wire compatibility and operational cost.

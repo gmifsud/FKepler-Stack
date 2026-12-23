@@ -1,3 +1,4 @@
+using System.Diagnostics.Metrics;
 using System.Net;
 using Kepler.Calls;
 using Kepler.Configuration;
@@ -9,6 +10,7 @@ using Kepler.Registry;
 using Kepler.Routing;
 using Kepler.Serving;
 using Kepler.Sockets;
+using Kepler.Telemetry;
 using Kepler.Transport;
 using Kepler.ZooKeeper;
 using Microsoft.Extensions.Configuration;
@@ -34,6 +36,8 @@ public static class KeplerServices
             provider.GetRequiredService<IConfiguration>().ToKeplerSettings(provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(Settings).FullName!)));
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<Membership>();
+        // The .NET host has a factory, and ends its meters
+        services.TryAddSingleton(provider => new NodeTelemetry(provider.GetService<IMeterFactory>()?.Create(NodeTelemetry.Name) ?? new Meter(NodeTelemetry.Name)));
         services.TryAddSingleton<References>();
         services.TryAddSingleton(provider => new ServiceCatalogue(
             provider.GetRequiredService<References>().Interfaces.Concat(provider.GetServices<Export>().Select(export => export.Interface)),
@@ -59,8 +63,9 @@ public static class KeplerServices
             provider.GetRequiredService<ServiceCatalogue>().Types,
             provider.GetRequiredService<PayloadFormats>().Find,
             provider.GetRequiredService<IServerObserver>(),
-            provider.GetRequiredService<TimeProvider>()));
-        services.TryAddSingleton(provider => new Admission(LimitsFrom(provider.GetRequiredService<Settings>()), provider.GetRequiredService<IServerObserver>()));
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<NodeTelemetry>()));
+        services.TryAddSingleton(provider => new Admission(LimitsFrom(provider.GetRequiredService<Settings>()), provider.GetRequiredService<IServerObserver>(), provider.GetRequiredService<NodeTelemetry>()));
         services.TryAddSingleton(provider => new GenericClient(provider.GetRequiredService<ICallInvoker>(), provider.GetRequiredService<ServiceCatalogue>().Types));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, KeplerNode>());
         configure(new KeplerBuilder(services));
@@ -70,15 +75,17 @@ public static class KeplerServices
     private static ICallInvoker CreateInvoker(IServiceProvider provider)
     {
         var settings = provider.GetRequiredService<Settings>();
+        var telemetry = provider.GetRequiredService<NodeTelemetry>();
         Func<ServiceKey, string?> profileOf = provider.GetRequiredService<References>().ProfileOf;
         var remote = new CallInvoker(
             provider.GetRequiredService<InstanceTable>(),
             provider.GetRequiredService<PayloadFormats>().ForRequests,
             provider.GetRequiredService<ConnectionSettings>(),
             settings,
-            profileOf);
+            profileOf,
+            telemetry);
         return settings.Get(KeplerKeys.LocalCalls)
-            ? new LocalInvoker(remote, provider.GetRequiredService<ServiceExports>(), settings, profileOf, provider.GetRequiredService<Admission>(), provider.GetRequiredService<IServerObserver>(), provider.GetRequiredService<TimeProvider>())
+            ? new LocalInvoker(remote, provider.GetRequiredService<ServiceExports>(), settings, profileOf, provider.GetRequiredService<Admission>(), provider.GetRequiredService<IServerObserver>(), provider.GetRequiredService<TimeProvider>(), telemetry)
             : remote;
     }
 

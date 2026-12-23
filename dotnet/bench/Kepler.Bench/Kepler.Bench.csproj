@@ -6,6 +6,7 @@
     <PackageReference Include="Microsoft.Extensions.Configuration" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
+    <PackageReference Include="OpenTelemetry" />
     <ProjectReference Include="../../src/Kepler.Hosting/Kepler.Hosting.csproj" />
     <Compile Include="../../test/Shared/OracleContracts.cs" Link="OracleContracts.cs" />
     <Compile Include="../../test/Shared/OracleService.cs" Link="OracleService.cs" />

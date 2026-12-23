@@ -1,8 +1,10 @@
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Kepler.Calls;
 using Kepler.Configuration;
 using Kepler.Messages;
 using Kepler.Routing;
+using Kepler.Telemetry;
 
 namespace Kepler.Serving;
 
@@ -11,7 +13,7 @@ namespace Kepler.Serving;
 /// Caller and service share the arguments and the result, though, as in Java: neither is copied.
 /// </summary>
 /// <param name="remote">For everything else: also for a call that wants a tag which this node does not have.</param>
-public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Settings settings, Func<ServiceKey, string?> profileOf, Admission admission, IServerObserver observer, TimeProvider time) : ICallInvoker
+public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Settings settings, Func<ServiceKey, string?> profileOf, Admission admission, IServerObserver observer, TimeProvider time, NodeTelemetry telemetry) : ICallInvoker
 {
     private readonly ConcurrentDictionary<ServiceKey, CallPolicy> _policies = new();
     private readonly GuardedObserver _observer = new(observer);
@@ -28,31 +30,39 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
             return remote.InvokeAsync(invocation, cancellationToken);
         }
 
-        var context = CallContext.Received(policy.HeadersOf(invocation.Context), export.Access.Withholds);
-        if (!operation.IsOneWay)
-        {
-            return CallDeadline.RunAsync(invocation, policy, time, either => RunAsync(either).WaitAsync(either), cancellationToken);
-        }
-
-        cancellationToken.ThrowIfCancellationRequested();
         // Its caller does not wait for it, so the node must do so when it stops
-        if (admission.Enter(0) is not null)
+        if (operation.IsOneWay && admission.Enter(0) is not null)
         {
             admission.Leave(0);
             return remote.InvokeAsync(invocation, cancellationToken);
         }
 
-        _ = RunOneWayAsync();
-        return Task.FromResult<object?>(null);
-
-        async Task RunOneWayAsync()
+        var tooLate = cancellationToken.IsCancellationRequested;
+        var call = telemetry.ObservesCalls ? telemetry.CallAsync(invocation, ActivityKind.Internal, time, _ => StartAsync()) : StartAsync();
+        if (!operation.IsOneWay)
         {
-            await ((Task)RunAsync(admission.Abandoned)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            return call;
+        }
+
+        _ = LeaveAfterAsync(call);
+        return tooLate ? Task.FromCanceled<object?>(cancellationToken) : Task.FromResult<object?>(null);
+
+        Task<object?> StartAsync()
+        {
+            var context = CallContext.Received(policy.HeadersOf(invocation.Context, time), export.Access.Withholds);
+            return !operation.IsOneWay ? CallDeadline.RunAsync(invocation, policy, time, either => RunAsync(context, either).WaitAsync(either), cancellationToken)
+                : tooLate ? Task.FromCanceled<object?>(cancellationToken)
+                : RunAsync(context, admission.Abandoned);
+        }
+
+        async Task LeaveAfterAsync(Task oneWay)
+        {
+            await oneWay.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             admission.Leave(0);
         }
 
         // Elsewhere, so that a service that blocks its thread does not keep its caller from the deadline
-        async Task<object?> RunAsync(CancellationToken either)
+        async Task<object?> RunAsync(CallContext context, CancellationToken either)
         {
             using var ended = new IsolatedCancellation(_observer, either);
             var cancelled = ended.Token;
@@ -74,17 +84,22 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
             // Null if it was cancelled
             var failure = run.Exception?.InnerException;
             var isDeclared = operation.Faults.Any(fault => fault.Type.IsInstanceOfType(failure));
+            var thrown = failure ?? new OperationCanceledException();
             var didAsTold = failure is null && cancelled.IsCancellationRequested && !operation.IsOneWay;
             if (!isDeclared && !didAsTold)
             {
-                _observer.OperationFailed(operation, failure ?? new OperationCanceledException());
+                _observer.OperationFailed(operation, thrown);
             }
 
-            // Nobody waits for the rest
-            cancelled.ThrowIfCancellationRequested();
+            // Nobody waits for the rest, except that a one-way call is measured
+            if (!operation.IsOneWay)
+            {
+                cancelled.ThrowIfCancellationRequested();
+            }
+
             return isDeclared
                 ? await run.ConfigureAwait(false)
-                : throw new KeplerException(FailureCode.Internal, RequestDispatcher.ServiceFailed) { RemoteType = RemoteFailure.KeplerRemoteException };
+                : throw new KeplerException(FailureCode.Internal, RequestDispatcher.ServiceFailed) { RemoteType = RemoteFailure.KeplerRemoteException, Withheld = thrown };
         }
     }
 }

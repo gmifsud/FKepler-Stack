@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using Kepler.Calls;
 using Kepler.Configuration;
 using Kepler.Contracts;
@@ -7,6 +8,7 @@ using Kepler.Hessian;
 using Kepler.Messages;
 using Kepler.Registry;
 using Kepler.Routing;
+using Kepler.Telemetry;
 using Kepler.Transport;
 
 namespace Kepler.Core.Tests;
@@ -524,9 +526,9 @@ public sealed class CallTests : IAsyncDisposable
         provider.Break();
         await UntilAsync(() => _network.Attempts.Count >= 8);
 
-        // From 20 ms to 80 ms, of which half is random. BackoffTests check the numbers
+        // From 20 ms to 80 ms, of which half is random. BackoffTests check the numbers. The clock of a pause has ticks of some ms
         var pauses = _network.Attempts.Skip(1).Zip(_network.Attempts.Skip(2), (one, next) => (next.At - one.At).TotalMilliseconds).ToList();
-        Assert.InRange(pauses.Skip(3).Min(), 39, 1000);
+        Assert.InRange(pauses.Skip(3).Min(), 30, 1000);
 
         _network.Listen("h1", provider);
         Assert.Equal("x", await _shop.EchoAsync("x", Cancel));
@@ -755,7 +757,7 @@ public sealed class CallTests : IAsyncDisposable
         new CallInvoker(_table, _codec, _connections, new Settings(((string Key, string Value)[])
         [
             ("com.kepler.invoker.impl.actualinvoker.interval", $"{RetryInterval}"), ("com.kepler.invoker.impl.actualinvoker.timeout", $"{RetryTime}"), .. settings,
-        ] is var all ? all.Select(entry => KeyValuePair.Create(entry.Key, entry.Value)) : []), _ => null));
+        ] is var all ? all.Select(entry => KeyValuePair.Create(entry.Key, entry.Value)) : []), _ => null, new NodeTelemetry(new Meter("test"))));
 
     private sealed class Observer(CallTests test) : IConnectionObserver
     {

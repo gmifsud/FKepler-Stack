@@ -1,7 +1,8 @@
 ---
 title: "Plan: S7 observability, then S5 resilience"
 type: plan
-status: proposed
+status: accepted
+accepted: 2026-12-23
 date: 2026-12-23
 baseline: 8fc3abc
 prd: dotnet-port/spec
@@ -11,7 +12,7 @@ tags: [kepler, dotnet-port, plan]
 
 # Plan: S7 observability, then S5 resilience
 
-**Status:** proposed. Nothing here is built. The [decisions](#decisions-needed) come first.
+**Status:** signed off by the user on 2026-12-23, with the [decisions](#decisions) as recommended. S7 is built: see [what differs](#what-differs-from-the-plan).
 
 This refines two outline slices of the [PRD](spec.md#build-plan) after [M1](m1.md). It covers 16 rows of the [parity matrix](parity-matrix.md), 15 of them for delivery. S6, S8 and S9 stay as they are.
 
@@ -51,11 +52,12 @@ S5 is split because its parts have different risks and can be reviewed alone. Ea
 
 | Instrument | Kind | Tags |
 |---|---|---|
-| `rpc.client.call.duration`, `rpc.server.call.duration` | Histogram, seconds | `rpc.system.name=kepler`, `rpc.method`, `error.type`. On the client also `server.address`, `server.port` |
+| `rpc.client.call.duration`, `rpc.server.call.duration` | Histogram, seconds | `rpc.system.name=kepler`, `rpc.method`, `error.type`, `rpc.status_code`. On the client also `server.address`, `server.port` |
 | `kepler.client.retries` | Counter | `rpc.method`, failure code |
-| `kepler.client.pending_calls`, `kepler.client.instances` | Observable | service, state |
+| `kepler.client.instances` | Observable | service, state |
+| `kepler.client.pending_calls` | Observable | — |
 | `kepler.server.requests`, `.connections`, `.request_bytes`, `.reply_bytes` | Observable | — |
-| `kepler.server.refused`, `.lost`, `.abandoned` | Counter | failure code |
+| `kepler.server.lost`, `.abandoned` | Counter | — |
 
 - **No tag comes from a peer.** An unknown operation counts as `_OTHER`. Otherwise a caller could create any number of time series.
 - **GC, memory and threads** come from the `System.Runtime` meter that .NET already has.
@@ -75,7 +77,13 @@ S5 is split because its parts have different risks and can be reviewed alone. Ea
 | S7-5 | Without a listener, a call allocates no more than at M1 | Allocation test |
 | S7-6 | With metrics and sampled traces on, G6 still holds | `Kepler.Bench` |
 
-**Missing test equipment:** the oracle's Java node cannot call another node. It needs a `relay` operation and its tracing keys switched on. That is part of this slice.
+### What differs from the plan
+
+- **No `kepler.server.refused`.** `rpc.server.call.duration` already counts refused requests by code, so it would be the same number twice.
+- **`kepler.client.pending_calls` has no service.** Calls wait on a connection, and the services of a node share it.
+- **S7-5 is missed by about 40 bytes.** A remote call allocates 10,976 bytes on both sides together, and 10,936 at M1 (0.4%). The asynchronous methods hold one more reference each. Telemetry itself allocates nothing without a listener, which a test checks. A call within the node allocates 3,031 bytes, and 2,968 at M1.
+- **Expected failures at debug level** depart from ERR-001. [ADR 0003](../adr/0003-expected-failures-at-debug-level.md) records it.
+- **The oracle has a chain of nodes** (`Hop.java`) in place of a `relay` operation.
 
 ## S5a: Routing and deadlines
 
@@ -97,7 +105,7 @@ S5 is split because its parts have different risks and can be reviewed alone. Ea
 | # | Criterion | Checked by |
 |---|---|---|
 | S5a-1 | Three hops deep, the operation is cancelled when the first caller's budget ends. A nested call never has more time than its parent | Unit with a manual clock; one interop case |
-| S5a-2 | A budget forwarded by a Java node is ignored | Interop, `relay` |
+| S5a-2 | A budget forwarded by a Java node is ignored | Interop, with the chain of S7 |
 | S5a-3 | In any `W` consecutive calls, each instance gets exactly its weight, with 1 to 200 instances | Property |
 | S5a-4 | A pinned call reaches only its instance. A blocked instance gets no connection | Unit, contract |
 
@@ -169,9 +177,9 @@ Callers behind one NAT address share one allowance.
 
 | Assumption | Would be disproved by | Response |
 |---|---|---|
-| Java passes `traceparent` on. **Read in the code** (`service/imported/ImportedServiceFactory.java:131`, `connection/impl/DefaultServer.java:319`), not yet run | S7-1 | Fall back to `trace` alone, which needs Java's tracing on |
-| A legacy ID can be the parent of a .NET activity. **Probed on .NET 10** | S7-2 | — |
-| Telemetry that nobody listens to is free. **Probed:** no allocation for an unused histogram | S7-5 | Check for a listener earlier |
+| Java passes `traceparent` on (`service/imported/ImportedServiceFactory.java:131`, `connection/impl/DefaultServer.java:319`). **Confirmed** on JDK 8 and 17 by S7-1 | — | — |
+| A legacy ID can be the parent of a .NET activity. **Probed on .NET 10** | **Confirmed** by S7-2 | — |
+| Telemetry that nobody listens to is free. **Confirmed** for telemetry itself | S7-5 | — |
 | Failures in a row work with many calls at once, where the order is that of completion | S5b-2 | A sliding window with a failure ratio. It needs two more settings |
 | Provider budgets do not break callers that rely on work going on after their timeout | Users | A setting to turn budgets off |
 
@@ -181,7 +189,9 @@ A Java node with `headers.enabled=false` breaks a trace and drops budgets. .NET 
 
 Exporters, dashboards and log formats. Adaptive or cluster-wide limits. Breakers based on latency. Hedged requests. OpenTelemetry baggage. Changes to the Java stack.
 
-## Decisions needed
+## Decisions
+
+All accepted as recommended on 2026-12-23.
 
 | # | Question | Recommendation | Alternative |
 |---|---|---|---|
@@ -194,7 +204,5 @@ The breaker, the client limit, the queues and the fallback stay **off by default
 
 ## Housekeeping
 
-- `ParityCoverageTests` takes one number for "delivered through slice". With S7 before S5 it needs a set of slices.
-- On sign-off: move RES-14 to S7 in the matrix, split S5 in the PRD, and record D4 and D7 to D9 there.
 - New README sections: observability, resilience settings, and what Java nodes must switch on.
 - Reviews: the usual independent review for each slice, plus a security review for S5c.

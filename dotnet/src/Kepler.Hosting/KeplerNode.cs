@@ -3,6 +3,7 @@ using Kepler.Configuration;
 using Kepler.Registry;
 using Kepler.Routing;
 using Kepler.Serving;
+using Kepler.Telemetry;
 using Kepler.Transport;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -46,6 +47,7 @@ internal sealed partial class KeplerNode(
     RequestDispatcher dispatcher,
     Admission admission,
     IServerObserver observer,
+    NodeTelemetry telemetry,
     TimeProvider time,
     ILogger<KeplerNode> logger) : IHostedLifecycleService, IAsyncDisposable
 {
@@ -66,6 +68,11 @@ internal sealed partial class KeplerNode(
         {
             // Otherwise the first call would find out what is wrong with them
             _ = CallPolicy.From(settings, references.ProfileOf(service));
+        }
+
+        if (references.Keys.Any())
+        {
+            telemetry.Watch(table);
         }
 
         if (services.All.Any())
@@ -138,6 +145,7 @@ internal sealed partial class KeplerNode(
         var listener = listeners.Listen();
         _node = new LocalNode(settings, host, listener.Port, exports.ConnectToken);
         _server = new RequestServer(listener, dispatcher, admission, observer, exports.RefusesConnection());
+        telemetry.Watch(_server);
         _server.Start();
     }
 

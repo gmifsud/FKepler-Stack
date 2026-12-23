@@ -31,7 +31,7 @@ tags: [agent-engineering, context-map, kepler]
 | Dependencies and build | Identifying versions; cwd: repository root | [`pom.xml`](../pom.xml). Its lifecycle is the command catalogue for the Java stack; there is no CI. The port has its own: [`dotnet/README.md`](../dotnet/README.md). JDK support and runtime flags: [build-and-run.md](build-and-run.md). |
 | Vendored third-party code | Before editing `src/main/java/com/kepler/com/caucho/**` or `.../org/apache/**` | No owner is documented. These are repackaged forks; treat them as third-party. |
 | Tests | Any behavioural change | [testing.md](testing.md): `mvn -B verify` runs the codec and ACK-path suites. Its catalogue owns test IDs. The server pipeline and ZooKeeper registry have no tests yet (P3, partial). |
-| .NET port | Any work on the port | [dotnet-port/spec.md](dotnet-port/spec.md) (PRD, S0 to S4 signed off). Code, build and tests: [`dotnet/README.md`](../dotnet/README.md), with its [context briefing](dotnet-port/context-briefing.md), [parity matrix](dotnet-port/parity-matrix.md), [wire contract](dotnet-port/wire-contract.md), [performance](dotnet-port/performance.md), [M1 notes](dotnet-port/m1.md) and the proposed [plan for S7 and S5](dotnet-port/plan-s7-s5.md) |
+| .NET port | Any work on the port | [dotnet-port/spec.md](dotnet-port/spec.md) (PRD, S0 to S5 and S7 signed off). Code, build and tests: [`dotnet/README.md`](../dotnet/README.md), with its [context briefing](dotnet-port/context-briefing.md), [parity matrix](dotnet-port/parity-matrix.md), [wire contract](dotnet-port/wire-contract.md), [performance](dotnet-port/performance.md), [M1 notes](dotnet-port/m1.md) and the [plan for S7 and S5](dotnet-port/plan-s7-s5.md) |
 | Requirements and tracker | Planning | **Not established** (D3), except for the .NET port |
 | Commit, branch and PR conventions | Publishing | **Not established** (D3) |
 | Environment | Running the framework | A ZooKeeper ensemble is required. Configuration comes from `classpath:kepler.conf` (override with `-Dconf`), which is not shipped. [build-and-run.md](build-and-run.md#run-a-provider-and-a-consumer) runs a provider and a consumer with an in-process ZooKeeper. |
@@ -61,7 +61,7 @@ Routing is guidance for agents. It does not authorise test execution during revi
 | Verification | Partial. `mvn -B verify` builds from Maven Central alone (P2, [ADR 0001](adr/0001-restore-kepler-annotation-sources.md)) and runs the codec and ACK-path suites ([testing.md](testing.md)). The server pipeline and registry are untested. |
 | Work and collaboration | **Gap** (D3) |
 | Environment | Partial: ZooKeeper and config sources are documented, and [build-and-run.md](build-and-run.md) has a tested local procedure. |
-| Decisions and vocabulary | [adr/README.md](adr/README.md) (2 accepted), [translation-glossary.md](translation-glossary.md) |
+| Decisions and vocabulary | [adr/README.md](adr/README.md) (3 accepted), [translation-glossary.md](translation-glossary.md) |
 | Workflow selection | Default routing via [AGENTS.md](../AGENTS.md) |
 
 ## Adoption record

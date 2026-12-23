@@ -138,6 +138,9 @@ public static class KeplerKeys
     /// <summary>Whether a client sends the token that the provider has published, and a provider with a published token expects it.</summary>
     public static SettingKey<bool> ConnectTokenEnabled { get; } = SettingKey.Flag("com.kepler.token.impl.connecttokencontext.enabled", false);
 
+    /// <summary>Whether calls carry what Java nodes trace them by. The W3C headers do not depend on it.</summary>
+    public static SettingKey<bool> Trace { get; } = SettingKey.Flag("com.kepler.trace.trace.enabled", false);
+
     public static SettingKey<string> AliasVersion { get; } = SettingKey.Text("com.kepler.service.exported.exporteddiscovery.alias_version", "");
 
     public static SettingKey<string> AliasCatalog { get; } = SettingKey.Text("com.kepler.service.exported.exporteddiscovery.alias_catalog", "");
@@ -163,7 +166,7 @@ public static class KeplerKeys
         CallTimeout, RetryInterval, RetryTime, ConnectTimeout, ReconnectDelay, Serial,
         Binding, Port, PortRange, PortIsFixed, MaxConnections,
         RejectEnabled, RejectRule, RejectService, RejectAddress,
-        AccessTokenEnabled, AccessTokenHeader, AccessToken, ConnectTokenEnabled,
+        AccessTokenEnabled, AccessTokenHeader, AccessToken, ConnectTokenEnabled, Trace,
         AliasVersion, AliasCatalog, LocalCalls, WithdrawalGrace,
         .. NotInJava,
     ];

@@ -9,7 +9,17 @@ namespace Kepler.Hosting;
 /// <summary>Writes to the log what goes wrong while this node serves. Never writes headers or arguments: they can hold secrets.</summary>
 internal sealed partial class ServerLog(ILogger<ServerLog> logger) : IServerObserver
 {
-    public void OperationFailed(Operation operation, Exception failure) => LogOperationFailed($"{operation}", failure);
+    public void OperationFailed(Operation operation, Exception failure)
+    {
+        if (operation.Expects(failure))
+        {
+            LogExpectedFailure($"{operation}", failure);
+        }
+        else
+        {
+            LogOperationFailed($"{operation}", failure);
+        }
+    }
 
     public void RequestRefused(string peer, RequestHead request, FailureCode code, string reason, Exception? cause)
     {
@@ -59,6 +69,9 @@ internal sealed partial class ServerLog(ILogger<ServerLog> logger) : IServerObse
 
     [LoggerMessage(8, LogLevel.Error, "Cannot accept connections. Trying again until it works")]
     private partial void LogAcceptFailed(Exception failure);
+
+    [LoggerMessage(10, LogLevel.Debug, "{Operation} failed as expected. The caller learns only that it failed")]
+    private partial void LogExpectedFailure(string operation, Exception failure);
 
     [LoggerMessage(9, LogLevel.Warning, "A service failed to react to the end of a call")]
     private partial void LogCancellationFailed(Exception failure);

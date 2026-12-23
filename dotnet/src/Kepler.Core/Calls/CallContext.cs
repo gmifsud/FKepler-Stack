@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
 using Kepler.Configuration;
+using Kepler.Telemetry;
 
 namespace Kepler.Calls;
 
@@ -38,7 +39,7 @@ public sealed record CallContext
     /// <summary>In milliseconds since 1970, by the clock of the caller. If it is negative, a Java provider never replies.</summary>
     internal const string JavaDeadline = "com.kepler.ack.impl.ackfuture.timeout_propagate";
 
-    private static readonly FrozenSet<string> HopHeaders = [KeplerKeys.HostTag.Name, KeplerKeys.HostToken.Name, GenericClient.Marker, JavaDeadline];
+    private static readonly FrozenSet<string> HopHeaders = [KeplerKeys.HostTag.Name, KeplerKeys.HostToken.Name, GenericClient.Marker, JavaDeadline, TraceHeaders.Span, TraceHeaders.StartTime];
 
     public CallContext With(string header, string? value) => this with { Headers = Headers.SetItem(header, value) };
 

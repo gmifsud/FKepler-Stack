@@ -142,7 +142,10 @@ A string-to-string map on requests only. Java sends headers only when `com.keple
 | `token_header` (name configurable) | Access token |
 | `com.kepler.ack.impl.ackfuture.timeout_propagate` | Absolute deadline, epoch ms on the caller's clock. **Read a negative value as no deadline:** Java overflows when its timeout is 0 or less (`ack/impl/AckFuture.java:173-176`). Never send or forward one, because Java servers treat it as expired and do not reply. Omit the header instead |
 | `com.kepler.generic.reflect.impl.defaultdelegate.delegate` = `generic_reflect` | Generic call marker |
-| `trace`, `span`, `start_time`, `trace_to_cover` | Legacy tracing |
+| `trace` | Legacy trace ID: any text. Java creates 24 upper-case hexadecimal digits or a UUID. Never change one that exists |
+| `span`, `start_time` | Legacy, for one hop: 24 hexadecimal digits, and epoch ms. Never forward them |
+| `trace_to_cover` | The `trace` to use if there is none |
+| `traceparent`, `tracestate` | [W3C trace context](https://www.w3.org/TR/trace-context/), from .NET nodes. A Java node with headers on passes them on unread, like every header it does not know |
 | `user` | Application user |
 
 ## 6. Generic calls

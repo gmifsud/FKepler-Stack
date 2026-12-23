@@ -1,7 +1,7 @@
 ---
 title: Performance
 type: baseline
-status: .NET passes (M1)
+status: .NET passes (M1), also with telemetry (S7)
 date: 2026-12-23
 tags: [kepler, dotnet-port, performance]
 ---
@@ -75,6 +75,25 @@ Both limits are wider than the spread of single runs on JDK 8, apart from throug
 The slowest .NET run was faster than the fastest Java run in every cell. Java was slower than in the first measurement above, by 6% with 32 callers and by 35% with one. Even against those older numbers, .NET would pass.
 
 The loop differs in one way: a Java caller is a thread that blocks, and a .NET caller is a task, because that is how each library is used.
+
+## With telemetry
+
+**Passes** (S7-6). The same workload, with OpenTelemetry recording every span and measurement on both sides, and an exporter that drops them. Java, .NET and .NET with telemetry ran one after the other, on JDK 8. Medians of three runs.
+
+| Callers | | Java | .NET | .NET, observed | Observed / Java | Limit |
+|---|---|---|---|---|---|---|
+| 32 | Calls per second | 38,586 | 63,427 | 59,089 | **153%** | ≥ 90% |
+| | p50 | 740 µs | 470 µs | 510 µs | 69% | |
+| | p99 | 2,331 µs | 1,292 µs | 1,378 µs | **59%** | ≤ 125% |
+| 1 | Calls per second | 3,741 | 9,208 | 7,528 | **201%** | ≥ 90% |
+| | p50 | 213 µs | 104 µs | 121 µs | 57% | |
+| | p99 | 805 µs | 254 µs | 408 µs | **51%** | ≤ 125% |
+
+Recording everything costs 7% of the throughput with 32 callers and 18% with one, and about 1.5 KB of memory for each call in the client process. A real exporter also needs time to send, and a sampler saves some of it.
+
+```bash
+dotnet/oracle/baseline.sh java net observed
+```
 
 ## What this does not show
 

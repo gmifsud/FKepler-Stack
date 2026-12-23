@@ -1,10 +1,12 @@
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using Kepler.Configuration;
 using Kepler.Contracts;
 using Kepler.Messages;
 using Kepler.Registry;
 using Kepler.Routing;
+using Kepler.Telemetry;
 using Kepler.Transport;
 
 namespace Kepler.Calls;
@@ -12,7 +14,7 @@ namespace Kepler.Calls;
 /// <summary>Calls the instances in an <see cref="InstanceTable"/>. One deadline covers everything, further attempts included.</summary>
 /// <param name="codec">The format of requests. Replies say which format they have.</param>
 /// <param name="profileOf">The configuration profile of a service.</param>
-public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, ConnectionSettings connections, Settings settings, Func<ServiceKey, string?> profileOf) : ICallInvoker
+public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, ConnectionSettings connections, Settings settings, Func<ServiceKey, string?> profileOf, NodeTelemetry telemetry) : ICallInvoker
 {
     private readonly ConcurrentDictionary<ServiceKey, CallPolicy> _policies = new();
 
@@ -20,19 +22,26 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
     {
         ArgumentNullException.ThrowIfNull(invocation);
         var policy = _policies.GetOrAdd(invocation.Operation.Service, service => CallPolicy.From(settings, profileOf(service)));
-        return CallDeadline.RunAsync(invocation, policy, connections.Time, either => RepeatAsync(invocation, policy, either), cancellationToken);
+        return telemetry.ObservesCalls ? ObserveAsync(invocation, policy, cancellationToken) : RunAsync(invocation, policy, null, cancellationToken);
     }
 
-    private async Task<object?> RepeatAsync(Invocation invocation, CallPolicy policy, CancellationToken cancellationToken)
+    private Task<object?> ObserveAsync(Invocation invocation, CallPolicy policy, CancellationToken cancellationToken) =>
+        telemetry.CallAsync(invocation, ActivityKind.Client, connections.Time, observed => RunAsync(invocation, policy, observed, cancellationToken));
+
+    private Task<object?> RunAsync(Invocation invocation, CallPolicy policy, ObservedCall? observed, CancellationToken cancellationToken) =>
+        CallDeadline.RunAsync(invocation, policy, connections.Time, either => RepeatAsync(invocation, policy, observed, either), cancellationToken);
+
+    private async Task<object?> RepeatAsync(Invocation invocation, CallPolicy policy, ObservedCall? observed, CancellationToken cancellationToken)
     {
         var service = invocation.Operation.Service;
         // An attempt that may have reached the operation is repeated once at most: the request may be what broke the provider
         var mayRunAgain = invocation.Operation.IsIdempotent;
         var started = connections.Time.GetTimestamp();
         var tag = policy.TagOf(invocation.Context);
-        var headers = policy.HeadersOf(invocation.Context);
+        var headers = policy.HeadersOf(invocation.Context, connections.Time);
         var tried = new HashSet<InstanceId>();
         KeplerException? mayHaveRun = null;
+        KeplerException? last = null;
         while (true)
         {
             var changed = table.Changed;
@@ -47,6 +56,13 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
             }
             else
             {
+                if (last is not null)
+                {
+                    telemetry.Retried(invocation.Operation.FullName, last.Code);
+                    observed?.Repeats(last.Code);
+                }
+
+                observed?.GoesTo(chosen.Instance.Id);
                 try
                 {
                     return await AttemptAsync(
@@ -57,7 +73,7 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
                 }
                 catch (KeplerException again) when (!again.IsFinal && (again.Code.ProvesNothingRan() || (mayRunAgain && again.Code.LeavesItOpen())))
                 {
-                    failure = again;
+                    failure = last = again;
                     if (again.Code.LeavesItOpen())
                     {
                         mayRunAgain = false;

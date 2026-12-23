@@ -1,4 +1,5 @@
 using Kepler.Calls;
+using Kepler.Telemetry;
 
 namespace Kepler.Serving;
 
@@ -25,7 +26,7 @@ public sealed record ServerLimits
 
 /// <summary>Counts the work of a node, wherever it comes from: that is what a node must finish before it stops.</summary>
 #pragma warning disable CA1001 // The token source has no timer, and calls that outlive the node may still look at its token
-public sealed class Admission(ServerLimits limits, IServerObserver observer)
+public sealed class Admission(ServerLimits limits, IServerObserver observer, NodeTelemetry telemetry)
 #pragma warning restore CA1001
 {
     /// <summary>For calls that have been cancelled to answer.</summary>
@@ -43,6 +44,8 @@ public sealed class Admission(ServerLimits limits, IServerObserver observer)
 
     /// <summary>Requests that are not finished yet.</summary>
     public int Requests => Volatile.Read(ref _requests);
+
+    public long RequestBytes => Volatile.Read(ref _requestBytes);
 
     /// <summary>The bytes of results that wait to be sent.</summary>
     public long ReplyBytes => Volatile.Read(ref _replyBytes);
@@ -113,7 +116,9 @@ public sealed class Admission(ServerLimits limits, IServerObserver observer)
         }
         catch (Exception impatience) when (impatience is TimeoutException or OperationCanceledException)
         {
-            _observer.CallsAbandoned(Requests);
+            var left = Requests;
+            telemetry.Abandoned(left);
+            _observer.CallsAbandoned(left);
             await AbandonAsync().ConfigureAwait(false);
             await Task.WhenAny(_drained.Task, Task.Delay(LastReplies, CancellationToken.None)).ConfigureAwait(false);
         }

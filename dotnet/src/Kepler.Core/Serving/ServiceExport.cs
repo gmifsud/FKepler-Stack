@@ -12,6 +12,8 @@ public sealed class ServiceExport
 {
     private readonly FrozenDictionary<Operation, Body> _bodies;
 
+    private readonly FrozenDictionary<string, string> _names;
+
     private delegate Task<object?> Body(object service, IReadOnlyList<object?> arguments, CancellationToken cancellationToken);
 
     /// <param name="key">Need not be the contract's own key: a service can have aliases and several versions.</param>
@@ -22,6 +24,7 @@ public sealed class ServiceExport
         Contract = contract;
         Activation = activation;
         Access = access ?? AccessPolicy.Open;
+        _names = contract.Operations.Select(operation => operation.Name).Distinct().ToFrozenDictionary(name => name, name => $"{key.Name}/{name}");
         _bodies = contract.Operations.ToFrozenDictionary(operation => operation, CreateBody);
     }
 
@@ -38,6 +41,9 @@ public sealed class ServiceExport
 
     /// <summary>False for a call without a contract, and for one with a contract that only resembles this one.</summary>
     internal bool Has(Operation operation) => _bodies.ContainsKey(operation);
+
+    /// <summary>The name of an operation for telemetry, with the service. Null if there is none.</summary>
+    internal string? FullNameOf(string operation) => _names.GetValueOrDefault(operation);
 
     /// <summary>Throws whatever the service throws.</summary>
     internal Task<object?> RunAsync(Operation operation, IReadOnlyList<object?> arguments, CancellationToken cancellationToken)

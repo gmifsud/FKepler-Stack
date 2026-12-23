@@ -141,7 +141,7 @@ public sealed class RequestServer(IChannelListener listener, RequestDispatcher d
         try
         {
             // On the receive loop, so that a peer that ignores refusals has to wait for its own replies
-            await ReplyAsync(channel, dispatcher.Refuse(frame, channel.Peer, code, reason)).ConfigureAwait(false);
+            await ReplyAsync(channel, await dispatcher.RefuseAsync(frame, channel.Peer, code, reason).ConfigureAwait(false)).ConfigureAwait(false);
         }
         finally
         {

@@ -33,8 +33,10 @@ public sealed class Oracle : IAsyncLifetime
     internal static OracleProcess StartZooKeeper(string data, int port) => OracleProcess.Start(Script, ["run", "zk", data, $"{port}"]);
 
     /// <param name="root">Where to register. A test that stops its provider needs its own, or else the clients of other tests call it.</param>
-    public async Task<OracleProcess> ProviderAsync(string root = "/kepler", params (string Key, string Value)[] settings) =>
-        (await ReadyAsync(Kepler([$"-Dcom.kepler.zookeeper.zkcontext.root={root}", .. settings.Select(setting => $"-D{setting.Key}={setting.Value}")], ["provider"]))).Process;
+    public Task<OracleProcess> ProviderAsync(string root = "/kepler", params (string Key, string Value)[] settings) => ServerAsync(root, settings, "provider");
+
+    /// <summary>Starts a command that serves until it is disposed, and waits until it does.</summary>
+    public async Task<OracleProcess> ServerAsync(string root, (string Key, string Value)[] settings, params string[] command) => (await ReadyAsync(StartClient(root, settings, command))).Process;
 
     /// <summary>Runs a Java client to completion and returns the lines it printed.</summary>
     public Task<IReadOnlyList<string>> ClientAsync(string serial, params string[] command) => ClientAsync("/kepler", [("com.kepler.serial.serialid.serial", serial)], command);

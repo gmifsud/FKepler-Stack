@@ -77,6 +77,30 @@ public sealed class InstanceTable(ConnectionSettings settings) : IAsyncDisposabl
     /// <summary>The instances of a service that are connected. Null if this node does not follow the service.</summary>
     internal IReadOnlyList<Candidate>? Active(ServiceKey service) => _active.GetValueOrDefault(service);
 
+    /// <summary>Calls that wait for a reply, from any instance.</summary>
+    internal int PendingCalls
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _connections.Values.Concat(_retiring).Sum(connection => connection.Link?.Pending.Count ?? 0);
+            }
+        }
+    }
+
+    /// <summary>How many instances each service has, and how many of them are connected.</summary>
+    internal IReadOnlyList<(ServiceKey Key, int All, int Connected)> Known
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return [.. _services.Select(service => (service.Key, service.Value.Count, service.Value.Count(instance => _connections.GetValueOrDefault(instance.Id)?.Link is not null)))];
+            }
+        }
+    }
+
     /// <summary>Why an instance of a service is not connected, if any is not.</summary>
     internal Exception? FailureOf(ServiceKey service)
     {

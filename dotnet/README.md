@@ -2,7 +2,7 @@
 
 The .NET port of the Kepler RPC stack. It joins a Kepler estate without changes to the Java nodes. The requirements and the plan are in the [PRD](../docs/dotnet-port/spec.md).
 
-**State: slice S4, milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
+**State: slice S7, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
 
 ## Build and test
 
@@ -30,7 +30,7 @@ Run it from this folder, because `global.json` here selects the test runner. It 
 ## Rules that the tests enforce
 
 - **Dependencies point inward** (`ArchitectureTests`). To add a project, add it to the rule there.
-- **A delivered parity row has a test** (`ParityCoverageTests`). Mark a test with `[Parity("KP-…")]`. When a slice is done, raise `DeliveredThroughSlice`.
+- **A delivered parity row has a test** (`ParityCoverageTests`). Mark a test with `[Parity("KP-…")]`. When a slice is done, add it to `Delivered`.
 - **`oracle/expected.tsv` holds the result of every case for every client and server pairing.** Change a cell only with a reason: it is the definition of interoperability.
 
 ## Contracts
@@ -41,6 +41,7 @@ A contract is an interface that mirrors the Java one. `test/Shared/OracleContrac
 - Methods return `Task` or `Task<T>`. Names follow Java's convention (`GetOrderAsync` is `getOrder`); `[KeplerName]` overrides one.
 - Use nullable types for Java's boxed types: `int?` is `Integer`, `int` is `int`.
 - `[KeplerFault]` is Java's `throws`.
+- `[KeplerExpected]` is Java's `@QuietThrowable` on an exception, and `@QuietMethod` on an operation, where it names the exceptions. See [Traces and metrics](#traces-and-metrics).
 - Every public property needs a public getter and setter, because it is a Java field. `[KeplerIgnore]` leaves one out.
 - Prefer simple types as map keys and set items. A class of yours there is compared by its own `Equals` and `GetHashCode`, so they must cope with keys that a peer chose to collide, and with an object that contains itself. A record copes with neither.
 - The catalogue is built when the node starts, and reports every problem at once.
@@ -100,6 +101,38 @@ All of these are off by default, as in Java.
 - **A Java client sends tokens only if `com.kepler.header.headers.enabled` is `true`.**
 - **`addressreject.address` takes IP addresses and ranges,** such as `10.0.0.7,10.1.0.0/16`. Java takes host names from reverse DNS, which whoever owns an address can choose. A node with host names there does not start.
 - **None of this encrypts anything.** Tokens cross the network in the clear, as in Java.
+
+## Traces and metrics
+
+The node reports through .NET's own `ActivitySource` and `Meter`, both named `Kepler`. Nothing is recorded until something listens. With OpenTelemetry, whose packages your application adds:
+
+```csharp
+builder.Services.AddOpenTelemetry()
+    .WithTracing(traces => traces.AddSource("Kepler"))
+    .WithMetrics(metrics => metrics.AddMeter("Kepler", "Kepler.ZooKeeper"));
+```
+
+Then add an exporter. Garbage collection, memory and threads come from .NET's `System.Runtime` meter.
+
+| Instrument | Tags besides `rpc.system.name` |
+|---|---|
+| `rpc.client.call.duration`, `rpc.server.call.duration` | `rpc.method`, such as `com.acme.OrderService/getOrder`. After a failure `error.type`, and `rpc.status_code` if there is a [code](../docs/dotnet-port/spec.md#failure-model). On the client `server.address` and `server.port`, unless the call stayed within the node |
+| `kepler.client.retries` | `rpc.method`, `error.type` of the attempt before |
+| `kepler.client.pending_calls` | None |
+| `kepler.client.instances` | `kepler.service`, `kepler.state`: `connected` or `disconnected` |
+| `kepler.server.connections`, `.requests`, `.request_bytes`, `.reply_bytes` | None. Results below 4 KiB do not count |
+| `kepler.server.lost`, `.abandoned` | None. Requests that could not be answered, and calls cancelled because the node had to stop |
+
+- **A call counts once,** further attempts included, however it ends. So the number of errors is the number of measurements with `error.type`.
+- **An operation that the node does not know is `_OTHER`,** and so is every generic call. Otherwise a caller could create any number of time series. The span has the real name.
+- **A call within the node** counts on the client's side only, but with what its service threw. A one-way call counts when the service has finished, not when its caller goes on.
+- **An expected failure is not an error.** It has the tag `kepler.expected_failure` in place of `error.type`, and the log has it at debug level. Its caller sees no difference. If the operation does not declare the exception, only the provider can know that it was expected.
+
+**Traces cross Java nodes** if those have `com.kepler.header.headers.enabled=true`. They pass the W3C header `traceparent` on unread, and add no spans themselves. A Java node without that setting ends the trace.
+
+- **A `tracestate`** of more than 512 characters, or with control characters, is dropped. The trace goes on without it.
+- **A trace that Java began** goes on under the same ID, with zeros in front. An ID that is not hexadecimal, or longer than 32 digits, is hashed. The tag `kepler.trace` has the original. Such a trace always counts as sampled, because Java cannot say.
+- **For Java's own tracing** (its `trace`, `span` and `start_time` headers), set `com.kepler.trace.trace.enabled=true` here as well. An existing `trace` is always passed on. Java nodes delete it if their own setting is off.
 
 ## Configuration
 

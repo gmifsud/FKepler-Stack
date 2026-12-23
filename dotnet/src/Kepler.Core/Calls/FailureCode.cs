@@ -62,4 +62,7 @@ public sealed class KeplerException : Exception
 
     /// <summary>Whether another attempt would fail in the same way, whatever the code says.</summary>
     internal bool IsFinal { get; init; }
+
+    /// <summary>What a service of this node threw. For telemetry only: its caller must learn no more than one from elsewhere.</summary>
+    internal Exception? Withheld { get; init; }
 }

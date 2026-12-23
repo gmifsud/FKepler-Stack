@@ -3,13 +3,14 @@ using System.Globalization;
 using Kepler.Calls;
 using Kepler.Contracts;
 using Kepler.Messages;
+using Kepler.Telemetry;
 using Kepler.Transport;
 
 namespace Kepler.Serving;
 
 /// <summary>Answers one request: checks the caller, finds the operation, creates the arguments, runs it, and writes the reply.</summary>
 /// <param name="codec">Finds the format of a frame, or throws <see cref="PayloadException"/>.</param>
-public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue types, Func<byte, IPayloadCodec> codec, IServerObserver observer, TimeProvider time)
+public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue types, Func<byte, IPayloadCodec> codec, IServerObserver observer, TimeProvider time, NodeTelemetry telemetry)
 {
     internal const string ServiceFailed = "The service failed";
     private const string ResultNotSent = "The result could not be sent";
@@ -29,21 +30,22 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
 
         var head = request.Head;
         var export = exports.Find(head.Service);
+        using var observed = telemetry.Receive(head, export?.FullNameOf(head.Operation), time);
         if (export is null)
         {
-            return Refuse(format, peer, head, FailureCode.NotFound, $"{PeerText.Shown($"{head.Service}")} is not provided here");
+            return Refuse(format, peer, head, FailureCode.NotFound, $"{PeerText.Shown($"{head.Service}")} is not provided here", observed);
         }
 
         if (export.Access.Check(peer, head.Headers) is { } denied)
         {
-            return Refuse(format, peer, head, denied, denied == FailureCode.Unauthenticated ? "A credential is missing or wrong" : "The caller is not allowed to use this service");
+            return Refuse(format, peer, head, denied, denied == FailureCode.Unauthenticated ? "A credential is missing or wrong" : "The caller is not allowed to use this service", observed);
         }
 
         // Java writes a negative one for a call without a timeout
         if (long.TryParse(head.Headers.GetValueOrDefault(CallContext.JavaDeadline), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var deadline)
             && deadline >= 0 && time.GetUtcNow().ToUnixTimeMilliseconds() > deadline)
         {
-            return Refuse(format, peer, head, FailureCode.DeadlineExceeded, "The deadline of the call had passed when it arrived");
+            return Refuse(format, peer, head, FailureCode.DeadlineExceeded, "The deadline of the call had passed when it arrived", observed);
         }
 
         var found = Overloads.Find(export.Contract, types, head.Operation, request.ArgumentTypes);
@@ -51,8 +53,8 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
         {
             var signature = PeerText.Shown($"{head.Service}.{head.Operation}({string.Join(", ", request.ArgumentTypes)})");
             return found.Count == 0
-                ? Refuse(format, peer, head, FailureCode.NotFound, $"There is no operation {signature}")
-                : Refuse(format, peer, head, FailureCode.InvalidArgument, $"{signature} fits more than one operation");
+                ? Refuse(format, peer, head, FailureCode.NotFound, $"There is no operation {signature}", observed)
+                : Refuse(format, peer, head, FailureCode.InvalidArgument, $"{signature} fits more than one operation", observed);
         }
 
         object?[] arguments;
@@ -62,7 +64,7 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
         }
         catch (PayloadException failure)
         {
-            return Refuse(format, peer, head, FailureCode.InvalidArgument, $"The arguments of {operation} cannot be read", failure);
+            return Refuse(format, peer, head, FailureCode.InvalidArgument, $"The arguments of {operation} cannot be read", observed, failure);
         }
 
         // One for each call: what a service does when it is cancelled must hold up neither whoever cancels nor other calls
@@ -81,19 +83,33 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
 #pragma warning restore CA1031
         {
             // The service did as it was told. Of a one-way call that is lost, nobody else would hear
-            return failure is OperationCanceledException && cancelled.IsCancellationRequested && !operation.IsOneWay
-                ? Failure(format, head, FailureCode.Internal, ServiceFailed)
-                : Fail(format, head, operation, failure, takes);
+            if (failure is OperationCanceledException && cancelled.IsCancellationRequested && !operation.IsOneWay)
+            {
+                observed?.Fail(FailureCode.Cancelled);
+                return Failure(format, head, FailureCode.Internal, ServiceFailed);
+            }
+
+            return Fail(format, head, operation, failure, takes, observed);
         }
 
         return Encode(format, takes, output => format.WriteResult(output, head.Correlation, operation.Result, result), out var refused)
-            ?? Report(format, head, operation, refused!, ResultNotSent);
+            ?? Report(format, head, operation, refused!, ResultNotSent, observed);
     }
 
     /// <summary>Answers a request without looking at it any further.</summary>
     /// <returns>Null if the request does not say which call it belongs to.</returns>
-    public Frame? Refuse(Frame frame, string peer, FailureCode code, string reason) =>
-        Scan(frame, peer) is var (format, request) ? Refuse(format, peer, request.Head, code, reason) : null;
+    public async Task<Frame?> RefuseAsync(Frame frame, string peer, FailureCode code, string reason)
+    {
+        // Asynchronous only so that its activity does not become that of the receive loop
+        if (Scan(frame, peer) is not var (format, request))
+        {
+            return null;
+        }
+
+        var head = request.Head;
+        using var observed = telemetry.Receive(head, exports.Find(head.Service)?.FullNameOf(head.Operation), time);
+        return Refuse(format, peer, head, code, reason, observed);
+    }
 
     private (IPayloadCodec Format, ScannedRequest Request)? Scan(Frame frame, string peer)
     {
@@ -104,31 +120,35 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
         }
         catch (PayloadException failure)
         {
+            telemetry.Lost();
             _observer.RequestLost(peer, failure);
             return null;
         }
     }
 
-    private Frame Refuse(IPayloadCodec format, string peer, RequestHead head, FailureCode code, string reason, Exception? cause = null)
+    private Frame Refuse(IPayloadCodec format, string peer, RequestHead head, FailureCode code, string reason, ObservedCall? observed, Exception? cause = null)
     {
+        observed?.Fail(code);
         _observer.RequestRefused(peer, head, code, reason, cause);
         return Failure(format, head, code, reason);
     }
 
-    private Frame Fail(IPayloadCodec format, RequestHead head, Operation operation, Exception failure, Func<int, bool> takes)
+    private Frame Fail(IPayloadCodec format, RequestHead head, Operation operation, Exception failure, Func<int, bool> takes, ObservedCall? observed)
     {
         if (operation.Faults.FirstOrDefault(fault => fault.Type.IsInstanceOfType(failure)) is { } fault)
         {
+            observed?.Fail(failure, operation);
             return Encode(format, takes, output => format.WriteFailure(output, head.Correlation, new RemoteFailure(fault.JavaName, failure.Message, Fault: failure)), out var refused)
-                ?? Report(format, head, operation, new AggregateException(failure, refused!), ServiceFailed);
+                ?? Report(format, head, operation, new AggregateException(failure, refused!), ServiceFailed, observed);
         }
 
-        return Report(format, head, operation, failure, ServiceFailed);
+        return Report(format, head, operation, failure, ServiceFailed, observed);
     }
 
     /// <summary>Tells the observer everything and the caller nothing (ERR-002).</summary>
-    private Frame Report(IPayloadCodec format, RequestHead head, Operation operation, Exception failure, string message)
+    private Frame Report(IPayloadCodec format, RequestHead head, Operation operation, Exception failure, string message, ObservedCall? observed)
     {
+        observed?.Fail(failure, operation, FailureCode.Internal);
         _observer.OperationFailed(operation, failure);
         return Failure(format, head, FailureCode.Internal, message);
     }

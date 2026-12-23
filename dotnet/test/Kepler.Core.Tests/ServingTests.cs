@@ -1,11 +1,13 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Diagnostics.Metrics;
 using Kepler.Calls;
 using Kepler.Contracts;
 using Kepler.Hessian;
 using Kepler.Messages;
 using Kepler.Registry;
 using Kepler.Serving;
+using Kepler.Telemetry;
 using Kepler.Transport;
 
 namespace Kepler.Core.Tests;
@@ -19,6 +21,7 @@ public sealed class ServingTests : IAsyncDisposable
     private readonly Desk _desk = new();
     private readonly Observer _observer = new();
     private readonly ManualTime _time = new();
+    private readonly NodeTelemetry _telemetry = new(new Meter("test"));
     private readonly List<RequestServer> _servers = [];
 
     public ServingTests() => _codec = new HessianCodec(HessianVersion.Hessian1, _catalogue.Types);
@@ -603,7 +606,7 @@ public sealed class ServingTests : IAsyncDisposable
     [Fact]
     public async Task Failures_to_accept_are_told_once_and_do_not_end_it()
     {
-        await using var server = new RequestServer(new Failing(_transport.Listen("h1"), times: 3), Dispatcher(), new Admission(new ServerLimits(), _observer), _observer);
+        await using var server = new RequestServer(new Failing(_transport.Listen("h1"), times: 3), Dispatcher(), new Admission(new ServerLimits(), _observer, _telemetry), _observer);
         server.Start();
 
         Assert.Equal("x", await CallAsync("echo", ["x"], [typeof(string)]));
@@ -669,7 +672,7 @@ public sealed class ServingTests : IAsyncDisposable
     [Fact, Parity("KP-SRV-05")]
     public void One_connection_gets_an_eighth_of_the_room_for_results()
     {
-        var admission = new Admission(new ServerLimits { ReplyBytes = 800_000 }, _observer);
+        var admission = new Admission(new ServerLimits { ReplyBytes = 800_000 }, _observer, _telemetry);
         var (one, two) = (new ReplyShare(admission), new ReplyShare(admission));
 
         Assert.True(one.TryHold(60_000, out var held));
@@ -827,7 +830,7 @@ public sealed class ServingTests : IAsyncDisposable
 
     private RequestServer Serve(string host = "h1", AccessPolicy? access = null, ServerLimits? limits = null, Func<string, bool>? refuses = null, ServiceKey[]? keys = null)
     {
-        var server = new RequestServer(_transport.Listen(host), Dispatcher(access, keys), new Admission(limits ?? new ServerLimits(), _observer), _observer, refuses);
+        var server = new RequestServer(_transport.Listen(host), Dispatcher(access, keys), new Admission(limits ?? new ServerLimits(), _observer, _telemetry), _observer, refuses);
         server.Start();
         _servers.Add(server);
         return server;
@@ -838,7 +841,8 @@ public sealed class ServingTests : IAsyncDisposable
         _catalogue.Types,
         serial => serial == _codec.SerialId ? _codec : throw new PayloadException($"No format {serial}"),
         _observer,
-        _time);
+        _time,
+        _telemetry);
 
     private Task<IChannel> ConnectAsync(string host = "h1") => _transport.ConnectAsync(host, 9876, Cancel);
 

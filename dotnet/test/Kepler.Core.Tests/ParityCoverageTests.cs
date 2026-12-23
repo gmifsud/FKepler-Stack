@@ -9,8 +9,8 @@ namespace Kepler.Core.Tests;
 /// </summary>
 public partial class ParityCoverageTests
 {
-    /// <summary>Raise this when a slice is delivered.</summary>
-    private const int DeliveredThroughSlice = 4;
+    /// <summary>Add a slice here when it is delivered. They need not come in order.</summary>
+    private static readonly int[] Delivered = [0, 1, 2, 3, 4, 7];
 
     private sealed record Row(string Id, string Disposition, int? Slice);
 
@@ -22,7 +22,7 @@ public partial class ParityCoverageTests
 
         Assert.Equal(87, rows.Count);
         Assert.Empty(named.Except(rows.Select(row => row.Id)));
-        Assert.Empty(Untested(rows, named, DeliveredThroughSlice));
+        Assert.Empty(Untested(rows, named, Delivered));
     }
 
     [Fact]
@@ -43,8 +43,8 @@ public partial class ParityCoverageTests
     [InlineData("[Fact(Skip = \"later\"), Parity(\"KP-AAA-01\")]")]
     public void A_test_that_does_not_run_does_not_count(string source) => Assert.Empty(NamedIds([source]));
 
-    private static string[] Untested(IEnumerable<Row> rows, IReadOnlySet<string> named, int slice) =>
-        [.. rows.Where(row => row.Disposition is "Keep" or "Fix" or "Enhance" && row.Slice <= slice && !named.Contains(row.Id)).Select(row => row.Id)];
+    private static string[] Untested(IEnumerable<Row> rows, IReadOnlySet<string> named, params int[] slices) =>
+        [.. rows.Where(row => row.Disposition is "Keep" or "Fix" or "Enhance" && row.Slice is { } slice && slices.Contains(slice) && !named.Contains(row.Id)).Select(row => row.Id)];
 
     private static List<Row> Rows(string matrix) =>
         [.. RowPattern().Matches(matrix).Select(row => new Row(

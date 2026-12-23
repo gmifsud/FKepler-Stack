@@ -17,6 +17,7 @@ public sealed class Operation
         Parameters = parameters;
         Result = result;
         Faults = faults;
+        FullName = method is null ? null : $"{service.Name}/{name}";
     }
 
     public ServiceKey Service { get; }
@@ -35,9 +36,21 @@ public sealed class Operation
 
     public IReadOnlyList<TypeShape> Faults { get; }
 
+    /// <summary>For telemetry, with the service. Null for a generic call: its name can come from anywhere.</summary>
+    internal string? FullName { get; }
+
     public bool IsIdempotent { get; internal init; }
 
     public bool IsOneWay { get; internal init; }
+
+    internal IReadOnlyList<Type> ExpectedFailures { get; init; } = [];
+
+    /// <summary>Whether a failure is marked as an ordinary outcome, with <see cref="KeplerExpectedAttribute"/>.</summary>
+    public bool Expects(Exception failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        return ExpectedFailures.Any(expected => expected.IsInstanceOfType(failure)) || failure.GetType().IsDefined(typeof(KeplerExpectedAttribute), inherit: true);
+    }
 
     public override string ToString() => $"{Service}.{Name}({string.Join(", ", Parameters.Select(parameter => parameter.JavaName))})";
 }
@@ -153,11 +166,18 @@ public sealed class ServiceCatalogue
             problems.Add($"{place} is one-way, so it can have neither a result nor a fault");
         }
 
+        var expected = method.GetCustomAttribute<KeplerExpectedAttribute>()?.Failures;
+        if (expected is { Count: 0 } || expected?.Any(failure => !typeof(Exception).IsAssignableFrom(failure)) == true)
+        {
+            problems.Add($"{place} must name the exceptions that it expects");
+        }
+
         // A null shape has already been recorded as a problem, so the catalogue will not be built
         return shapes.Contains(null) || faults.Contains(null) ? null : new Operation(service, OperationName(method), method, shapes!, result, faults!)
             {
                 IsIdempotent = method.IsDefined(typeof(KeplerIdempotentAttribute)),
                 IsOneWay = isOneWay,
+                ExpectedFailures = expected ?? [],
             };
     }
 

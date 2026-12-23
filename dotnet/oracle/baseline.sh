@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Measures Java to Java, then .NET to .NET, under the same load. See docs/dotnet-port/performance.md.
+# Measures Java to Java, then .NET to .NET, under the same load. "observed" is .NET with OpenTelemetry. See docs/dotnet-port/performance.md.
 # Needs an idle machine and takes about three minutes for each. Build first:
 #   oracle.sh build
 #   dotnet build -c Release bench/Kepler.Bench
 #
-#   baseline.sh [java] [net]     both by default
+#   baseline.sh [java] [net] [observed]     the first two by default
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -43,6 +43,7 @@ provider() {
 	case "$1" in
 	java) exec "$here/oracle.sh" run "$zookeeper" "$java_root" -Dcom.kepler.host.impl.serverhost.port=13100 provider ;;
 	net) exec dotnet "$bench/bin/Release/net10.0/Kepler.Bench.dll" provider "$address" 13300 ;;
+	observed) exec dotnet "$bench/bin/Release/net10.0/Kepler.Bench.dll" provider "$address" 13300 observed ;;
 	esac
 }
 
@@ -52,6 +53,7 @@ client() {
 	case "$stack" in
 	java) "$here/oracle.sh" run "$zookeeper" "$java_root" -Dcom.kepler.host.impl.serverhost.port=13200 bench "$@" ;;
 	net) dotnet "$bench/bin/Release/net10.0/Kepler.Bench.dll" bench "$address" "$@" ;;
+	observed) dotnet "$bench/bin/Release/net10.0/Kepler.Bench.dll" bench "$address" "$@" observed ;;
 	esac
 }
 
