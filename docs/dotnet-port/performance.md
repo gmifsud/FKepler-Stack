@@ -12,7 +12,7 @@ Goal [G6](spec.md#goals-and-success-criteria): the .NET stack is not slower than
 
 ## Workload
 
-`order(Order, List<String>)` of the [oracle](../../dotnet/oracle/src/oracle/OracleService.java), which returns its first argument. The bean has a long, a `BigDecimal`, an enum, a date, a list and a map. Hessian 1 (Java's default serial) over loopback. The client, the provider and ZooKeeper are separate processes on one machine.
+`order(Order, List<String>)` of the [oracle](../../dotnet/oracle/src/oracle/OracleService.java), which returns its first argument with its list replaced by the second. The bean has a long, a `BigDecimal`, an enum, a date, a list and a map. Hessian 1 (Java's default serial) over loopback. The client, the provider and ZooKeeper are separate processes on one machine.
 
 | Step | Value |
 |---|---|
@@ -38,7 +38,7 @@ Medians of three runs. 4 cores (Xeon, 2.1 GHz), 15 GB, Linux, default JVM settin
 | 21 (G1) | 32 | 32,216 | 840 µs | 3,756 µs |
 | | 1 | 3,765 | 215 µs | 770 µs |
 
-**JDK 8 is the reference,** because it is faster in every row. Single runs differed from the median by up to 10% in throughput on JDK 8, and by up to 20% on JDK 21.
+**JDK 8 is the reference,** because it is faster in every row. On JDK 8, single runs differed from the median by up to 10% in throughput and 11% in p99. On JDK 21 it was up to 20% and 27%.
 
 ## Tolerance
 
@@ -46,6 +46,8 @@ Medians of three runs. 4 cores (Xeon, 2.1 GHz), 15 GB, Linux, default JVM settin
 
 - throughput is at least **90%** of Java's, and
 - p99 is at most **125%** of Java's.
+
+Both limits are wider than the spread of single runs on JDK 8, apart from throughput, where they are about equal. A result close to a limit needs more runs.
 
 **Compare ratios, not these numbers.** Measure Java again in the same session and on the same machine, because absolute numbers do not carry over. The .NET client must use the same loop and the same order of runs.
 

@@ -4,7 +4,8 @@ namespace Kepler.Core.Tests;
 
 /// <summary>
 /// Goal G2: a parity-matrix row is done when a passing test names its ID. Fails when a delivered row has no test,
-/// or when a test names a row that does not exist.
+/// or when a test names a row that does not exist. It reads the source line by line, so write <c>Skip</c> and
+/// <c>Parity</c> on one line.
 /// </summary>
 public partial class ParityCoverageTests
 {
