@@ -43,7 +43,7 @@ Kepler's own code needs no flag to start. On JDK 16+ the Spring version decides 
 
 The older versions fail when `ImportedServiceFactory` creates a client proxy: their CGLIB opens `ClassLoader.defineClass` in a static initialiser. Providers create such proxies too, for the admin feeders. Spring is `provided`, so the application chooses the version. Use 5.3.x on JDK 17 or later.
 
-**Exception, even with a supported Spring version:** a node still needs the flag if it imports `kepler-trace-delegate.xml` or `kepler-transaction-delegate.xml` and an aspect of the application matches an imported interface. Those files set `proxy-target-class="true"`, so Spring puts a second CGLIB proxy around the client proxy, and start-up fails (tested with 5.3.39; the trace file also with 5.1.20). Without them, Spring uses a JDK proxy there and no flag is needed.
+**Exception, even with a supported Spring version:** a node still needs the flag if an aspect matches an imported interface and Spring proxies classes (`proxy-target-class="true"`). Spring then puts a second CGLIB proxy around the client proxy, and start-up fails (tested with 5.1.20 and 5.3.39). The setting applies to the whole application context. It can come from the application, or from importing `kepler-trace-delegate.xml` or `kepler-transaction-delegate.xml`, which both set it. Without it, Spring uses a JDK proxy there and no flag is needed.
 
 Jackson needs no flag. 13 versions from 2.4.2 to 2.18.2 were tested on JDK 21.
 
