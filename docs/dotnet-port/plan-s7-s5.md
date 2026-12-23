@@ -12,7 +12,7 @@ tags: [kepler, dotnet-port, plan]
 
 # Plan: S7 observability, then S5 resilience
 
-**Status:** signed off by the user on 2026-12-23, with the [decisions](#decisions) as recommended. S7, S5a and S5b are built. What differs from the plan is noted there.
+**Status:** signed off by the user on 2026-12-23, with the [decisions](#decisions) as recommended. All of it is built. What differs from the plan is noted there.
 
 This refines two outline slices of the [PRD](spec.md#build-plan) after [M1](m1.md). It covers 16 rows of the [parity matrix](parity-matrix.md), 15 of them for delivery. S6, S8 and S9 stay as they are.
 
@@ -155,7 +155,7 @@ closed ── N failures in a row ──▶ open ── pause ──▶ half-ope
 - **A service that is switched off needs no `mock`.** In Java, its calls fail without that setting although there is a fallback.
 - **The limit is exact.** Java allows one call less than the setting says.
 - **A client limit covers local calls, too,** as in Java. A fallback does not count.
-- **Cost with everything off:** interleaved with the S7 build, three runs each with 32 callers, the median fell from 68,900 to 63,500 calls per second. That includes S5a. Each call takes about 1.1 KB more, half of it from S5b. S5c looks at it, together with G6.
+- **Cost with everything off:** interleaved with the S7 build, three runs each with 32 callers, the median fell from 68,900 to 63,500 calls per second. That includes S5a. Each call takes about 1.1 KB more, half of it from S5b. S5c has halved it.
 
 ## S5c: Protecting the provider
 
@@ -186,6 +186,20 @@ Callers behind one NAT address share one allowance.
 | S5c-2 | Every request still gets exactly one reply, with queues, budgets and a stop at any moment | S4's property test, extended |
 | S5c-3 | One caller with 100 connections that reads nothing costs another caller no 1 MiB result | Fault injection |
 | S5c-4 | G6 still holds | `Kepler.Bench` |
+
+**What differs from the plan**
+
+- **A queue belongs to a name and version,** as in Java, and not to the class behind them.
+- **Calls from the same node wait in it, too.** `Max` would not be the most calls that run otherwise. In Java, they pass it by.
+- **`actived` means what it says.** In Java, it is inverted. An estate that has set it to `true` had no queues until now, and gets them with the port.
+- **A single item may be larger than the share of its caller,** if that holds nothing else of the kind and there is room. A large result could otherwise never be sent.
+- **A lone caller gets four fifths of the requests,** not all: 8,000 of 10,000.
+- **A local call that finds the queue full** goes the way of a remote one: it is tried again later, or on another node.
+- **The arguments of a call are not read before its turn,** so a waiting call holds them only as they were sent.
+- **One caller can fill the queue of a service.** The share per caller applies to the node, not to each queue: a second share would need a number that nobody has measured yet.
+- **The default of `max` does not follow `core`.** Java's is twice whatever `core` is set to.
+- **The share is by the address as text.** An IPv6 host can have many addresses, and so many shares.
+- **A call without a breaker costs less than in S5b:** 350 bytes, because it needs no trial, no closure and no second state machine. In alternating runs with 32 callers, the median is 6% below S7's, and 730 bytes for each call remain, mostly for budgets.
 
 ## Formal skeleton
 

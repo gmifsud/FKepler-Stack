@@ -505,6 +505,24 @@ public sealed class TelemetryTests : IAsyncDisposable
         Assert.Equal(typeof(MissingException).FullName, recorder.Of(Made).ElementAt(2).Tags["kepler.expected_failure"]);
     }
 
+    [Fact, Parity("KP-OBS-03", "KP-SRV-04")]
+    public async Task A_call_within_the_node_that_finds_the_queue_full_is_measured_too()
+    {
+        var full = new ServiceLimit(running: 1, waiting: 0);
+        using var taken = full.TryJoin();
+        using var recorder = new TelemetryRecorder();
+        var node = await StartAsync(
+            kepler => kepler.Serve<IProbe, Probe>().AddClient<IProbe>().Services.AddSingleton(provider => new ServiceExports(
+                [new ServiceExport(Key, provider.GetRequiredService<ServiceCatalogue>().Find(Key)!, call => call(new Probe())) { Limit = full }])),
+            recorder, null, (KeplerKeys.Import.Name, "false"));
+
+        await Assert.ThrowsAsync<KeplerException>(() => node.GetRequiredService<IProbe>().HeadersAsync());
+        await node.GetRequiredService<IProbe>().NoteAsync("x");
+
+        await UntilAsync(() => recorder.Of(Made).Count() == 2);
+        Assert.All(recorder.Of(Made), measured => Assert.Equal("RESOURCE_EXHAUSTED", measured.Tags["rpc.status_code"]));
+    }
+
     /// <summary>The caller learns no more than from another node, but this one knows what its service threw.</summary>
     [Theory, Parity("KP-OBS-02", "KP-RES-14")]
     [InlineData("expected", null)]
@@ -591,6 +609,25 @@ public sealed class TelemetryTests : IAsyncDisposable
         Assert.Equal(3, Assert.Single(recorder.Of("kepler.server.abandoned")).Value);
         await UntilAsync(() => recorder.Now("kepler.server.requests").Single().Value == 0);
         Assert.Equal(0, recorder.Now("kepler.server.request_bytes").Single().Value);
+    }
+
+    [Fact, Parity("KP-OBS-03", "KP-SRV-04")]
+    public async Task A_node_reports_the_calls_that_wait_for_their_turn()
+    {
+        using var recorder = new TelemetryRecorder(sampling: null);
+        var limit = new ServiceLimit(running: 1, waiting: 2);
+        var node = await StartAsync(
+            kepler => kepler.Serve<IProbe, Probe>().AddClient<IProbe>().Services.AddSingleton(provider => new ServiceExports(
+                [new ServiceExport(Key, provider.GetRequiredService<ServiceCatalogue>().Find(Key)!, call => call(new Probe())) { Limit = limit }])),
+            recorder);
+        using var enough = new CancellationTokenSource();
+
+        var calls = Enumerable.Range(0, 3).Select(_ => node.GetRequiredService<IProbe>().EndAsync("wait", enough.Token)).ToList();
+
+        await UntilAsync(() => recorder.Now("kepler.server.waiting_calls").Single() is { Value: 2 } waiting && Equals(waiting.Tags["kepler.service"], "a.Probe/1"));
+        await enough.CancelAsync();
+        await Task.WhenAll(calls).ContinueWith(_ => { }, TaskScheduler.Default);
+        await UntilAsync(() => recorder.Now("kepler.server.waiting_calls").Single().Value == 0);
     }
 
     [Fact, Parity("KP-OBS-03")]

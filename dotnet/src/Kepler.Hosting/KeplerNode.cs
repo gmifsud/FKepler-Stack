@@ -157,7 +157,7 @@ internal sealed partial class KeplerNode(
         var listener = listeners.Listen();
         _node = new LocalNode(settings, host, listener.Port, exports.ConnectToken, exports.Sid);
         _server = new RequestServer(listener, dispatcher, admission, observer, exports.RefusesConnection());
-        telemetry.Watch(_server);
+        telemetry.Watch(_server, services);
         _server.Start();
     }
 

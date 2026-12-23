@@ -34,6 +34,20 @@ public sealed class KeplerNameAttribute(string name) : Attribute
 public sealed class KeplerIgnoreAttribute : Attribute;
 
 /// <summary>
+/// Limits the calls that a service runs at once, if <c>com.kepler.queue.impl.queueexecutorimpl.actived</c> is on. A call beyond both
+/// numbers is refused with <c>RESOURCE_EXHAUSTED</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Class)]
+public sealed class KeplerQueueAttribute : Attribute
+{
+    /// <summary>The most calls that run. Zero for the setting.</summary>
+    public int Max { get; init; }
+
+    /// <summary>The most calls that wait. Zero for the setting.</summary>
+    public int Queue { get; init; }
+}
+
+/// <summary>
 /// Repeating the operation does no harm, so a call may be repeated even if the first attempt may have run.
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]

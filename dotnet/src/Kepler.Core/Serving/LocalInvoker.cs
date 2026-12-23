@@ -31,10 +31,18 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
             return remote.InvokeAsync(invocation, cancellationToken);
         }
 
-        // Its caller does not wait for it, so the node must do so when it stops
-        if (operation.IsOneWay && admission.Enter(0) is not null)
+        // Tried again later, or elsewhere, as if it came from another node
+        var place = export.Limit?.TryJoin();
+        if (export.Limit is not null && place is null && settings.Get(KeplerKeys.Import, profileOf(operation.Service)))
         {
-            admission.Leave(0);
+            return remote.InvokeAsync(invocation, cancellationToken);
+        }
+
+        // Its caller does not wait for it, so the node must do so when it stops
+        if (operation.IsOneWay && admission.Enter(admission.Own, 0) is not null)
+        {
+            place?.Dispose();
+            admission.LeaveRefused();
             return remote.InvokeAsync(invocation, cancellationToken);
         }
 
@@ -43,7 +51,13 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
             : cancellationToken.IsCancellationRequested ? Task.FromCanceled<object?>(cancellationToken)
             : invocation.Context.Deadline?.Left == TimeSpan.Zero ? Task.FromException<object?>(CallDeadline.TooLate(invocation))
             : null;
+        var hasBegun = false;
         var call = telemetry.ObservesCalls ? telemetry.CallAsync(invocation, ActivityKind.Internal, time, _ => StartAsync()) : StartAsync();
+        if (!hasBegun)
+        {
+            place?.Dispose();
+        }
+
         if (!operation.IsOneWay)
         {
             return call;
@@ -62,12 +76,36 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
         async Task LeaveAfterAsync(Task oneWay)
         {
             await oneWay.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            admission.Leave(0);
+            admission.Leave(admission.Own, 0);
         }
 
         // Elsewhere, so that a service that blocks its thread does not keep its caller from the deadline
         async Task<object?> RunAsync(CallContext context, CancellationToken either)
         {
+            // Before anything is awaited, so that the caller of this method can rely on it
+            hasBegun = true;
+            // Not left when the caller gives up, but when the service has finished
+            using var held = place;
+            try
+            {
+                if (export.Limit is not null)
+                {
+                    // Without a place there is nowhere to go: this node looks for no others
+                    await (place ?? throw new KeplerException(FailureCode.ResourceExhausted, RequestDispatcher.QueueIsFull)).TurnAsync(either).ConfigureAwait(false);
+                    // The turn can come from a call that heard of the end before this one
+                    if (!operation.IsOneWay)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                    }
+                }
+            }
+            catch (Exception refusal) when (operation.IsOneWay)
+            {
+                // Its caller does not wait to hear of it
+                _observer.OperationFailed(operation, refusal);
+                throw;
+            }
+
             using var ended = new IsolatedCancellation(_observer, either);
             var cancelled = ended.Token;
             var run = Task.Run(

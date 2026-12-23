@@ -2,7 +2,7 @@
 
 The .NET port of the Kepler RPC stack. It joins a Kepler estate without changes to the Java nodes. The requirements and the plan are in the [PRD](../docs/dotnet-port/spec.md).
 
-**State: slices S7, S5a and S5b, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
+**State: slices S7 and S5, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
 
 ## Build and test
 
@@ -112,6 +112,26 @@ It never answers a call that may have run: only `UNAVAILABLE` promises that none
 
 If no instance is there, the call looks for one until `com.kepler.invoker.impl.actualinvoker.timeout` or its own timeout is over, and only then the fallback answers. If the time of the request that caused the call is over first, it fails with `DEADLINE_EXCEEDED`, and no fallback answers. For an answer at once, make that shorter for the service, or switch the service off. If the caller set `CallContext.Timeout`, the calls that the fallback makes have what is left of it, which can be nothing. A fallback must not call its own service: that call would come back to it.
 
+### Tags from web requests
+
+Java has a servlet filter that takes the tag of a web request for the calls that it causes. In ASP.NET Core, this does the same, but only for tags that you know:
+
+```csharp
+string[] tags = ["blue", "green"];
+app.Use(async (http, next) =>
+{
+    var tag = http.Request.Query["_kepler.tag"].ToString() is { Length: > 0 } inQuery ? inQuery : http.Request.Headers["_kepler.tag"].ToString();
+    using (new CallContext { Tag = tags.Contains(tag) ? tag : "" }.Use())
+    {
+        await next(http);
+    }
+});
+```
+
+- **Without a tag that you know, the calls have none,** whatever `host.tag` says, as in Java. Use `null` instead of `""` if the setting should count.
+- **Whoever can send a web request chooses which providers it reaches,** and the tag also applies to all further calls down the chain. Do not use it where that matters.
+- **Keep the list.** A tag can be a long list itself, which costs time for every instance of every call.
+
 ## Providing a service
 
 ```csharp
@@ -125,7 +145,7 @@ Each call gets its own dependency injection scope. `Serve` can also take a profi
 - **The `CancellationToken` of an operation** ends when the caller's connection does, when the caller has no time left (see [Time budgets](#time-budgets)), or when a stopping node runs out of patience. For a `[KeplerOneWay]` operation only the last counts, because nobody ever waits for one. A request that is already too late when it arrives is refused, if its Java caller sends deadlines (`ackfuture.timeout_propagate` and `com.kepler.header.headers.enabled`). As in Java, that needs clocks that agree.
 - **A stopping node loses no calls.** It leaves the registry, serves for `demote_waiting` (0.5 s) more while clients notice, refuses new requests, waits up to `drain_timeout` (20 s) for the others, and closes. If the registry does not answer within 3 s, it goes on without it. Calls that are still running at the end are cancelled, and the log has their number. The host must allow for that: its `ShutdownTimeout` is 30 s by default. A node that is killed loses what it was working on. One that ends without a stop, because the application failed to start, gives its calls 5 s. The container is then already disposing its services, so calls that need them can fail.
 - **A service is published once the whole application has started,** with the port that it really has. The node tries `serverhost.range` ports from `serverhost.port`, or that one alone if `serverhost.stable` is set.
-- **A call to a service of the same node stays within the process,** also when no other node is reachable. It has the same deadline, context and failures as a remote one. **It is not copied, though:** both sides share the arguments and the result. Credentials and reject rules do not apply. `com.kepler.invoker.impl.actualinvoker.local` set to `false` switches this off.
+- **A call to a service of the same node stays within the process,** also when no other node is reachable. It has the same deadline, context and failures as a remote one. **It is not copied, though:** both sides share the arguments and the result. Credentials and reject rules do not apply. The exception is a call that finds the [queue](#limits) of the service full: it becomes a remote call in every respect, to this node or another, or fails if `zkcontext.import` is off. `com.kepler.invoker.impl.actualinvoker.local` set to `false` switches this off.
 
 ### Time budgets
 
@@ -145,6 +165,32 @@ A .NET client tells a .NET provider how many milliseconds a call has left. When 
 - **A Java node ends the chain.** It passes the budget on unread, and the next .NET node sees that it was for another node. That holds only if every node has a sid of its own, so do not put `serverhost.sid` into a file that nodes share.
 - **`com.kepler.ack.impl.ackfuture.budget` set to `false`** switches it off, for a client or a provider, and also for one profile.
 - **Java providers** understand only a deadline by the caller's clock. `com.kepler.ack.impl.ackfuture.timeout_propagate=true` sends it, as in Java. A .NET provider goes by the budget if there is one. A Java provider that finds a request too late does not answer at all.
+
+### Limits
+
+A node never works on more than it can take. [`max_requests` and `max_buffered`](#configuration) are its limits, and always apply. Two things keep one service or one caller from using them up:
+
+**A service can have a queue of its own,** if `com.kepler.queue.impl.queueexecutorimpl.actived` is `true`:
+
+```csharp
+[KeplerQueue(Max = 20, Queue = 100)]
+public sealed class ReportService : IReportService
+```
+
+- **At most `Max` calls run, and `Queue` more wait** in the order in which they came. Any other is refused with `RESOURCE_EXHAUSTED`, and a .NET client tries again later or elsewhere. So does the node itself, for its own calls, unless `zkcontext.import` is off. A one-way call that is refused is lost, and only the provider's log has it.
+- **What the attribute leaves out, or sets to 0,** comes from `queueexecutorimpl.max` (twice the processors, at least 16, times two) and `.queue` (50), which can have a value per profile. A class without the attribute has no queue.
+- **A call that waits leaves the queue** when its caller has no time left or hangs up. It has not run then. A one-way call stays until it has run or the node stops, because nobody waits for it.
+- **A queue is not shared out among callers.** One of them can fill it, with few calls. Then the others are refused by this service, but by no other.
+- **Calls from the same node count, too.** A service that calls itself through a full queue waits for itself, until the time is over.
+- **Every version and alias has its own queue.**
+- **In Java, the setting is inverted:** `actived=true` switches the queues off, and without it none is created. Its `core` has no meaning here, not even for the default of `max`, so set `max` if you had set `core`. Neither has the policy: calls that do not fit are always refused.
+
+**A caller gets at most four times what is still free,** of the requests, their bytes and the bytes of waiting results. So one that is alone can have up to four fifths. The more there are, the less each gets, and something always stays free for the next. Beyond its share, a request is refused, and for a result the caller learns that it could not be sent.
+
+- **A caller is an IP address,** with all its connections. Callers behind one proxy or NAT share an allowance. Whoever has many addresses has many allowances, so this protects from mistakes and not from an attack: restrict who can reach the port.
+- **Connections are not shared out.** One caller can take all 10,000, and an idle one stays open.
+- **Neither are requests that are still arriving.** One caller can use up `max_buffered` with large ones that it does not finish, for as long as `frame_timeout`. Others then lose their connections.
+- **Every request that is refused is logged,** with a line of its own. Keep that in mind if you pay for logs.
 
 ### Who may call
 
@@ -182,6 +228,7 @@ Then add an exporter. Garbage collection, memory and threads come from .NET's `S
 | `kepler.client.pending_calls` | None |
 | `kepler.client.instances` | `kepler.service`, `kepler.state`: `connected` or `disconnected` |
 | `kepler.server.connections`, `.requests`, `.request_bytes`, `.reply_bytes` | None. Results below 4 KiB do not count |
+| `kepler.server.waiting_calls` | `kepler.service`. Calls in the [queue](#limits) of a service, if it has one |
 | `kepler.server.lost`, `.abandoned` | None. Requests that could not be answered, and calls cancelled because the node had to stop |
 
 - **A call counts once,** further attempts included, however it ends. So the number of errors is the number of measurements with `error.type`.
@@ -204,8 +251,8 @@ Keys, defaults and profiles are those of the [Java configuration reference](../d
 | Key | Default | Meaning |
 |---|---|---|
 | `com.kepler.ack.impl.ackfuture.budget` | `true` | Send and follow [time budgets](#time-budgets) |
-| `com.kepler.connection.impl.defaultserver.max_requests` | `10000` | The most requests that a node works on. It answers others with `RESOURCE_EXHAUSTED` |
-| `com.kepler.connection.impl.defaultserver.max_buffered` | `268435456` | The most bytes in memory, for each of three things: requests that are still arriving, requests that are worked on, and results that wait to be sent. Beyond it, the connection is closed, the request is refused, or the caller learns that the result could not be sent. Of the last, one connection gets an eighth, or one larger result. Up to 64 KiB for each connection are not counted, and neither are results below 4 KiB |
+| `com.kepler.connection.impl.defaultserver.max_requests` | `10000` | The most requests that a node works on, and at most four fifths of them for one [caller](#limits). It answers others with `RESOURCE_EXHAUSTED` |
+| `com.kepler.connection.impl.defaultserver.max_buffered` | `268435456` | The most bytes in memory, for each of three things: requests that are still arriving, requests that are worked on, and results that wait to be sent. Beyond it, the connection is closed, the request is refused, or the caller learns that the result could not be sent. Of the last two, one [caller](#limits) gets at most four fifths, or a single larger item. Up to 128 KiB for each connection are not counted, and neither are results below 4 KiB |
 | `com.kepler.connection.impl.defaultserver.frame_timeout` | `60000` | Milliseconds that a request may take to arrive once it has begun. Then its connection is closed |
 | `com.kepler.main.impl.start.drain_timeout` | `20000` | Milliseconds that a stopping node gives the calls it works on |
 | `com.kepler.connection.codec.codecheader.max_frame` | `16777216` | The largest frame in bytes. A larger request is refused before it is sent. A larger reply ends the connection, because the rest of the stream cannot be trusted. Java allows 2 GB, so raise it if your replies are larger |

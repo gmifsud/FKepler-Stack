@@ -183,6 +183,15 @@ public static class KeplerKeys
     /// <summary>The most calls to one service at once. Java allows one less.</summary>
     public static SettingKey<int> ClientLimit { get; } = SettingKey.Whole("com.kepler.invoker.impl.maininvoker.threshold", int.MaxValue);
 
+    /// <summary>Whether services with a <see cref="KeplerQueueAttribute"/> have a limit of their own. In Java, it turns the queues off.</summary>
+    public static SettingKey<bool> QueueEnabled { get; } = SettingKey.Flag("com.kepler.queue.impl.queueexecutorimpl.actived", false);
+
+    /// <summary>The most calls that such a service runs at once.</summary>
+    public static SettingKey<int> QueueRunning { get; } = SettingKey.Whole("com.kepler.queue.impl.queueexecutorimpl.max", 2 * Math.Max(2 * Environment.ProcessorCount, 16));
+
+    /// <summary>The most calls that wait for their turn.</summary>
+    public static SettingKey<int> QueueWaiting { get; } = SettingKey.Whole("com.kepler.queue.impl.queueexecutorimpl.queue", 50);
+
     /// <summary>Whether a local implementation answers calls that no instance could take.</summary>
     public static SettingKey<bool> FallbackEnabled { get; } = SettingKey.Flag("com.kepler.mock.impl.defaultmockercontext.mock", false);
 
@@ -206,6 +215,7 @@ public static class KeplerKeys
         DeadlineForJava, Routing, LocationEnabled, LocationWeight, BlockedHosts,
         Binding, Port, PortRange, PortIsFixed, MaxConnections,
         RejectEnabled, RejectRule, RejectService, RejectAddress,
+        QueueEnabled, QueueRunning, QueueWaiting,
         AccessTokenEnabled, AccessTokenHeader, AccessToken, ConnectTokenEnabled, Trace,
         AliasVersion, AliasCatalog, LocalCalls, WithdrawalGrace,
         .. NotInJava,

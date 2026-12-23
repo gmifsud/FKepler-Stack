@@ -1,4 +1,5 @@
 using System.Net;
+using System.Reflection;
 using Kepler.Calls;
 using Kepler.Configuration;
 using Kepler.Contracts;
@@ -41,8 +42,23 @@ internal sealed class Exports(IEnumerable<Export> exports, ServiceCatalogue cata
     {
         var contract = catalogue.Find(ServiceCatalogue.KeyOf(export.Interface)!)!;
         var access = Access(export.Profile);
-        return KeysOf(export, contract.Key).Select(key => new ServiceExport(key, contract, ActivationOf(export.Implementation, scopes), access) { Profile = export.Profile, FollowsBudgets = settings.Get(KeplerKeys.Budget, export.Profile) });
+        return KeysOf(export, contract.Key).Select(key => new ServiceExport(key, contract, ActivationOf(export.Implementation, scopes), access) { Profile = export.Profile, FollowsBudgets = settings.Get(KeplerKeys.Budget, export.Profile), Limit = LimitOf(export) });
     }));
+
+    /// <summary>One for each name and version, as in Java.</summary>
+    private ServiceLimit? LimitOf(Export export)
+    {
+        if (!settings.Get(KeplerKeys.QueueEnabled) || export.Implementation.GetCustomAttribute<KeplerQueueAttribute>() is not { } queue)
+        {
+            return null;
+        }
+
+        var running = queue.Max != 0 ? queue.Max : settings.Get(KeplerKeys.QueueRunning, export.Profile);
+        var waiting = queue.Queue != 0 ? queue.Queue : settings.Get(KeplerKeys.QueueWaiting, export.Profile);
+        return running <= 0 ? throw new InvalidSettingException(KeplerKeys.QueueRunning.Name, $"more than zero, also in the attribute of {export.Implementation}")
+            : waiting < 0 ? throw new InvalidSettingException(KeplerKeys.QueueWaiting.Name, $"zero or more, also in the attribute of {export.Implementation}")
+            : new ServiceLimit(running, waiting);
+    }
 
     /// <summary>In Java, several versions together with an alias fail, because the alias is then registered twice.</summary>
     private IEnumerable<ServiceKey> KeysOf(Export export, ServiceKey own) =>

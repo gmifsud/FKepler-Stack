@@ -12,6 +12,9 @@ public sealed class MemoryTransport : IChannelFactory, IChannelListenerFactory
 
     public int MaxPayload { get; set; } = 1024 * 1024;
 
+    /// <summary>What a server sees of the next clients.</summary>
+    public string Client { get; set; } = "client:1";
+
     /// <summary>How many frames a side can hand over before the other must read.</summary>
     public int Room { get; set; } = 1024;
 
@@ -27,7 +30,7 @@ public sealed class MemoryTransport : IChannelFactory, IChannelListenerFactory
     public Task<IChannel> ConnectAsync(string host, int port, CancellationToken cancellationToken = default)
     {
         var (toServer, toClient) = (Channel.CreateBounded<Frame>(Room), Channel.CreateBounded<Frame>(Room));
-        return (_listeners.TryGetValue(host, out var listener) || _listeners.TryGetValue($"{port}", out listener)) && listener.Offer(new End("client:1", toServer.Reader, toClient.Writer, MaxPayload))
+        return (_listeners.TryGetValue(host, out var listener) || _listeners.TryGetValue($"{port}", out listener)) && listener.Offer(new End(Client, toServer.Reader, toClient.Writer, MaxPayload))
             ? Task.FromResult<IChannel>(new End($"{host}:{port}", toClient.Reader, toServer.Writer, MaxPayload))
             : Task.FromException<IChannel>(new ConnectionClosedException($"{host}:{port} refused the connection"));
     }

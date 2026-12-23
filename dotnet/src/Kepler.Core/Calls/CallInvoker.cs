@@ -76,14 +76,13 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
             }
             else
             {
+                var trial = pass is { } entered ? new Trial(breaker!, entered, deadline, enough, connections.Time.GetTimestamp()) : null;
                 try
                 {
-                    return await AttemptAsync(
-                        chosen,
-                        invocation,
-                        () => Prepare(chosen, last),
-                        new Trial(breaker, pass, deadline, enough, connections.Time.GetTimestamp()),
-                        cancellationToken).ConfigureAwait(false);
+                    // Without a breaker, a call must cost no more than it did before there were any
+                    return trial is null
+                        ? await ExchangeAsync(chosen.Link, invocation, Prepare(chosen, last), null, cancellationToken).ConfigureAwait(false)
+                        : await TryAsync(chosen, trial).ConfigureAwait(false);
                 }
                 catch (KeplerException again) when (!again.IsFinal && (again.Code.ProvesNothingRan() || (mayRunAgain && again.Code.LeavesItOpen())))
                 {
@@ -139,6 +138,24 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
             }
         }
 
+        // Ends the trial whatever happens, also if the call cannot even be prepared
+        async Task<object?> TryAsync(Candidate chosen, Trial trial)
+        {
+            try
+            {
+                return await ExchangeAsync(chosen.Link, invocation, Prepare(chosen, last), trial, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception failure)
+            {
+                trial.Judge(failure);
+                throw;
+            }
+            finally
+            {
+                Report(trial.End(), service, chosen.Instance.Id);
+            }
+        }
+
         IReadOnlyDictionary<string, string?> Prepare(Candidate chosen, KeplerException? last)
         {
             if (last is not null)
@@ -158,46 +175,26 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
 
     private KeplerException NoInstance(ServiceKey service, string tag, string? pinned, int suspended) => new(
         FailureCode.Unavailable,
-        $"No instance of {service} is connected{(pinned is not null ? $" with the sid '{pinned}'" : tag.Length > 0 ? $" that serves the tag '{tag}'" : "")}{(suspended > 0 ? $", apart from {suspended} that did not answer and get no calls for now" : "")}",
+        $"No instance of {service} is connected{(pinned is not null ? $" with the sid '{pinned}'" : tag.Length > 0 ? $" that serves the tag '{PeerText.Shown(tag)}'" : "")}{(suspended > 0 ? $", apart from {suspended} that did not answer and get no calls for now" : "")}",
         table.FailureOf(service));
 
-    /// <param name="prepare">Makes the headers. Called here, because the trial must end even if that fails.</param>
-    /// <param name="trial">Learns whether the instance answers.</param>
-    private async Task<object?> AttemptAsync(Candidate to, Invocation invocation, Func<IReadOnlyDictionary<string, string?>> prepare, Trial trial, CancellationToken cancellationToken)
+    private void Report(Change change, ServiceKey service, InstanceId instance)
     {
-        var verdict = Verdict.None;
-        try
+        switch (change)
         {
-            if (await ExchangeAsync(to.Link, invocation, prepare(), cancellationToken).ConfigureAwait(false) is not { } reply)
-            {
-                return null;
-            }
-
-            verdict = Verdict.Good;
-            return Decode(reply, invocation.Operation);
-        }
-        catch (Exception failure)
-        {
-            verdict = trial.Judge(failure, verdict);
-            throw;
-        }
-        finally
-        {
-            switch (trial.End(verdict))
-            {
-                case Change.Opened:
-                    connections.Tell(observer => observer.Suspended(invocation.Operation.Service, to.Instance.Id));
-                    telemetry.Suspended(invocation.Operation.Service);
-                    break;
-                case Change.Closed:
-                    connections.Tell(observer => observer.Resumed(invocation.Operation.Service, to.Instance.Id));
-                    break;
-            }
+            case Change.Opened:
+                connections.Tell(observer => observer.Suspended(service, instance));
+                telemetry.Suspended(service);
+                break;
+            case Change.Closed:
+                connections.Tell(observer => observer.Resumed(service, instance));
+                break;
         }
     }
 
+    /// <param name="trial">Learns of the reply. Null if nobody wants to know.</param>
     /// <returns>Null for a one-way call.</returns>
-    private async Task<Frame?> ExchangeAsync(Link link, Invocation invocation, IReadOnlyDictionary<string, string?> headers, CancellationToken cancellationToken)
+    private async Task<object?> ExchangeAsync(Link link, Invocation invocation, IReadOnlyDictionary<string, string?> headers, Trial? trial, CancellationToken cancellationToken)
     {
         var operation = invocation.Operation;
         PendingCalls.Waiter waiter;
@@ -222,7 +219,14 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
                 throw new KeplerException(FailureCode.Unavailable, $"The connection to {link.Channel.Peer} has ended", closed);
             }
 
-            return operation.IsOneWay ? null : await waiter.Reply.WaitAsync(cancellationToken).ConfigureAwait(false);
+            if (operation.IsOneWay)
+            {
+                return null;
+            }
+
+            var reply = await waiter.Reply.WaitAsync(cancellationToken).ConfigureAwait(false);
+            trial?.Answered();
+            return Decode(reply, operation);
         }
     }
 
@@ -268,22 +272,25 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
     private sealed record Callee(CallPolicy Policy, Balancer Balancer);
 
     /// <summary>What one attempt tells the breaker of its instance.</summary>
-    /// <param name="Breaker">Null if there is none.</param>
-    /// <param name="Ends">When the call must have ended. Null for never.</param>
-    /// <param name="Enough">The time that an instance should need at most.</param>
-    private readonly record struct Trial(Breaker? Breaker, Breaker.Pass? Pass, Deadline? Ends, TimeSpan Enough, long Started)
+    /// <param name="ends">When the call must have ended. Null for never.</param>
+    /// <param name="enough">The time that an instance should need at most.</param>
+    private sealed class Trial(Breaker breaker, Breaker.Pass pass, Deadline? ends, TimeSpan enough, long started)
     {
-        public Verdict Judge(Exception failure, Verdict sofar) => failure switch
+        private Verdict _verdict = Verdict.None;
+
+        public void Answered() => _verdict = Verdict.Good;
+
+        public void Judge(Exception failure) => _verdict = failure switch
         {
             KeplerException { Code: FailureCode.ConnectionLost } => Verdict.Bad,
             // Of the reply, or of the wait for it. If not even the time is over, the caller has given up
             OperationCanceledException or KeplerException { Code: FailureCode.DeadlineExceeded } =>
-                Ends is { IsDue: true } ends && ends.Time.GetElapsedTime(Started) >= Enough ? Verdict.Bad : Verdict.None,
+                ends is { IsDue: true } end && end.Time.GetElapsedTime(started) >= enough ? Verdict.Bad : Verdict.None,
             // Alive, but busy or about to stop
             KeplerException { Code: FailureCode.ResourceExhausted or FailureCode.Unavailable } => Verdict.None,
-            _ => sofar,
+            _ => _verdict,
         };
 
-        public Change End(Verdict verdict) => Pass is { } pass ? Breaker!.Leave(pass, verdict) : Change.None;
+        public Change End() => breaker.Leave(pass, _verdict);
     }
 }

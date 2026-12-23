@@ -40,6 +40,9 @@ public sealed class ServiceExport
     /// <summary>Whether a call ends when its caller has no time left.</summary>
     public bool FollowsBudgets { get; init; } = true;
 
+    /// <summary>How many calls may run and wait. Null for as many as the node allows.</summary>
+    public ServiceLimit? Limit { get; init; }
+
     private ServiceActivation Activation { get; }
 
     /// <summary>False for a call without a contract, and for one with a contract that only resembles this one.</summary>

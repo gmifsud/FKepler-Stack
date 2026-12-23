@@ -15,6 +15,7 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
 {
     internal const string ServiceFailed = "The service failed";
     internal const string TimeIsUp = "The time for the call is up";
+    internal const string QueueIsFull = "The service has too many calls";
     private const string ResultNotSent = "The result could not be sent";
 
     private readonly GuardedObserver _observer = new(observer);
@@ -66,6 +67,42 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
                 : Refuse(format, peer, head, FailureCode.InvalidArgument, $"{signature} fits more than one operation", observed);
         }
 
+        // Nobody waits for a one-way call, so its time is not limited
+        if (operation.IsOneWay)
+        {
+            deadline = null;
+        }
+
+        // One for each call: what a service does when it is cancelled must hold up neither whoever cancels nor other calls
+        using var ending = new IsolatedCancellation(_observer, operation.IsOneWay ? abandoned : ended, deadline);
+        var cancelled = ending.Token;
+        using var place = export.Limit?.TryJoin();
+        if (export.Limit is not null && place is null)
+        {
+            return Refuse(format, peer, head, FailureCode.ResourceExhausted, QueueIsFull, observed);
+        }
+
+        try
+        {
+            if (place is not null)
+            {
+                await place.TurnAsync(cancelled).ConfigureAwait(false);
+                // The turn can come from a call that heard of the end before this one
+                abandoned.ThrowIfCancellationRequested();
+                if (!operation.IsOneWay)
+                {
+                    ended.ThrowIfCancellationRequested();
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return abandoned.IsCancellationRequested ? Refuse(format, peer, head, FailureCode.Unavailable, Admission.Stopping, observed)
+                : deadline is { IsDue: true } ? Refuse(format, peer, head, FailureCode.DeadlineExceeded, TimeIsUp, observed)
+                : Refuse(format, peer, head, FailureCode.Cancelled, "The caller has gone", observed);
+        }
+
+        // Not before its turn, so that a call that waits holds its arguments only as they were sent
         object?[] arguments;
         try
         {
@@ -76,15 +113,6 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
             return Refuse(format, peer, head, FailureCode.InvalidArgument, $"The arguments of {operation} cannot be read", observed, failure);
         }
 
-        // Nobody waits for a one-way call, so its time is not limited
-        if (operation.IsOneWay)
-        {
-            deadline = null;
-        }
-
-        // One for each call: what a service does when it is cancelled must hold up neither whoever cancels nor other calls
-        using var ending = new IsolatedCancellation(_observer, operation.IsOneWay ? abandoned : ended, deadline);
-        var cancelled = ending.Token;
         object? result;
         try
         {

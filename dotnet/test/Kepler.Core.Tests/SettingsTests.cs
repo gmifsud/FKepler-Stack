@@ -89,6 +89,8 @@ public partial class SettingsTests
             [KeplerKeys.MaxConnections] = ("2147483647", "10000"),
             // The same meaning: a setting here is never null
             [KeplerKeys.AccessToken] = ("null", ""),
+            // The same formula: it depends on the processors
+            [KeplerKeys.QueueRunning] = ("core", $"{2 * Math.Max(2 * Environment.ProcessorCount, 16)}"),
         };
 
         Assert.NotEmpty(KeplerKeys.All);

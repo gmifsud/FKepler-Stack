@@ -95,6 +95,21 @@ Recording everything costs 7% of the throughput with 32 callers and 18% with one
 dotnet/oracle/baseline.sh java net observed
 ```
 
+## With protection
+
+**Passes** (S5c-4). The same workload after S5, with its default settings: time budgets and the share per caller are on, breakers and queues are off. Java and .NET ran one after the other, on JDK 8. Medians of three runs.
+
+| Callers | | Java | .NET | .NET / Java | Limit |
+|---|---|---|---|---|---|
+| 32 | Calls per second | 36,327 | 59,944 | **165%** | ≥ 90% |
+| | p50 | 779 µs | 497 µs | 64% | |
+| | p99 | 2,531 µs | 1,418 µs | **56%** | ≤ 125% |
+| 1 | Calls per second | 2,914 | 7,221 | **248%** | ≥ 90% |
+| | p50 | 279 µs | 124 µs | 44% | |
+| | p99 | 936 µs | 508 µs | **54%** | ≤ 125% |
+
+What S5 costs compared with S7 is in its [plan](plan-s7-s5.md#s5c-protecting-the-provider).
+
 ## What this does not show
 
 - **Latency at a fixed arrival rate.** In a closed loop, a pause delays calls that are then never counted (coordinated omission). The p99 is the service time at a fixed number of callers.

@@ -6,6 +6,7 @@ using Kepler.Contracts;
 using Kepler.Hosting;
 using Kepler.Messages;
 using Kepler.Registry;
+using Kepler.Routing;
 using Kepler.Serving;
 using Kepler.Transport;
 using Microsoft.Extensions.Configuration;
@@ -64,6 +65,26 @@ public sealed class ServingNodeTests : IAsyncDisposable
         public Task<string> ReadAsync() => Task.FromResult("read");
     }
 
+    [KeplerQueue(Max = 2, Queue = 1)]
+    private sealed class SlowReader(Book book) : IReader
+    {
+        public async Task<string> ReadAsync()
+        {
+            Interlocked.Increment(ref book.Reading);
+            await book.Finish.Task;
+            return "slow";
+        }
+    }
+
+    [KeplerQueue]
+    private sealed class QueuedReader(Book book) : IReader
+    {
+        public Task<string> ReadAsync() => new SlowReader(book).ReadAsync();
+    }
+
+    [KeplerQueue(Max = 1, Queue = 1)]
+    private sealed class BusyGreeter(Book book) : Greeter(book);
+
     private sealed class LocalReader(Book book) : IReader, IDisposable
     {
         public Task<string> ReadAsync() => Task.FromResult("local");
@@ -78,6 +99,10 @@ public sealed class ServingNodeTests : IAsyncDisposable
 
         public ManualResetEventSlim Gate { get; } = new();
 
+        public TaskCompletionSource Finish { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Reading;
+
         public int Created;
 
         public int Disposed;
@@ -87,7 +112,7 @@ public sealed class ServingNodeTests : IAsyncDisposable
         public int Noted;
     }
 
-    private sealed class Greeter : IGreeter, IAsyncDisposable
+    private class Greeter : IGreeter, IAsyncDisposable
     {
         private readonly Book _book;
 
@@ -486,6 +511,68 @@ public sealed class ServingNodeTests : IAsyncDisposable
         await Assert.ThrowsAsync<ContractException>(() => StartAsync(kepler => kepler.AddClient<IReader>().AddFallback<IReader, LocalReader>().AddFallback<IReader, Reader>()));
     }
 
+    /// <summary>S5c-1, with calls from other nodes and from the same one.</summary>
+    [Theory, Parity("KP-SRV-04")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_service_that_is_full_refuses_nothing_of_another(bool isLocal)
+    {
+        var server = await StartAsync(
+            kepler => kepler.Serve<IReader, SlowReader>().Serve<IGreeter, Greeter>().AddClient<IReader>().AddClient<IGreeter>(),
+            (KeplerKeys.QueueEnabled.Name, "true"), (KeplerKeys.RetryTime.Name, "1"));
+        var client = isLocal ? server : await StartAsync(kepler => kepler.AddClient<IReader>().AddClient<IGreeter>(), (KeplerKeys.RetryTime.Name, "1"), (KeplerKeys.RetryInterval.Name, "10"));
+        await UntilAsync(async () => await Record.ExceptionAsync(() => client.Get<IGreeter>().GreetAsync("x", Cancel)) is null);
+        // A call that finds the queue of its own node full goes there, too
+        await UntilAsync(() => client.Get<InstanceTable>().Active(new ServiceKey("a.Reader", "1")) is { Count: 1 });
+        var reading = Enumerable.Range(0, 3).Select(_ => client.Get<IReader>().ReadAsync()).ToList();
+        var full = server.Get<ServiceExports>().Find(new ServiceKey("a.Reader", "1"))!.Limit!;
+        await UntilAsync(() => server.Get<Book>().Reading == 2 && full.Waiting == 1);
+
+        for (var call = 0; call < 20; call++)
+        {
+            Assert.Equal(FailureCode.ResourceExhausted, (await Assert.ThrowsAsync<KeplerException>(() => client.Get<IReader>().ReadAsync())).Code);
+            Assert.NotNull(await client.Get<IGreeter>().GreetAsync("x", Cancel));
+        }
+
+        server.Get<Book>().Finish.SetResult();
+        Assert.Equal(["slow", "slow", "slow"], await Task.WhenAll(reading));
+        Assert.Equal((3, 0), (server.Get<Book>().Reading, full.Waiting));
+        Assert.Equal("slow", await client.Get<IReader>().ReadAsync());
+    }
+
+    /// <summary>The attribute comes first, then the setting. Null for no limit at all.</summary>
+    [Theory, Parity("KP-SRV-04")]
+    [InlineData(typeof(SlowReader), "true", "7", "8", 2 + 1)]
+    [InlineData(typeof(QueuedReader), "true", "2", "3", 2 + 3)]
+    [InlineData(typeof(QueuedReader), "true", "1", "0", 1)]
+    [InlineData(typeof(Reader), "true", "2", "3", null)]
+    [InlineData(typeof(SlowReader), "false", "2", "3", null)]
+    public async Task The_attribute_or_the_settings_say_how_many_calls_a_service_takes(Type reader, string isEnabled, string max, string queue, int? expected)
+    {
+        var node = Create(
+            kepler => _ = reader == typeof(SlowReader) ? kepler.Serve<IReader, SlowReader>("orders") : reader == typeof(QueuedReader) ? kepler.Serve<IReader, QueuedReader>("orders") : kepler.Serve<IReader, Reader>("orders"),
+            null, null,
+            (KeplerKeys.ProfilesEnabled.Name, "true"), (KeplerKeys.QueueEnabled.Name, isEnabled), ("orders." + KeplerKeys.QueueRunning.Name, max), ("orders." + KeplerKeys.QueueWaiting.Name, queue));
+
+        var limit = node.Get<ServiceExports>().All.Single().Limit;
+
+        var places = 0;
+        while (limit?.TryJoin() is not null)
+        {
+            places++;
+        }
+
+        Assert.Equal(expected, limit is null ? null : places);
+    }
+
+    [Theory, Parity("KP-SRV-04")]
+    [InlineData("max", "0")]
+    [InlineData("queue", "-1")]
+    public async Task A_queue_that_cannot_work_stops_the_node_from_starting(string setting, string value) =>
+        Assert.Contains($"queueexecutorimpl.{setting}", (await Assert.ThrowsAsync<InvalidSettingException>(() => StartAsync(
+            kepler => kepler.Serve<IReader, QueuedReader>(),
+            (KeplerKeys.QueueEnabled.Name, "true"), ($"com.kepler.queue.impl.queueexecutorimpl.{setting}", value)))).Message, StringComparison.Ordinal);
+
     /// <summary>S5a-4: the node does not answer what is meant for another one.</summary>
     [Fact, Parity("KP-INV-05", "KP-RES-05")]
     public async Task A_call_for_one_instance_reaches_that_one_even_from_a_node_that_serves_it_too()
@@ -606,6 +693,61 @@ public sealed class ServingNodeTests : IAsyncDisposable
         await UntilAsync(() => node.Get<Book>() is { Noted: 1, Disposed: 1 });
     }
 
+    /// <summary>As any other call that is refused.</summary>
+    [Fact, Parity("KP-SRV-04", "KP-INV-05")]
+    public async Task A_local_call_that_finds_the_queue_full_goes_to_another_node()
+    {
+        var other = await StartAsync(kepler => kepler.Serve<IReader, SlowReader>());
+        var node = await StartAsync(
+            kepler => kepler.Serve<IReader, SlowReader>().AddClient<IReader>(),
+            (KeplerKeys.QueueEnabled.Name, "true"), (KeplerKeys.RetryInterval.Name, "10"));
+
+        var reading = Enumerable.Range(0, 4).Select(_ => node.Get<IReader>().ReadAsync()).ToList();
+
+        await UntilAsync(() => (node.Get<Book>().Reading, other.Get<Book>().Reading) == (2, 1));
+        other.Get<Book>().Finish.SetResult();
+        node.Get<Book>().Finish.SetResult();
+        Assert.Equal(["slow", "slow", "slow", "slow"], await Task.WhenAll(reading));
+        Assert.Equal((3, 1), (node.Get<Book>().Reading, other.Get<Book>().Reading));
+    }
+
+    /// <summary>Its caller does not learn of it, as with another node. So somebody else must.</summary>
+    [Fact, Parity("KP-SRV-04")]
+    public async Task A_local_one_way_call_that_finds_the_queue_full_is_reported()
+    {
+        var node = await StartAsync(kepler => kepler.Serve<IGreeter, BusyGreeter>().AddClient<IGreeter>(), (KeplerKeys.QueueEnabled.Name, "true"));
+
+        for (var call = 0; call < 3; call++)
+        {
+            await node.Get<IGreeter>().NoteAsync("note").WaitAsync(TimeSpan.FromSeconds(5), Cancel);
+        }
+
+        await UntilAsync(() => node.Get<Failures>().Refused.SequenceEqual([FailureCode.ResourceExhausted]));
+        node.Get<Book>().Gate.Set();
+        await UntilAsync(() => node.Get<Book>().Noted == 2 && node.Get<Admission>().Requests == 0);
+        Assert.Empty(node.Get<Failures>().Seen);
+    }
+
+    [Fact, Parity("KP-SRV-04")]
+    public async Task A_local_call_that_waits_leaves_when_its_time_is_up()
+    {
+        var node = await StartAsync(kepler => kepler.Serve<IReader, SlowReader>().AddClient<IReader>(), (KeplerKeys.QueueEnabled.Name, "true"));
+        var limit = node.Get<ServiceExports>().All.Single().Limit!;
+        var reading = new[] { node.Get<IReader>().ReadAsync(), node.Get<IReader>().ReadAsync() };
+        await UntilAsync(() => node.Get<Book>().Reading == 2);
+        using (new CallContext { Timeout = TimeSpan.FromSeconds(1) }.Use())
+        {
+            var waits = node.Get<IReader>().ReadAsync();
+            await UntilAsync(() => limit.Waiting == 1);
+            Assert.Equal(FailureCode.DeadlineExceeded, (await Assert.ThrowsAsync<KeplerException>(() => waits)).Code);
+        }
+
+        await UntilAsync(() => limit.Waiting == 0);
+        node.Get<Book>().Finish.SetResult();
+        await Task.WhenAll(reading);
+        Assert.Equal(2, node.Get<Book>().Reading);
+    }
+
     [Fact]
     public void What_a_stranger_sends_neither_fills_the_log_nor_forges_a_line_of_it()
     {
@@ -624,6 +766,65 @@ public sealed class ServingNodeTests : IAsyncDisposable
         Assert.All(written.Texts, text => Assert.DoesNotContain("\nERROR", text, StringComparison.Ordinal));
         // Two texts of 300 characters at most, and what the log says itself
         Assert.All(written.Texts, text => Assert.InRange(text.Length, 1, 800));
+    }
+
+    [Fact, Parity("KP-SRV-04", "KP-INV-05")]
+    public async Task A_local_call_that_finds_the_queue_full_fails_if_there_is_nowhere_else()
+    {
+        var node = await StartAsync(kepler => kepler.Serve<IGreeter, BusyGreeter>().AddClient<IGreeter>(), (KeplerKeys.QueueEnabled.Name, "true"), (KeplerKeys.Import.Name, "false"));
+        var taken = new[] { node.Get<IGreeter>().NoteAsync("note"), node.Get<IGreeter>().NoteAsync("note") };
+        await Task.WhenAll(taken);
+
+        Assert.Equal(FailureCode.ResourceExhausted, (await Assert.ThrowsAsync<KeplerException>(() => node.Get<IGreeter>().GreetAsync("x", Cancel))).Code);
+        await node.Get<IGreeter>().NoteAsync("note");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => node.Get<IGreeter>().GreetAsync("x", new CancellationToken(true)));
+
+        Assert.Equal(FailureCode.ResourceExhausted, Assert.IsType<KeplerException>(Assert.Single(node.Get<Failures>().Seen)).Code);
+        node.Get<Book>().Gate.Set();
+    }
+
+    [Fact, Parity("KP-SRV-04")]
+    public async Task A_local_one_way_call_that_a_stopping_node_refuses_keeps_no_place()
+    {
+        var node = await StartAsync(kepler => kepler.Serve<IGreeter, BusyGreeter>().AddClient<IGreeter>(), (KeplerKeys.QueueEnabled.Name, "true"), (KeplerKeys.RetryTime.Name, "1"));
+        await node.Get<Admission>().DrainAsync(TimeSpan.Zero, Cancel);
+
+        await Record.ExceptionAsync(() => node.Get<IGreeter>().NoteAsync("note"));
+
+        Assert.Equal(2, PlacesOf(node.Get<ServiceExports>().All.Single().Limit!));
+    }
+
+    private static int PlacesOf(ServiceLimit limit)
+    {
+        var free = new List<ServiceLimit.Place>();
+        while (limit.TryJoin() is { } place)
+        {
+            free.Add(place);
+        }
+
+        free.ForEach(place => place.Dispose());
+        return free.Count;
+    }
+
+    /// <summary>A caller that gives up does not make room: the service is still at work.</summary>
+    [Fact, Parity("KP-SRV-04")]
+    public async Task A_local_call_keeps_its_place_until_the_service_has_finished()
+    {
+        var node = await StartAsync(kepler => kepler.Serve<IReader, SlowReader>().AddClient<IReader>(), (KeplerKeys.QueueEnabled.Name, "true"));
+        var limit = node.Get<ServiceExports>().All.Single().Limit!;
+        using (new CallContext { Timeout = TimeSpan.FromSeconds(1) }.Use())
+        {
+            await Assert.ThrowsAsync<KeplerException>(() => node.Get<IReader>().ReadAsync());
+        }
+
+        using (new CallContext { Deadline = new Deadline(TimeSpan.Zero, TimeProvider.System) }.Use())
+        {
+            await Assert.ThrowsAsync<KeplerException>(() => node.Get<IReader>().ReadAsync());
+        }
+
+        Assert.Equal(2, PlacesOf(limit));
+        node.Get<Book>().Finish.SetResult();
+        await UntilAsync(() => PlacesOf(limit) == 3);
     }
 
     private static void Provide(KeplerBuilder kepler) => kepler.Serve<IGreeter, Greeter>();
@@ -745,11 +946,11 @@ public sealed class ServingNodeTests : IAsyncDisposable
     {
         public ConcurrentQueue<Exception> Seen { get; } = new();
 
+        public ConcurrentQueue<FailureCode> Refused { get; } = new();
+
         public void OperationFailed(Operation operation, Exception failure) => Seen.Enqueue(failure);
 
-        public void RequestRefused(string peer, RequestHead request, FailureCode code, string reason, Exception? cause)
-        {
-        }
+        public void RequestRefused(string peer, RequestHead request, FailureCode code, string reason, Exception? cause) => Refused.Enqueue(code);
 
         public void RequestLost(string peer, PayloadException failure)
         {

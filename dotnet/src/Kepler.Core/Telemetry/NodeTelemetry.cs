@@ -120,14 +120,20 @@ public sealed class NodeTelemetry(Meter meter) : IDisposable
     }
 
     /// <summary>Reports the state of a server from now on.</summary>
-    public void Watch(RequestServer server)
+    public void Watch(RequestServer server, ServiceExports services)
     {
         ArgumentNullException.ThrowIfNull(server);
+        ArgumentNullException.ThrowIfNull(services);
         var admission = server.Admission;
         meter.CreateObservableUpDownCounter("kepler.server.connections", () => (long)server.Connections, "{connection}", "Open connections");
         meter.CreateObservableUpDownCounter("kepler.server.requests", () => (long)admission.Requests, "{request}", "Requests that are not finished");
         meter.CreateObservableUpDownCounter("kepler.server.request_bytes", () => admission.RequestBytes, "By", "The size of those requests");
         meter.CreateObservableUpDownCounter("kepler.server.reply_bytes", () => admission.ReplyBytes, "By", "The size of large results that wait to be sent");
+        meter.CreateObservableUpDownCounter(
+            "kepler.server.waiting_calls",
+            () => services.All.Where(export => export.Limit is not null).Select(export => new Measurement<long>(export.Limit!.Waiting, new KeyValuePair<string, object?>("kepler.service", $"{export.Key}"))),
+            "{call}",
+            "Calls that wait for their turn in the queue of a service");
     }
 
     private static Activity? Start(string? method, ActivityKind kind, ActivityContext parent) => Source.HasListeners()

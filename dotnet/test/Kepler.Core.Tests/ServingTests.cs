@@ -52,6 +52,8 @@ public sealed class ServingTests : IAsyncDisposable
 
         Task<int> BlockAsync();
 
+        Task PauseAsync(int milliseconds, CancellationToken cancellationToken);
+
         [KeplerOneWay]
         Task NoteAsync(string value, CancellationToken cancellationToken);
 
@@ -165,6 +167,10 @@ public sealed class ServingTests : IAsyncDisposable
                 _ => null,
             });
         }
+
+        public Task PauseAsync(int milliseconds, CancellationToken cancellationToken) => milliseconds is >= 0 and < 10
+            ? Task.Delay(milliseconds, cancellationToken)
+            : throw new ArgumentOutOfRangeException(nameof(milliseconds), "damaged");
 
         public async Task<string> WaitAsync(string value, CancellationToken cancellationToken)
         {
@@ -284,7 +290,7 @@ public sealed class ServingTests : IAsyncDisposable
         for (var round = 0; round < 25; round++)
         {
             var host = $"h{round}";
-            var server = Serve(host, limits: new ServerLimits { Requests = random.Next(1, 40), RequestBytes = random.Next(200, 20_000) });
+            var server = Serve(host, limits: new ServerLimits { Requests = random.Next(1, 40), RequestBytes = random.Next(200, 20_000) }, limit: new ServiceLimit(random.Next(1, 10), random.Next(10)));
             var frames = Enumerable.Range(0, 150).Select(id => Damage(random, AnyRequest(random, id))).ToList();
             var expected = frames.Select(CorrelationOf).OfType<string>().Order().ToList();
             var stopAt = random.Next(2 * frames.Count);
@@ -309,6 +315,8 @@ public sealed class ServingTests : IAsyncDisposable
                 }
 
                 await peer.SendAsync(frames[sent], Cancel);
+                // Some budgets end while the call waits for its turn
+                _time.Advance(TimeSpan.FromMilliseconds(random.Next(3)));
             }
 
             Assert.Equal(expected, (await receiving.WaitAsync(TimeSpan.FromSeconds(10), Cancel)).Order());
@@ -320,7 +328,7 @@ public sealed class ServingTests : IAsyncDisposable
         }
     }
 
-    private Frame AnyRequest(Random random, int id) => random.Next(7) switch
+    private Frame AnyRequest(Random random, int id) => random.Next(9) switch
     {
         0 => Request("echo", [new string('x', random.Next(500))], [typeof(string)], correlation: id),
         1 => Request("echo", [5], [typeof(int)], correlation: id),
@@ -328,6 +336,8 @@ public sealed class ServingTests : IAsyncDisposable
         3 => Request("fail", ["cancelled"], [typeof(string)], correlation: id),
         4 => Request("return", ["unregistered"], [typeof(string)], correlation: id),
         5 => Request("wait", ["x"], [typeof(string)], correlation: id),
+        // So that others have to wait
+        6 or 7 => Request("pause", [random.Next(5)], [typeof(int)], new() { ["kepler.budget"] = $"{random.Next(8)};desk" }, correlation: id),
         _ => Request("nothing", [], [], correlation: id, service: new("a.Desk", $"{random.Next(3)}")),
     };
 
@@ -452,12 +462,13 @@ public sealed class ServingTests : IAsyncDisposable
     }
 
     [Theory, Parity("KP-SRV-03", "KP-SRV-05")]
-    [InlineData(3, long.MaxValue)]
+    // A quarter of what one caller holds must stay free for others
+    [InlineData(4, long.MaxValue)]
     [InlineData(int.MaxValue, 400)]
     public async Task Requests_over_the_limit_are_refused_and_not_kept(int requests, long bytes)
     {
         var size = Request("wait", ["x"], [typeof(string)]).Payload.Length;
-        var server = Serve(limits: new ServerLimits { Requests = requests, RequestBytes = bytes == long.MaxValue ? bytes : 3 * size });
+        var server = Serve(limits: new ServerLimits { Requests = requests, RequestBytes = bytes == long.MaxValue ? bytes : 4 * size });
         await using var peer = await ConnectAsync();
         for (var call = 0; call < 3; call++)
         {
@@ -615,10 +626,10 @@ public sealed class ServingTests : IAsyncDisposable
 
     /// <summary>A peer could otherwise ask for much and read nothing.</summary>
     [Fact, Parity("KP-SRV-05")]
-    public async Task Results_that_wait_for_their_peer_have_a_limit_for_each_connection_and_one_for_all()
+    public async Task Results_that_wait_for_their_peer_have_a_limit()
     {
         _transport.Room = 1;
-        // An eighth is less than one result, and all of it less than two
+        // Enough for one result, and not for two
         var server = Serve(limits: new ServerLimits { ReplyBytes = 150_000 });
         await using var greedy = await ConnectAsync();
         await greedy.SendAsync(Request("return", ["large"], [typeof(string)], correlation: 1), Cancel);
@@ -648,43 +659,173 @@ public sealed class ServingTests : IAsyncDisposable
         Assert.Equal(100_000, Read((await other.ReceiveAsync(Cancel))!.Value).Text.Length);
     }
 
+    /// <summary>S5c-3, with smaller numbers. More connections do not help the first one.</summary>
     [Fact, Parity("KP-SRV-05")]
-    public async Task A_connection_that_has_used_up_its_share_costs_another_nothing()
+    public async Task A_caller_that_reads_nothing_costs_another_nothing_however_many_connections_it_has()
     {
+        const int connections = 100;
         _transport.Room = 1;
-        // An eighth is less than one large result
         var server = Serve(limits: new ServerLimits { ReplyBytes = 800_000 });
-        await using var greedy = await ConnectAsync();
-        await greedy.SendAsync(Request("return", ["large"], [typeof(string)], correlation: 1), Cancel);
-        await UntilAsync(() => _desk.Returned == 1 && server.Admission.Requests == 0);
-        await greedy.SendAsync(Request("return", ["large"], [typeof(string)], correlation: 2), Cancel);
-        await UntilAsync(() => server.Admission.ReplyBytes > 100_000);
-        await greedy.SendAsync(Request("return", ["large"], [typeof(string)], correlation: 3), Cancel);
-        await UntilAsync(() => _observer.Failures.Count == 1);
+        var greedy = new List<IChannel>();
+        for (var connection = 0; connection < connections; connection++)
+        {
+            _transport.Client = $"10.0.0.1:{connection + 1}";
+            greedy.Add(await ConnectAsync());
+        }
 
+        // The first one waits in the channel, and the second one in the node
+        for (var call = 0; call < 2; call++)
+        {
+            foreach (var peer in greedy)
+            {
+                await peer.SendAsync(Request("return", ["large"], [typeof(string)], correlation: call), Cancel);
+            }
+
+            await UntilAsync(() => _desk.Returned == (call + 1) * connections);
+        }
+
+        await UntilAsync(() => !_observer.Failures.IsEmpty && server.Admission.ReplyBytes >= 500_000);
+        Assert.InRange(server.Admission.ReplyBytes, 500_000, 700_000);
+
+        _transport.Client = "10.0.0.2:1";
         await using var other = await ConnectAsync();
         await other.SendAsync(Request("return", ["large"], [typeof(string)], correlation: 4), Cancel);
-
         Assert.Equal(100_000, Read((await other.ReceiveAsync(Cancel))!.Value).Text.Length);
+
+        foreach (var peer in greedy)
+        {
+            await peer.DisposeAsync();
+        }
+
+        await UntilAsync(() => server.Admission is { Requests: 0, ReplyBytes: 0, RequestBytes: 0, CallersCount: 1 });
     }
 
-    /// <summary>One caller may take up its share, and there is still room for others.</summary>
-    [Fact, Parity("KP-SRV-05")]
-    public void One_connection_gets_an_eighth_of_the_room_for_results()
+    /// <summary>The queue is part of the service: whoever finds it full is told so, and the rest is served in turn.</summary>
+    [Fact, Parity("KP-SRV-04")]
+    public async Task A_service_runs_only_so_many_calls_and_lets_only_so_many_wait()
     {
-        var admission = new Admission(new ServerLimits { ReplyBytes = 800_000 }, _observer, _telemetry);
-        var (one, two) = (new ReplyShare(admission), new ReplyShare(admission));
+        var limit = new ServiceLimit(running: 2, waiting: 1);
+        var server = Serve(limit: limit);
+        await using var peer = await ConnectAsync();
+        for (var call = 0; call < 2; call++)
+        {
+            await peer.SendAsync(Request("wait", [$"{call}"], [typeof(string)], correlation: call), Cancel);
+        }
 
-        Assert.True(one.TryHold(60_000, out var held));
-        Assert.False(one.TryHold(60_000, out var none));
-        Assert.True(one.TryHold(40_000, out _));
-        Assert.True(one.TryHold(4096, out var small));
-        Assert.True(two.TryHold(700_000, out _));
-        Assert.False(two.TryHold(5000, out _));
+        await UntilAsync(() => _desk.Running == 2);
+        await peer.SendAsync(Request("wait", ["2"], [typeof(string)], correlation: 2), Cancel);
+        await UntilAsync(() => limit.Waiting == 1);
+        await peer.SendAsync(Request("echo", ["3"], [typeof(string)], correlation: 3), Cancel);
 
-        Assert.Equal((60_000, 0, 0, 800_000), (held, none, small, admission.ReplyBytes));
-        one.Release(held);
-        Assert.True(one.TryHold(60_000, out _));
+        Assert.Equal((3, "RESOURCE_EXHAUSTED The service has too many calls"), Read((await peer.ReceiveAsync(Cancel))!.Value));
+        Assert.Equal(2, _desk.Running);
+        _desk.Gate.SetResult();
+        var replies = new List<(int, string)>();
+        while (replies.Count < 3)
+        {
+            replies.Add(Read((await peer.ReceiveAsync(Cancel))!.Value));
+        }
+
+        Assert.Equal([(0, "0"), (1, "1"), (2, "2")], replies.Order());
+        await UntilAsync(() => server.Admission.Requests == 0);
+        Assert.Equal(0, limit.Waiting);
+        // No place is lost
+        Assert.Equal("x", await CallAsync("echo", ["x"], [typeof(string)]));
+    }
+
+    public enum Leaves
+    {
+        OutOfTime,
+        WithItsCaller,
+        WithTheNode,
+    }
+
+    [Theory, Parity("KP-SRV-04")]
+    [InlineData(Leaves.OutOfTime, "DEADLINE_EXCEEDED The time for the call is up")]
+    [InlineData(Leaves.WithItsCaller, null)]
+    [InlineData(Leaves.WithTheNode, "UNAVAILABLE The provider is stopping")]
+    public async Task A_call_that_waits_can_leave_without_having_run(Leaves how, string? reply)
+    {
+        var limit = new ServiceLimit(running: 1, waiting: 1);
+        var server = Serve(limit: limit);
+        await using var first = await ConnectAsync();
+        await first.SendAsync(Request("wait", ["x"], [typeof(string)]), Cancel);
+        await UntilAsync(() => _desk.Running == 1);
+        await using var second = await ConnectAsync();
+        await second.SendAsync(Request("wait", ["y"], [typeof(string)], how == Leaves.OutOfTime ? new() { ["kepler.budget"] = "100;desk" } : null), Cancel);
+
+        await UntilAsync(() => limit.Waiting == 1);
+
+        if (how == Leaves.OutOfTime)
+        {
+            _time.Advance(TimeSpan.FromMilliseconds(100));
+        }
+        else if (how == Leaves.WithItsCaller)
+        {
+            await second.DisposeAsync();
+        }
+        else if (how == Leaves.WithTheNode)
+        {
+            await server.Admission.DrainAsync(TimeSpan.Zero, Cancel);
+        }
+
+        if (reply is not null)
+        {
+            Assert.Equal(reply, Read((await second.ReceiveAsync(Cancel))!.Value).Text);
+        }
+
+        await UntilAsync(() => limit.Waiting == 0 && server.Admission.Requests == (how == Leaves.WithTheNode ? 0 : 1));
+        Assert.Equal(1, _desk.Running);
+        if (how != Leaves.WithTheNode)
+        {
+            // Its place is free, and nobody waits in front of this one
+            await using var third = await ConnectAsync();
+            await third.SendAsync(Request("wait", ["z"], [typeof(string)]), Cancel);
+            await UntilAsync(() => limit.Waiting == 1);
+            _desk.Gate.SetResult();
+            Assert.Equal("z", Read((await third.ReceiveAsync(Cancel))!.Value).Text);
+        }
+    }
+
+    /// <summary>The one that runs may hear of it first, and pass its turn on to one that has not heard yet.</summary>
+    [Fact, Parity("KP-SRV-04")]
+    public async Task No_call_that_waits_runs_when_its_caller_hangs_up()
+    {
+        var server = Serve(limit: new ServiceLimit(running: 1, waiting: 20));
+        for (var round = 1; round <= 30; round++)
+        {
+            await using var peer = await ConnectAsync();
+            for (var call = 0; call < 20; call++)
+            {
+                await peer.SendAsync(Request("wait", ["x"], [typeof(string)], correlation: call), Cancel);
+            }
+
+            await UntilAsync(() => _desk.Running == round && server.Admission.Requests == 20);
+            await peer.DisposeAsync();
+            await UntilAsync(() => server.Admission.Requests == 0);
+            Assert.Equal(round, _desk.Running);
+        }
+    }
+
+    /// <summary>Callers that hang up at the same moment can pass a turn on to each other.</summary>
+    [Fact, Parity("KP-SRV-04")]
+    public async Task A_call_that_has_ended_does_not_take_a_turn_and_passes_it_on()
+    {
+        var limit = new ServiceLimit(running: 1, waiting: 1);
+        var runs = limit.TryJoin()!;
+        await runs.TurnAsync(Cancel);
+        using var ending = new CancellationTokenSource();
+        var waits = limit.TryJoin()!;
+        var turn = waits.TurnAsync(ending.Token);
+        // Called before the wait hears of it, because it was added later
+        using var first = ending.Token.Register(runs.Dispose);
+
+        await ending.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => turn);
+        waits.Dispose();
+        using var next = limit.TryJoin()!;
+        await next.TurnAsync(Cancel).WaitAsync(TimeSpan.FromSeconds(5), Cancel);
     }
 
     [Fact, Parity("KP-SRV-01")]
@@ -826,18 +967,18 @@ public sealed class ServingTests : IAsyncDisposable
     public void One_key_cannot_have_two_implementations() =>
         Assert.Contains("a.Desk/1", Assert.Throws<ContractException>(() => new ServiceExports([Export(Key), Export(Key)])).Message, StringComparison.Ordinal);
 
-    private ServiceExport Export(ServiceKey key, AccessPolicy? access = null) => new(key, _catalogue.Contracts.Single(), call => call(_desk), access);
+    private ServiceExport Export(ServiceKey key, AccessPolicy? access = null, ServiceLimit? limit = null) => new(key, _catalogue.Contracts.Single(), call => call(_desk), access) { Limit = limit };
 
-    private RequestServer Serve(string host = "h1", AccessPolicy? access = null, ServerLimits? limits = null, Func<string, bool>? refuses = null, ServiceKey[]? keys = null)
+    private RequestServer Serve(string host = "h1", AccessPolicy? access = null, ServerLimits? limits = null, Func<string, bool>? refuses = null, ServiceKey[]? keys = null, ServiceLimit? limit = null)
     {
-        var server = new RequestServer(_transport.Listen(host), Dispatcher(access, keys), new Admission(limits ?? new ServerLimits(), _observer, _telemetry), _observer, refuses);
+        var server = new RequestServer(_transport.Listen(host), Dispatcher(access, keys, limit), new Admission(limits ?? new ServerLimits(), _observer, _telemetry), _observer, refuses);
         server.Start();
         _servers.Add(server);
         return server;
     }
 
-    private RequestDispatcher Dispatcher(AccessPolicy? access = null, ServiceKey[]? keys = null) => new(
-        new ServiceExports((keys ?? [Key]).Select(key => Export(key, access))),
+    private RequestDispatcher Dispatcher(AccessPolicy? access = null, ServiceKey[]? keys = null, ServiceLimit? limit = null) => new(
+        new ServiceExports((keys ?? [Key]).Select(key => Export(key, access, limit))),
         _catalogue.Types,
         serial => serial == _codec.SerialId ? _codec : throw new PayloadException($"No format {serial}"),
         _observer,

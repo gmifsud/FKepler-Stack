@@ -215,7 +215,7 @@ Data layer first, as you prefer. **Sign-off covers S0 to S5 and S7.** S6, S8 and
 | **M1** | **Four-way interop. First usable release, and the re-planning point** | G1, G3, G4, G5 and G6 |
 | **S5a** Routing and deadlines. **Done** | [Plan](plan-s7-s5.md#s5a-routing-and-deadlines) | An operation two hops away is cancelled when the budget ends |
 | **S5b** Protecting the caller. **Done** | [Plan](plan-s7-s5.md#s5b-protecting-the-caller) | A hung provider stops getting calls, and recovers |
-| S5c Protecting the provider | [Plan](plan-s7-s5.md#s5c-protecting-the-provider) | A saturated service and a greedy caller cost nobody else a call |
+| **S5c** Protecting the provider. **Done** | [Plan](plan-s7-s5.md#s5c-protecting-the-provider) | A saturated service and a greedy caller cost nobody else a call |
 | S6 Configuration | Push, status and configuration nodes | A bad push changes nothing |
 | **S7** Observability. **Done** | [Plan](plan-s7-s5.md#s7-observability). Came before S5 | One trace spans Java, .NET and Java |
 | S8 Formats | JSON, generic server, validation | JSON vectors |

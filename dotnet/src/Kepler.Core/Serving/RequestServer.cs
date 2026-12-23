@@ -96,12 +96,12 @@ public sealed class RequestServer(IChannelListener listener, RequestDispatcher d
         await started.ConfigureAwait(false);
         // Whoever has hung up does not want the results any more
         using var ended = new IsolatedCancellation(_observer, admission.Abandoned);
-        var share = new ReplyShare(admission);
+        var caller = admission.Connect(channel.Peer);
         try
         {
             while (await channel.ReceiveAsync(_closing.Token).ConfigureAwait(false) is { } frame)
             {
-                await TakeAsync(channel, frame, share, ended.Token).ConfigureAwait(false);
+                await TakeAsync(channel, frame, caller, ended.Token).ConfigureAwait(false);
             }
         }
 #pragma warning disable CA1031 // It ends this connection, and must not end the others
@@ -123,33 +123,40 @@ public sealed class RequestServer(IChannelListener listener, RequestDispatcher d
             }
             finally
             {
+                admission.Disconnect(caller);
                 _connections.TryRemove(channel, out _);
             }
         }
     }
 
     /// <summary>Starts to answer a request, or refuses it.</summary>
-    private async Task TakeAsync(IChannel channel, Frame frame, ReplyShare share, CancellationToken ended)
+    private async Task TakeAsync(IChannel channel, Frame frame, Callers.Caller caller, CancellationToken ended)
     {
-        if (admission.Enter(frame.Payload.Length) is not var (code, reason))
+        if (admission.Enter(caller, frame.Payload.Length) is not var (code, reason))
         {
-            // Never on the receive loop: the service may block
-            _ = Task.Run(() => AnswerAsync(channel, frame, share, ended), CancellationToken.None);
+            Answer(channel, frame, caller, ended);
             return;
         }
 
         try
         {
             // On the receive loop, so that a peer that ignores refusals has to wait for its own replies
-            await ReplyAsync(channel, await dispatcher.RefuseAsync(frame, channel.Peer, code, reason).ConfigureAwait(false)).ConfigureAwait(false);
+            var refusal = await dispatcher.RefuseAsync(frame, channel.Peer, code, reason).ConfigureAwait(false);
+            // No limit counts it, and a peer that does not read can make the reply wait
+            frame = default;
+            await ReplyAsync(channel, refusal).ConfigureAwait(false);
         }
         finally
         {
-            admission.Leave(frame.Payload.Length);
+            admission.LeaveRefused();
         }
     }
 
-    private async Task AnswerAsync(IChannel channel, Frame frame, ReplyShare share, CancellationToken ended)
+    // Never on the receive loop: the service may block. A method of its own, because a lambda would keep the frame of a refused request, too
+    private void Answer(IChannel channel, Frame frame, Callers.Caller caller, CancellationToken ended) =>
+        _ = Task.Run(() => AnswerAsync(channel, frame, caller, ended), CancellationToken.None);
+
+    private async Task AnswerAsync(IChannel channel, Frame frame, Callers.Caller caller, CancellationToken ended)
     {
         var held = 0;
         try
@@ -166,11 +173,11 @@ public sealed class RequestServer(IChannelListener listener, RequestDispatcher d
         }
         finally
         {
-            share.Release(held);
-            admission.Leave(frame.Payload.Length);
+            admission.ReleaseReply(caller, held);
+            admission.Leave(caller, frame.Payload.Length);
         }
 
-        bool Takes(int bytes) => bytes <= channel.MaxPayload && share.TryHold(bytes, out held);
+        bool Takes(int bytes) => bytes <= channel.MaxPayload && admission.TryHoldReply(caller, bytes, out held);
     }
 
     private async Task ReplyAsync(IChannel channel, Frame? reply)
