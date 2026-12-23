@@ -11,7 +11,7 @@ tags: [kepler, dotnet-port, prd, spec]
 
 # PRD: Kepler for .NET
 
-**Status:** signed off for slices S0 to S4 on 2026-12-23. S5 to S9 need a new sign-off at M1. See [Sign-off](#sign-off).
+**Status:** signed off for slices S0 to S4 on 2026-12-23. S5 to S9 need a new sign-off; the [plan for S7 and S5](plan-s7-s5.md) is proposed. See [Sign-off](#sign-off).
 
 | Read | For |
 |---|---|
@@ -268,4 +268,5 @@ The sign-off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisi
 |---|---|
 | PRD, S0 to S4 | Signed off by the user, 2026-12-23 |
 | ADR 0002 | Accepted, 2026-12-23 |
-| S5 to S9 | Not signed off. Re-planned at M1 |
+| S7, then S5 | [Plan](plan-s7-s5.md) proposed on 2026-12-23. Not signed off |
+| S6, S8, S9 | Not signed off. Planned after S5 |
