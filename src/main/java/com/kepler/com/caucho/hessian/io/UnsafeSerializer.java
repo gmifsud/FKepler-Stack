@@ -128,8 +128,7 @@ public class UnsafeSerializer extends AbstractSerializer
             || Modifier.isStatic(field.getModifiers()))
           continue;
 
-        // XXX: could parameterize the handler to only deal with public
-        field.setAccessible(true);
+        // Kepler: no setAccessible. Fields are read by Unsafe offset, and JDK 16+ denies it for JDK classes
 
         if (field.getType().isPrimitive()
             || (field.getType().getName().startsWith("java.lang.")

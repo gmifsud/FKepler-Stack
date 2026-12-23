@@ -1,0 +1,52 @@
+---
+title: "0003: Run on JDK 16+ without --add-opens"
+type: adr
+status: Proposed
+date: 2026-12-23
+rules: []
+supersedes: null
+tags: [adr, jdk, serialisation]
+---
+
+# 0003: Run on JDK 16+ without --add-opens
+
+## Context
+
+JDK 16+ denies `setAccessible` on JDK internals by default (JEP 396). Three independent accesses stopped a node, each hiding the next:
+
+| Order | Access | Trigger |
+|---|---|---|
+| 1 | `StackTraceElement()`, a private constructor added in JDK 9 | Hessian fork: `StackTraceElementDeserializer`, in the static initialiser of `ContextSerializerFactory`. Exceptions had the same problem in `ThrowableSerializer` |
+| 2 | `Throwable.setCause`, package-private | Jackson before 2.9.10 (2.6.7 fails; versions between were not tested), building the reader for `JacksonResponse` |
+| 3 | `ClassLoader.defineClass`, protected | Spring's CGLIB up to at least 5.1.0 (5.1.20 works; versions between were not tested), building a client proxy in `ImportedServiceFactory` |
+
+Two of these accesses had no purpose:
+
+- Hessian's `UnsafeSerializer` and `UnsafeDeserializer` read and write by memory offset. They called `setAccessible` and never used the result.
+- Jackson opens `setCause`, then replaces the `cause` property with one that calls the public `initCause` (`BeanDeserializerFactory.buildThrowableDeserializer`).
+
+## Decision
+
+1. Hessian handles exceptions and stack frames through its `Unsafe` path, as it already does for ordinary beans, and that path does not call `setAccessible`. `com.caucho.hessian.unsafe=false` still selects the reflective path.
+2. `JacksonSerial.prepare` registers `ThrowableSetters`, which drops the `setCause` property before Jackson opens it. It does so only for a property named `cause`, the only one that Jackson replaces.
+3. The client proxy stays on Spring's CGLIB. On JDK 16+ the application supplies Spring 5.1.20 or later, or keeps the flag.
+
+## Alternatives considered
+
+| Option | Why not chosen |
+|---|---|
+| Upgrade Jackson | Jackson is `provided`, so the version in `pom.xml` does not reach a deployed node. Every consumer would have to upgrade. Applications can still use a newer version |
+| Custom JSON (de)serialiser for `Throwable` | It would have to reproduce Jackson's format for every exception subclass |
+| `@JsonIgnore` or visibility mix-in on `Throwable` | `@JsonIgnore` removes the whole `cause` property, which changes the JSON. A subclass with its own `@JsonAutoDetect` overrides a visibility mix-in |
+| Bind `setCause` to `initCause` under any property name | Tried. `initCause` throws if the constructor has already set a cause, and annotations on a renamed getter are lost, so exceptions that decode today would change |
+| Require `--add-opens` | Leaves the defect in place and gives every node an extra deployment step |
+| Replace CGLIB with `java.lang.reflect.Proxy` | It wraps undeclared checked exceptions in `UndeclaredThrowableException`, which callers would notice, and it cannot proxy classes. It remains the option if Spring 4 must run on JDK 16+ without a flag |
+
+## Consequences
+
+- Positive: nodes run on JDK 17 and 21 without flags on Spring 5.1.20 or later. `BigInteger` and `SQLException` now cross Hessian on those JDKs.
+- Compatibility: the wire format is unchanged. On JDK 8, 45 Hessian and Jackson payloads were byte-identical before and after. On 17 and 21, only payloads that previously failed to encode differ. Old and new nodes on JDK 8 and 21 call each other in both directions.
+- Limit: a few unusual exception classes still need a flag, and `List.of(…)` still fails over Hessian. See [build-and-run.md](../build-and-run.md#runtime-flags).
+- Cost: more of the Hessian fork depends on `sun.misc.Unsafe`, whose memory access is deprecated for removal (JEP 471). Ordinary beans already depended on it. A JDK that removes it needs a new approach for the whole fork.
+- Compatibility with stock Jackson: 88 decoding cases (11 exception shapes) gave the same result with and without `ThrowableSetters` wherever stock Jackson decodes, on JDK 8 with 2.4.2 and on JDK 21 with seven versions from 2.4.2 to 2.18.2.
+- Verification: `mvn -B verify` on JDK 17 or later, with no `argLine`. `CODEC-009` and `CODEC-011` pin the failure format; `CODEC-008`, `CODEC-010` and `CODEC-012` pin causes and stack traces. To check another Jackson version, add `-Dmaven.project.jackson.version=<version>`. With 2.18.2 only `CODEC-012` fails, because that version ignores a renamed cause itself.

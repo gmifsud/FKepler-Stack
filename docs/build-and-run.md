@@ -9,16 +9,16 @@ tags: [kepler, build, jdk, baseline]
 
 # Build and run the Java stack
 
-Everything on this page was run on 2026-12-23 at revision `ddec6bf`. It is the baseline for the [.NET port](dotnet-port/spec.md).
+Everything on this page was run on 2026-12-23 at revision `ddec6bf`, except where [ADR 0003](adr/0003-jdk16-without-add-opens.md) is cited: those results include its fix. It is the baseline for the [.NET port](dotnet-port/spec.md).
 
 ## Verdict
 
 | JDK | Build and tests (`mvn -B verify`) | Run a node |
 |---|---|---|
-| 8 | Pass, 27/27 | **Works with no flags. Reference platform** |
+| 8 | Pass, 37/37 | **Works with no flags. Reference platform** |
 | 11 | Pass, 27/27 | Works with no flags |
-| 17, 21 | Pass, 27/27 | Needs `--add-opens`. Without it the node does not start |
-| 25 | **Compile fails.** Passes 27/27 with `aspectjweaver` 1.9.24 | Needs the same flag and the newer `aspectjweaver` |
+| 17, 21 | Pass, 37/37 ([ADR 0003](adr/0003-jdk16-without-add-opens.md)) | Works with no flags on Spring 5.1.20 or later. With the 4.2.4 that `pom.xml` declares, needs `--add-opens` |
+| 25 | **Compile fails.** Passed 27/27 with `aspectjweaver` 1.9.24 before ADR 0003; not run since | As 17 and 21, and the newer `aspectjweaver` (expected; not run since ADR 0003) |
 
 Class files target Java 8 (major version 52) on every JDK.
 
@@ -34,23 +34,31 @@ You need Maven, a JDK and access to Maven Central. The output is `target/kepler-
 
 ## Runtime flags
 
-On JDK 16+ every node, provider or consumer, needs this flag:
+Kepler's own code needs no flag to start. On JDK 16+ the Spring version decides whether the node does, because every node creates client proxies:
 
-```text
---add-opens java.base/java.lang=ALL-UNNAMED
-```
+| Spring on the class path | Flag on JDK 16+ |
+|---|---|
+| 5.1.20, 5.2.25, 5.3.39 (tested) | None |
+| 4.2.4, 4.3.30, 5.0.4, 5.1.0 (tested) | `--add-opens java.base/java.lang=ALL-UNNAMED` |
 
-The vendored Hessian fork opens private fields of `StackTraceElement` in a static initialiser (`src/main/java/com/kepler/com/caucho/hessian/io/StackTraceElementDeserializer.java:57`). Without the flag the `kepler.serial.hessian.1` bean fails, and so does the context. Removing Jackson from the class path does not help.
+The older versions fail when `ImportedServiceFactory` creates a client proxy: their CGLIB opens `ClassLoader.defineClass` in a static initialiser. Providers create such proxies too, for the admin feeders. Spring is `provided`, so the application chooses the version. Use 5.3.x on JDK 17 or later.
 
-With only that flag, JDK types outside `java.lang` still fail on JDK 17, 21 and 25:
+Jackson needs no flag. 2.4.2, 2.6.7, 2.9.10, 2.13.5, 2.15.4, 2.17.2 and 2.18.2 were tested on JDK 21.
 
-| Value | Result | Extra flag |
-|---|---|---|
-| `BigInteger` | `KeplerSerialException` | `--add-opens java.base/java.math=ALL-UNNAMED` (tested on 17) |
-| `java.sql.SQLException` as a failure | Caller gets `KeplerSerialException` in its place | `--add-opens java.sql/java.sql=ALL-UNNAMED` (not tested) |
-| `java.time.LocalDate` | Fails on every JDK. On 8 and 11 it overflows the stack | None |
+These values still fail without a flag on JDK 17 and 21:
 
-`BigDecimal`, `Date`, enums, beans and collections work. So do `java.lang` exceptions.
+| Value | Result |
+|---|---|
+| `List.of(…)` and similar immutable collections, Hessian | `KeplerSerialException`. Opening `java.util` does not help: the value then fails to decode |
+| An exception class with `writeReplace()`, Hessian | Fails to encode. Needs `--add-opens java.base/java.lang=ALL-UNNAMED` |
+| An exception class with `@JsonAutoDetect(fieldVisibility = ANY)`, Jackson | Fails to encode, because Jackson opens the private fields of `Throwable`. Needs the same flag |
+| An exception class that renames its `cause` property, Jackson 2.4.2 to 2.12.7 | Fails to decode. Needs the same flag. Jackson 2.13.5 and 2.18.2 decode it without its cause on JDK 21, with or without the flag |
+| `NoSuchFileException`, `AccessDeniedException`, Jackson 2.4.2 | Fail to decode. Need `--add-opens java.base/java.nio.file=ALL-UNNAMED` |
+| `java.time.LocalDate` | Fails on every JDK. On 8 and 11 it overflows the stack |
+
+`BigInteger`, `BigDecimal`, `Date`, enums, beans, `ArrayList` and `HashMap` work. So do `java.lang` exceptions and `SQLException`.
+
+Setting `-Dcom.caucho.hessian.unsafe=false` restores Hessian's reflective path, which needs `--add-opens` on JDK 16+.
 
 **`com.kepler.main.impl.Start` runs on JDK 8 only.** It casts the application class loader to `URLClassLoader` (`src/main/java/com/kepler/main/impl/Start.java:98`), which throws `ClassCastException` on 9+. Create the Spring context yourself instead, as below.
 
@@ -136,7 +144,7 @@ java -cp "$DEMO_CP" demo.Demo consumer 2>/dev/null | grep RESULT
 kill $DEMO_PID
 ```
 
-The last block prints `RESULT echo:hi`. On JDK 16+, add the flag above to both `java` commands.
+The last block prints `RESULT echo:hi`. On JDK 16+, add the flag above to both `java` commands, because this class path has Spring 4.2.4.
 
 ## Measured behaviour worth knowing
 

@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kepler.KeplerSerialException;
 import com.kepler.header.impl.LazyHeaders;
 import com.kepler.protocol.Request;
 import com.kepler.protocol.Response;
@@ -24,6 +27,7 @@ import com.kepler.testing.CodecBeans;
 import com.kepler.testing.Framing;
 
 import io.netty.buffer.ByteBuf;
+import io.netty.buffer.ByteBufUtil;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.embedded.EmbeddedChannel;
 
@@ -203,6 +207,158 @@ class FrameCodecTest {
 		assertEquals("echo", decoded.method());
 		assertArrayEquals(new byte[] { 1 }, decoded.ack());
 		assertArrayEquals(new Object[] { "ping" }, decoded.args());
+	}
+
+	@ParameterizedTest(name = "serial={0}")
+	@ValueSource(bytes = { 0, 1, 2 })
+	@DisplayName("CODEC-008: a failure response keeps its cause and both stack traces for Hessian 1, Hessian 2 and Jackson")
+	void failureCauseRoundTrip(byte serial) throws Exception {
+		StackTraceElement[] outer = { new StackTraceElement("demo.Outer", "call", "Outer.java", 12) };
+		StackTraceElement[] inner = { new StackTraceElement("demo.Inner", "run", "Inner.java", 34) };
+		Throwable cause = new IllegalArgumentException("inner");
+		cause.setStackTrace(inner);
+		Throwable failure = new IllegalStateException("outer", cause);
+		failure.setStackTrace(outer);
+		ByteBuf wire = this.wire(CodecBeans.RESPONSE_ENCODER, CodecBeans.RESPONSES.factory(serial).throwable(new byte[] { 8, serial }, failure, serial));
+
+		EmbeddedChannel receiver = this.receiver();
+		assertTrue(receiver.writeInbound(wire));
+		Throwable decoded = ((Response) CodecBeans.RESPONSE_DECODER.decode((ByteBuf) receiver.readInbound())).throwable();
+
+		assertInstanceOf(IllegalStateException.class, decoded);
+		assertArrayEquals(outer, decoded.getStackTrace());
+		assertEquals("inner", decoded.getCause().getMessage());
+		assertArrayEquals(inner, decoded.getCause().getStackTrace());
+		// The Jackson format carries a type only for the outer exception, so the cause decodes as its declared type
+		assertEquals(serial == 2 ? Throwable.class : IllegalArgumentException.class, decoded.getCause().getClass());
+	}
+
+	/**
+	 * Jackson failure response captured on JDK 8 from the build before ThrowableSetters existed, for ACK {1} and exceptions without stack
+	 * frames (their JSON depends on the JDK).
+	 */
+	private static final String JACKSON_FAILURE = "{\"com.kepler.protocol.impl.JacksonResponse\":{\"serial\":2,\"ack\":\"AQ==\",\"inner\":null,\"throwable\":{\"java.lang.IllegalStateException\":{" + //
+			"\"cause\":{\"cause\":null,\"stackTrace\":[],\"message\":\"inner\",\"localizedMessage\":\"inner\",\"suppressed\":[]}," + //
+			"\"stackTrace\":[],\"message\":\"outer\",\"localizedMessage\":\"outer\",\"suppressed\":[]}}}}";
+
+	@Test
+	@DisplayName("CODEC-009: a Jackson failure response matches the JSON of earlier builds, ignoring field order, and that JSON decodes")
+	void jacksonFailureWireFormat() throws Exception {
+		byte serial = 2;
+		Throwable cause = new IllegalArgumentException("inner");
+		cause.setStackTrace(new StackTraceElement[0]);
+		Throwable failure = new IllegalStateException("outer", cause);
+		failure.setStackTrace(new StackTraceElement[0]);
+		ByteBuf wire = this.wire(CodecBeans.RESPONSE_ENCODER, CodecBeans.RESPONSES.factory(serial).throwable(new byte[] { 1 }, failure, serial));
+		try {
+			byte[] payload = new byte[wire.readableBytes() - CodecHeader.DEFAULT - 1];
+			wire.getBytes(CodecHeader.DEFAULT + 1, payload);
+			ObjectMapper json = new ObjectMapper();
+			assertEquals(json.readTree(FrameCodecTest.JACKSON_FAILURE), json.readTree(payload));
+		} finally {
+			wire.release();
+		}
+
+		byte[] golden = FrameCodecTest.JACKSON_FAILURE.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		EmbeddedChannel receiver = this.receiver();
+		assertTrue(receiver.writeInbound(Unpooled.buffer().writeInt(golden.length + 1).writeByte(serial).writeBytes(golden)));
+		Response decoded = (Response) CodecBeans.RESPONSE_DECODER.decode((ByteBuf) receiver.readInbound());
+		assertFalse(decoded.valid());
+		assertInstanceOf(IllegalStateException.class, decoded.throwable());
+		assertEquals("outer", decoded.throwable().getMessage());
+		assertEquals("inner", decoded.throwable().getCause().getMessage());
+	}
+
+	/**
+	 * Without suppression, so its Hessian bytes do not depend on the JDK (the class of an empty suppressed list does)
+	 */
+	public static class PlainFailure extends RuntimeException {
+
+		private static final long serialVersionUID = 1L;
+
+		public PlainFailure(String message) {
+			super(message, null, false, true);
+		}
+	}
+
+	public static class RenamedCause extends RuntimeException {
+
+		private static final long serialVersionUID = 1L;
+
+		public RenamedCause(String message) {
+			super(message);
+		}
+
+		@JsonProperty("reason")
+		public Throwable getCause() {
+			return super.getCause();
+		}
+	}
+
+	@ParameterizedTest(name = "serial={0}")
+	@ValueSource(bytes = { 0, 1, 2 })
+	@DisplayName("CODEC-010: a thrown exception whose stack trace nobody has read keeps its frames for Hessian 1, Hessian 2 and Jackson")
+	void unreadStackTraceRoundTrip(byte serial) throws Exception {
+		Throwable failure = new IllegalStateException("thrown");
+		ByteBuf wire = this.wire(CodecBeans.RESPONSE_ENCODER, CodecBeans.RESPONSES.factory(serial).throwable(new byte[] { 1 }, failure, serial));
+
+		EmbeddedChannel receiver = this.receiver();
+		assertTrue(receiver.writeInbound(wire));
+		StackTraceElement[] decoded = ((Response) CodecBeans.RESPONSE_DECODER.decode((ByteBuf) receiver.readInbound())).throwable().getStackTrace();
+
+		// Read the original only now: getStackTrace() is what fills the field that Hessian writes
+		StackTraceElement[] expected = failure.getStackTrace();
+		assertEquals(expected.length, decoded.length);
+		assertEquals("unreadStackTraceRoundTrip", decoded[0].getMethodName());
+		assertEquals(expected[0].getLineNumber(), decoded[0].getLineNumber());
+	}
+
+	/**
+	 * Hessian failure responses for ACK {1} and PlainFailure("plain") without stack frames, captured on JDK 8 from the build before
+	 * exceptions moved to UnsafeThrowableSerializer.
+	 */
+	private static final String[] HESSIAN_FAILURE = { "42000101464d740037636f6d2e6b65706c65722e636f6e6e656374696f6e2e636f6465632e4672616d65436f6465635465737424506c61696e4661696c75726553000d64657461696c4d657373616765530005706c61696e53000563617573654e53000a737461636b54726163655674001c5b6a6176612e6c616e672e537461636b5472616365456c656d656e746c000000007a53001473757070726573736564457863657074696f6e734e7a", "210146433037636f6d2e6b65706c65722e636f6e6e656374696f6e2e636f6465632e4672616d65436f6465635465737424506c61696e4661696c757265940d64657461696c4d6573736167650563617573650a737461636b54726163651473757070726573736564457863657074696f6e736005706c61696e4e701c5b6a6176612e6c616e672e537461636b5472616365456c656d656e744e" };
+
+	@ParameterizedTest(name = "serial={0}")
+	@ValueSource(bytes = { 0, 1 })
+	@DisplayName("CODEC-011: Hessian 1 and Hessian 2 failure responses match the bytes of earlier builds, and those bytes decode")
+	void hessianFailureWireFormat(byte serial) throws Exception {
+		Throwable failure = new PlainFailure("plain");
+		failure.setStackTrace(new StackTraceElement[0]);
+		ByteBuf wire = this.wire(CodecBeans.RESPONSE_ENCODER, CodecBeans.RESPONSES.factory(serial).throwable(new byte[] { 1 }, failure, serial));
+		try {
+			assertEquals(FrameCodecTest.HESSIAN_FAILURE[serial], ByteBufUtil.hexDump(wire, CodecHeader.DEFAULT + 1, wire.readableBytes() - CodecHeader.DEFAULT - 1));
+		} finally {
+			wire.release();
+		}
+
+		byte[] golden = new java.math.BigInteger(FrameCodecTest.HESSIAN_FAILURE[serial], 16).toByteArray();
+		EmbeddedChannel receiver = this.receiver();
+		assertTrue(receiver.writeInbound(Unpooled.buffer().writeInt(golden.length + 1).writeByte(serial).writeBytes(golden)));
+		Response decoded = (Response) CodecBeans.RESPONSE_DECODER.decode((ByteBuf) receiver.readInbound());
+		assertInstanceOf(PlainFailure.class, decoded.throwable());
+		assertEquals("plain", decoded.throwable().getMessage());
+		assertEquals(0, decoded.throwable().getStackTrace().length);
+	}
+
+	@Test
+	@DisplayName("CODEC-012: an exception that renames its cause property keeps the cause over Jackson or fails to decode, but never loses it silently")
+	void jacksonRenamedCause() throws Exception {
+		Throwable failure = new RenamedCause("outer").initCause(new IllegalArgumentException("inner"));
+		ByteBuf wire = this.wire(CodecBeans.RESPONSE_ENCODER, CodecBeans.RESPONSES.factory((byte) 2).throwable(new byte[] { 1 }, failure, (byte) 2));
+
+		EmbeddedChannel receiver = this.receiver();
+		assertTrue(receiver.writeInbound(wire));
+		Throwable decoded;
+		try {
+			decoded = ((Response) CodecBeans.RESPONSE_DECODER.decode((ByteBuf) receiver.readInbound())).throwable();
+		} catch (KeplerSerialException e) {
+			// JDK 16+ without --add-opens: Jackson cannot open setCause under another name
+			assertTrue(e.getMessage().contains("setCause"), e.getMessage());
+			return;
+		}
+		assertInstanceOf(RenamedCause.class, decoded);
+		assertEquals("inner", decoded.getCause().getMessage());
 	}
 
 	@Test

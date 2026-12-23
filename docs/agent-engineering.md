@@ -61,7 +61,7 @@ Routing is guidance for agents. It does not authorise test execution during revi
 | Verification | Partial. `mvn -B verify` builds from Maven Central alone (P2, [ADR 0001](adr/0001-restore-kepler-annotation-sources.md)) and runs the codec and ACK-path suites ([testing.md](testing.md)). The server pipeline and registry are untested. |
 | Work and collaboration | **Gap** (D3) |
 | Environment | Partial: ZooKeeper and config sources are documented, and [build-and-run.md](build-and-run.md) has a tested local procedure. |
-| Decisions and vocabulary | [adr/README.md](adr/README.md) (1 accepted, 1 proposed), [translation-glossary.md](translation-glossary.md) |
+| Decisions and vocabulary | [adr/README.md](adr/README.md) (1 accepted, 2 proposed), [translation-glossary.md](translation-glossary.md) |
 | Workflow selection | Default routing via [AGENTS.md](../AGENTS.md) |
 
 ## Adoption record
@@ -79,6 +79,6 @@ Routing is guidance for agents. It does not authorise test execution during revi
 | README diagrams as generated SVG with English labels | Accepted | User request, 2026-12-20 | Replaces the externally hosted Chinese PNGs |
 | Comments and docs in English, British spelling, glossary terms | Proposed | No adoption decision | New comments and docs |
 | P2: reproducible build (publish or vendor `kepler-annotation`, or declare its repository) | Accepted (done) | User request, 2026-12-20; ADR accepted by user, 2026-12-21 → [ADR 0001](adr/0001-restore-kepler-annotation-sources.md) | Sources restored from `173f741^`, dependency removed; a clean build needs only Maven Central |
-| P3: real-boundary tests (Netty `EmbeddedChannel` for the codec and ACK path; in-process ZooKeeper) | Accepted (partly done) | User request, 2026-12-21 → [testing.md](testing.md) | Codec and ACK path done (`CODEC-001`–`007`, `ACK-001`–`010`). The server pipeline and in-process ZooKeeper are still open. The tests uncovered pre-existing defects. The Jackson response and `AckFuture` defects are fixed ([testing.md § Fixed defects](testing.md#fixed-defects)); generic serial ID 10, the JDK 16+ startup failure and the negative round-trip time for timed-out calls remain open ([§ Known gaps](testing.md#known-gaps)). |
+| P3: real-boundary tests (Netty `EmbeddedChannel` for the codec and ACK path; in-process ZooKeeper) | Accepted (partly done) | User request, 2026-12-21 → [testing.md](testing.md) | Codec and ACK path done (`CODEC-001`–`012`, `ACK-001`–`010`). The server pipeline and in-process ZooKeeper are still open. The tests uncovered pre-existing defects. The Jackson response and `AckFuture` defects are fixed ([testing.md § Fixed defects](testing.md#fixed-defects)); the JDK 16+ startup failure is fixed ([ADR 0003](adr/0003-jdk16-without-add-opens.md)); generic serial ID 10 and the negative round-trip time for timed-out calls remain open ([§ Known gaps](testing.md#known-gaps)). |
 | P7: correct the remaining stale `kepler.readme` entries | Accepted (done) | User, 2026-12-20 | All 31 keys resolve to code; 3 entries with no code equivalent removed |
 | D3: requirements owner, tracker and commit/branch/PR conventions | Pending | — | Blocks publication conventions only |

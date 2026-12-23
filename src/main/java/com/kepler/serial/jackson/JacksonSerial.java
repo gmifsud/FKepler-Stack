@@ -78,7 +78,7 @@ public class JacksonSerial implements SerialInput, SerialOutput {
 
 	protected ObjectMapper prepare(ObjectMapper mapper) {
 		mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
-		return mapper;
+		return ThrowableSetters.register(mapper);
 	}
 
 	@Override
