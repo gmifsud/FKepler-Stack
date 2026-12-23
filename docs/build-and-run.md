@@ -43,7 +43,7 @@ Kepler's own code needs no flag to start. On JDK 16+ the Spring version decides 
 
 The older versions fail when `ImportedServiceFactory` creates a client proxy: their CGLIB opens `ClassLoader.defineClass` in a static initialiser. Providers create such proxies too, for the admin feeders. Spring is `provided`, so the application chooses the version. Use 5.3.x on JDK 17 or later.
 
-Jackson needs no flag. 2.4.2, 2.6.7, 2.9.10, 2.13.5, 2.15.4, 2.17.2 and 2.18.2 were tested on JDK 21.
+Jackson needs no flag. Ten versions from 2.4.2 to 2.18.2 were tested on JDK 21.
 
 These values still fail without a flag on JDK 17 and 21:
 
@@ -53,7 +53,7 @@ These values still fail without a flag on JDK 17 and 21:
 | An exception class with `writeReplace()`, Hessian | Fails to encode. Needs `--add-opens java.base/java.lang=ALL-UNNAMED` |
 | An exception class with `@JsonAutoDetect(fieldVisibility = ANY)`, Jackson | Fails to encode, because Jackson opens the private fields of `Throwable`. Needs the same flag |
 | An exception class that renames its `cause` property, Jackson 2.4.2 to 2.12.7 | Fails to decode. Needs the same flag. Jackson 2.13.5 and 2.18.2 decode it without its cause on JDK 21, with or without the flag |
-| `NoSuchFileException`, `AccessDeniedException`, Jackson 2.4.2 | Fail to decode. Need `--add-opens java.base/java.nio.file=ALL-UNNAMED` |
+| `NoSuchFileException`, `AccessDeniedException`, every Jackson version | Fail to decode. Need `--add-opens java.base/java.nio.file=ALL-UNNAMED` |
 | `java.time.LocalDate` | Fails on every JDK. On 8 and 11 it overflows the stack |
 
 `BigInteger`, `BigDecimal`, `Date`, enums, beans, `ArrayList` and `HashMap` work. So do `java.lang` exceptions and `SQLException`.

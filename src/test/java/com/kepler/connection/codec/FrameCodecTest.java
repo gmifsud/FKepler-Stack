@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,7 +17,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kepler.KeplerSerialException;
 import com.kepler.header.impl.LazyHeaders;
@@ -281,6 +285,24 @@ class FrameCodecTest {
 		}
 	}
 
+	/**
+	 * Written as a JSON array, so the reader depends on the order of the properties
+	 */
+	@JsonFormat(shape = JsonFormat.Shape.ARRAY)
+	@JsonPropertyOrder({ "cause", "stackTrace" })
+	@JsonIgnoreProperties({ "message", "localizedMessage", "suppressed" })
+	public static class ArrayFailure extends RuntimeException {
+
+		private static final long serialVersionUID = 1L;
+	}
+
+	public static class FailureHolder implements Serializable {
+
+		private static final long serialVersionUID = 1L;
+
+		public ArrayFailure failure;
+	}
+
 	public static class RenamedCause extends RuntimeException {
 
 		private static final long serialVersionUID = 1L;
@@ -359,6 +381,20 @@ class FrameCodecTest {
 		}
 		assertInstanceOf(RenamedCause.class, decoded);
 		assertEquals("inner", decoded.getCause().getMessage());
+	}
+
+	@Test
+	@DisplayName("CODEC-013: an exception written as a JSON array keeps its cause over Jackson")
+	void jacksonArrayFailure() throws Exception {
+		FailureHolder holder = new FailureHolder();
+		holder.failure = new ArrayFailure();
+		holder.failure.initCause(new IllegalArgumentException("inner"));
+		ByteBuf wire = this.wire(CodecBeans.RESPONSE_ENCODER, CodecBeans.RESPONSES.factory((byte) 2).response(new byte[] { 1 }, holder, (byte) 2));
+
+		EmbeddedChannel receiver = this.receiver();
+		assertTrue(receiver.writeInbound(wire));
+		Response decoded = (Response) CodecBeans.RESPONSE_DECODER.decode((ByteBuf) receiver.readInbound());
+		assertEquals("inner", ((FailureHolder) decoded.response()).failure.getCause().getMessage());
 	}
 
 	@Test

@@ -28,7 +28,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 
 | ID | Capability | Java today | On | Port | Slice |
 |---|---|---|---|---|---|
-| KP-INV-01 | Typed client proxy | CGLIB proxy per interface (`service/imported/ImportedServiceFactory.java:124-135`) | Yes | **Keep**, with `DispatchProxy` | S3 |
+| KP-INV-01 | Typed client proxy | CGLIB proxy per interface (`service/imported/ImportedServiceFactory.java:124-155`) | Yes | **Keep**, with `DispatchProxy` | S3 |
 | KP-INV-02 | Service identity | Exact match on name, version, catalog (`service/Service.java:43-79`) | Yes | **Keep** | S1 |
 | KP-INV-03 | Synchronous call | Caller blocks (`connection/impl/DefaultConnect.java:443`) | Yes | **Enhance:** `Task`-based. No blocking API | S3 |
 | KP-INV-04 | Asynchronous call | `Future` return types work. `AsyncContext` needs a switch. `@Async` is inert (`invoker/async/AsyncInvoker.java:37`, `:84`) | Part | **Fix:** every call is a `Task` with a `CancellationToken`. A `[OneWay]` operation returns once the frame is written | S3 |
@@ -98,7 +98,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-RES-10 | Client throttle | Concurrency cap, off by one, ignores async (`invoker/impl/MainInvoker.java:94-106`) | No | **Fix:** the permit covers the whole call | S5 |
 | KP-RES-11 | Reconnect | Fixed 5 s, one host at a time (`connection/impl/DefaultConnects.java:25`) | Yes | **Enhance:** exponential backoff with jitter, hosts in parallel | S3 |
 | KP-RES-12 | Dead connections | No heartbeat. Pending calls wait for their timeout (`connection/impl/DefaultConnect.java:406-410`) | — | **Fix:** TCP keepalive, and pending calls fail when the channel closes (REL-001) | S3 |
-| KP-RES-13 | Header isolation | Headers leak into later calls on the same thread (`service/imported/ImportedServiceFactory.java:131-135`) | — | **Fix:** an immutable context per call | S3 |
+| KP-RES-13 | Header isolation | Headers leak into later calls on the same thread (`service/imported/ImportedServiceFactory.java:151-155`) | — | **Fix:** an immutable context per call | S3 |
 | KP-RES-14 | Quiet exceptions | Marked exceptions are not logged or counted as failures (`service/impl/QuietExceptions.java:103-116`) | Yes | **Keep** as an "expected failure" marker | S5 |
 
 ## Server

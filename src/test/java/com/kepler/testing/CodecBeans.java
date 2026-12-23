@@ -6,6 +6,7 @@ import com.kepler.connection.codec.Decoder;
 import com.kepler.connection.codec.Encoder;
 import com.kepler.protocol.RequestFactories;
 import com.kepler.protocol.ResponseFactories;
+import com.kepler.serial.Serials;
 
 /**
  * Codec beans wired by the production Spring XML (serial, protocol and codec modules, see kepler-test-codec.xml), so tests exercise the
@@ -27,6 +28,8 @@ public final class CodecBeans {
 	public static final RequestFactories REQUESTS = CodecBeans.CONTEXT.getBean("kepler.protocol.request", RequestFactories.class);
 
 	public static final ResponseFactories RESPONSES = CodecBeans.CONTEXT.getBean("kepler.protocol.response", ResponseFactories.class);
+
+	public static final Serials SERIALS = CodecBeans.CONTEXT.getBean("kepler.serials", Serials.class);
 
 	private CodecBeans() {
 	}
