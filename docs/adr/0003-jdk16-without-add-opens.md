@@ -1,8 +1,9 @@
 ---
 title: "0003: Run on JDK 16+ without --add-opens"
 type: adr
-status: Proposed
+status: Accepted
 date: 2026-12-23
+accepted: 2026-12-23
 rules: []
 supersedes: null
 tags: [adr, jdk, serialisation]

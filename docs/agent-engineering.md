@@ -61,7 +61,7 @@ Routing is guidance for agents. It does not authorise test execution during revi
 | Verification | Partial. `mvn -B verify` builds from Maven Central alone (P2, [ADR 0001](adr/0001-restore-kepler-annotation-sources.md)) and runs the codec and ACK-path suites ([testing.md](testing.md)). The server pipeline and registry are untested. |
 | Work and collaboration | **Gap** (D3) |
 | Environment | Partial: ZooKeeper and config sources are documented, and [build-and-run.md](build-and-run.md) has a tested local procedure. |
-| Decisions and vocabulary | [adr/README.md](adr/README.md) (1 accepted, 2 proposed), [translation-glossary.md](translation-glossary.md) |
+| Decisions and vocabulary | [adr/README.md](adr/README.md) (2 accepted, 1 proposed), [translation-glossary.md](translation-glossary.md) |
 | Workflow selection | Default routing via [AGENTS.md](../AGENTS.md) |
 
 ## Adoption record
