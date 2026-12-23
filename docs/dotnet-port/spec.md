@@ -218,7 +218,7 @@ Data layer first, as you prefer. **Sign-off covers S0 to S5 and S7.** S6, S8 and
 | **S5c** Protecting the provider. **Done** | [Plan](plan-s7-s5.md#s5c-protecting-the-provider) | A saturated service and a greedy caller cost nobody else a call |
 | S6 Configuration | Push, status and configuration nodes | A bad push changes nothing |
 | **S7** Observability. **Done** | [Plan](plan-s7-s5.md#s7-observability). Came before S5 | One trace spans Java, .NET and Java |
-| S8 Formats | JSON, generic server, validation | JSON vectors |
+| S8 Formats. **Planned** | Generic server, validation, and JSON if a node uses it. [Plan](plan-s8.md), not signed off | The generic rows of the table pass for all pairings |
 | S9 Patterns | Fork/join, broadcast, compete, compensation | Crash-restart test never compensates a finished call |
 
 Each slice is test-first, reviewed independently and pushed separately.
@@ -248,7 +248,7 @@ Each slice is test-first, reviewed independently and pushed separately.
 
 ## Decisions needed
 
-D1 to D4 were accepted on 2026-12-23. D6 was built as recommended. D5 is open. D7 to D9 are in the [plan for S7 and S5](plan-s7-s5.md#decisions).
+D1 to D4 were accepted on 2026-12-23. D6 was built as recommended. D5 is open. D7 to D9 are in the [plan for S7 and S5](plan-s7-s5.md#decisions). D10 to D13 are open, in the [plan for S8](plan-s8.md#decisions).
 
 | # | Question | Recommendation | Alternative |
 |---|---|---|---|
@@ -270,4 +270,5 @@ The sign-off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisi
 | PRD, S0 to S4 | Signed off by the user, 2026-12-23 |
 | ADR 0002 | Accepted, 2026-12-23 |
 | [S7, then S5](plan-s7-s5.md) | Signed off by the user, 2026-12-23 |
-| S6, S8, S9 | Not signed off. Planned after S5 |
+| [S8](plan-s8.md) | Planned, waiting for sign-off |
+| S6, S9 | Not signed off. Not planned yet |
