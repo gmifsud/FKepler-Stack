@@ -3,6 +3,7 @@ package com.kepler.serial.jackson;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.fasterxml.jackson.core.Version;
 import com.fasterxml.jackson.databind.BeanDescription;
 import com.fasterxml.jackson.databind.DeserializationConfig;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -13,12 +14,14 @@ import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.util.SimpleBeanPropertyDefinition;
 
 /**
- * Stops Jackson from opening the package-private Throwable.setCause, which JDK 16+ denies (InaccessibleObjectException).
+ * Stops Jackson older than 2.9 from opening the package-private Throwable.setCause, which JDK 16+ denies (InaccessibleObjectException).
  *
- * Jackson finds setCause as the setter of "cause" and opens it, then replaces that property with one that calls the public
- * Throwable.initCause (BeanDeserializerFactory.buildThrowableDeserializer). Making the same replacement earlier therefore changes neither the
- * JSON nor the decoded exception. It is made in place, because an exception written as a JSON array is read in property order. Jackson
- * replaces the property only under the name "cause", so one that a subclass renames is left alone.
+ * Those versions find setCause as the setter of "cause" and open it, then replace that property, in place, with one that calls the public
+ * Throwable.initCause (BeanDeserializerFactory.buildThrowableDeserializer). Making the same replacement earlier therefore changes neither
+ * the JSON nor the decoded exception. The position matters: an exception written as a JSON array is read in property order. They replace
+ * the property only under the name "cause", so one that a subclass renames is left alone.
+ *
+ * Later versions tolerate the denied access and, from 2.13.5 at the latest, no longer replace the property in place, so they are not modified.
  */
 class ThrowableSetters extends BeanDeserializerModifier {
 
@@ -33,9 +36,20 @@ class ThrowableSetters extends BeanDeserializerModifier {
 	 * Takes and returns ObjectMapper only, so that verifying JacksonSerial does not load Jackson classes when Jackson is absent
 	 */
 	static ObjectMapper register(ObjectMapper mapper) {
+		// Guard case, not an exception
+		if (ThrowableSetters.tolerant(mapper.version())) {
+			return mapper;
+		}
 		SimpleModule module = new SimpleModule(ThrowableSetters.class.getName());
 		module.setDeserializerModifier(new ThrowableSetters());
 		return mapper.registerModule(module);
+	}
+
+	/**
+	 * 2.9 and later. Version.compareTo is no use here: it compares the group and artifact IDs before the numbers.
+	 */
+	private static boolean tolerant(Version version) {
+		return version.getMajorVersion() > 2 || (version.getMajorVersion() == 2 && version.getMinorVersion() >= 9);
 	}
 
 	@Override

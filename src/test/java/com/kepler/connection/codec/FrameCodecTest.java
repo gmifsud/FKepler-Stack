@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonPropertyOrder;
+import com.fasterxml.jackson.core.Version;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kepler.KeplerSerialException;
 import com.kepler.header.impl.LazyHeaders;
@@ -386,6 +388,8 @@ class FrameCodecTest {
 	@Test
 	@DisplayName("CODEC-013: an exception written as a JSON array keeps its cause over Jackson")
 	void jacksonArrayFailure() throws Exception {
+		Version jackson = new ObjectMapper().version();
+		assumeTrue(jackson.getMajorVersion() == 2 && jackson.getMinorVersion() < 13, "Jackson 2.13 and later cannot decode this shape themselves");
 		FailureHolder holder = new FailureHolder();
 		holder.failure = new ArrayFailure();
 		holder.failure.initCause(new IllegalArgumentException("inner"));

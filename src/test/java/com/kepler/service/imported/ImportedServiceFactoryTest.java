@@ -6,16 +6,17 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.lang.reflect.Method;
+import java.security.ProtectionDomain;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.opentest4j.TestAbortedException;
-import org.springframework.cglib.core.CodeGenerationException;
 import org.springframework.core.SpringVersion;
 
 import com.kepler.config.Profile;
@@ -120,14 +121,7 @@ class ImportedServiceFactoryTest {
 		}
 	}
 
-	/**
-	 * ADR 0003: no flag is needed before JDK 16, or with Spring 5.1.20 or later
-	 */
-	private static boolean supported() {
-		String java = System.getProperty("java.specification.version");
-		if (java.startsWith("1.") || Integer.parseInt(java) < 16) {
-			return true;
-		}
+	private static boolean springMinimum() {
 		String[] spring = SpringVersion.getVersion().split("\\.");
 		for (int index = 0; index < ImportedServiceFactoryTest.SPRING_MINIMUM.length; index++) {
 			int difference = Integer.parseInt(spring[index]) - ImportedServiceFactoryTest.SPRING_MINIMUM[index];
@@ -139,17 +133,28 @@ class ImportedServiceFactoryTest {
 	}
 
 	/**
-	 * Reports the test as skipped on a platform that ADR 0003 documents as needing --add-opens, when it was not given
+	 * The access that older Spring versions need: allowed before JDK 16, or with --add-opens
 	 */
-	private static Echo proxy(Invoker invoker) throws Exception {
+	private static boolean defineClassOpen() throws NoSuchMethodException {
 		try {
-			// Headers are off by default (Headers.ENABLED), so the header collaborators are never consulted
-			return new ImportedServiceFactory<Echo>(Echo.class, invoker, new NoValidation(), CodecBeans.REQUESTS, null, null, new FixedIds(), new Profile(), CodecBeans.SERIALS, new NoRegistry()).getObject();
-		} catch (LinkageError | CodeGenerationException e) {
-			// CGLIB's static initialiser failed (Spring 4), or it could not define the proxy class (Spring 5.0 to 5.1.x)
-			assertFalse(ImportedServiceFactoryTest.supported(), "client proxy failed on a supported platform, Spring " + SpringVersion.getVersion() + ": " + e);
-			throw new TestAbortedException("Spring " + SpringVersion.getVersion() + " needs --add-opens on this JDK (ADR 0003)", e);
+			ClassLoader.class.getDeclaredMethod("defineClass", String.class, byte[].class, int.class, int.class, ProtectionDomain.class).setAccessible(true);
+			return true;
+		} catch (RuntimeException e) {
+			return false;
 		}
+	}
+
+	/**
+	 * Checked up front, so that on a supported platform every failure is reported and none is taken for a missing flag
+	 */
+	@BeforeEach
+	void supportedPlatform() throws NoSuchMethodException {
+		assumeTrue(ImportedServiceFactoryTest.springMinimum() || ImportedServiceFactoryTest.defineClassOpen(), "Spring " + SpringVersion.getVersion() + " needs --add-opens on this JDK (ADR 0003)");
+	}
+
+	private static Echo proxy(Invoker invoker) throws Exception {
+		// Headers are off by default (Headers.ENABLED), so the header collaborators are never consulted
+		return new ImportedServiceFactory<Echo>(Echo.class, invoker, new NoValidation(), CodecBeans.REQUESTS, null, null, new FixedIds(), new Profile(), CodecBeans.SERIALS, new NoRegistry()).getObject();
 	}
 
 	@Test
