@@ -37,6 +37,9 @@ public sealed class ServiceExport
     /// <summary>The configuration profile of the service.</summary>
     public string? Profile { get; init; }
 
+    /// <summary>Whether a call ends when its caller has no time left.</summary>
+    public bool FollowsBudgets { get; init; } = true;
+
     private ServiceActivation Activation { get; }
 
     /// <summary>False for a call without a contract, and for one with a contract that only resembles this one.</summary>

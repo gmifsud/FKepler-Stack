@@ -12,7 +12,7 @@ namespace Kepler.Serving;
 /// Keeps calls to the node's own services within the process. They have the same deadline, context and failures as remote ones.
 /// Caller and service share the arguments and the result, though, as in Java: neither is copied.
 /// </summary>
-/// <param name="remote">For everything else: also for a call that wants a tag which this node does not have.</param>
+/// <param name="remote">For everything else: also for a call that wants a certain instance, or a tag which this node does not have.</param>
 public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Settings settings, Func<ServiceKey, string?> profileOf, Admission admission, IServerObserver observer, TimeProvider time, NodeTelemetry telemetry) : ICallInvoker
 {
     private readonly ConcurrentDictionary<ServiceKey, CallPolicy> _policies = new();
@@ -23,7 +23,8 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
         ArgumentNullException.ThrowIfNull(invocation);
         var operation = invocation.Operation;
         var policy = _policies.GetOrAdd(operation.Service, service => CallPolicy.From(settings, profileOf(service)));
-        if (exports.Find(operation.Service) is not { } export
+        if (invocation.Context.Instance is not null
+            || exports.Find(operation.Service) is not { } export
             || !export.Has(operation)
             || !Router.IsFirstChoice(settings.Get(KeplerKeys.HostTag, export.Profile), policy.TagOf(invocation.Context)))
         {
@@ -37,7 +38,11 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
             return remote.InvokeAsync(invocation, cancellationToken);
         }
 
-        var tooLate = cancellationToken.IsCancellationRequested;
+        // A remote one would not be sent then
+        var refused = !operation.IsOneWay ? null
+            : cancellationToken.IsCancellationRequested ? Task.FromCanceled<object?>(cancellationToken)
+            : invocation.Context.Deadline?.Left == TimeSpan.Zero ? Task.FromException<object?>(CallDeadline.TooLate(invocation))
+            : null;
         var call = telemetry.ObservesCalls ? telemetry.CallAsync(invocation, ActivityKind.Internal, time, _ => StartAsync()) : StartAsync();
         if (!operation.IsOneWay)
         {
@@ -45,14 +50,13 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
         }
 
         _ = LeaveAfterAsync(call);
-        return tooLate ? Task.FromCanceled<object?>(cancellationToken) : Task.FromResult<object?>(null);
+        return refused ?? Task.FromResult<object?>(null);
 
         Task<object?> StartAsync()
         {
             var context = CallContext.Received(policy.HeadersOf(invocation.Context, time), export.Access.Withholds);
-            return !operation.IsOneWay ? CallDeadline.RunAsync(invocation, policy, time, either => RunAsync(context, either).WaitAsync(either), cancellationToken)
-                : tooLate ? Task.FromCanceled<object?>(cancellationToken)
-                : RunAsync(context, admission.Abandoned);
+            return !operation.IsOneWay ? CallDeadline.RunAsync(invocation, policy, time, (deadline, either) => RunAsync(context with { Deadline = export.FollowsBudgets ? deadline : null }, either).WaitAsync(either), cancellationToken)
+                : refused ?? RunAsync(context, admission.Abandoned);
         }
 
         async Task LeaveAfterAsync(Task oneWay)
@@ -69,7 +73,7 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
             var run = Task.Run(
                 async () =>
                 {
-                    using (context.Use())
+                    using (context.Replace())
                     {
                         return await export.RunAsync(operation, invocation.Arguments, cancelled).ConfigureAwait(false);
                     }
@@ -86,7 +90,8 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
             var isDeclared = operation.Faults.Any(fault => fault.Type.IsInstanceOfType(failure));
             var thrown = failure ?? new OperationCanceledException();
             var didAsTold = failure is null && cancelled.IsCancellationRequested && !operation.IsOneWay;
-            if (!isDeclared && !didAsTold)
+            var isTooLate = RequestDispatcher.RanOutOfTime(failure, context.Deadline, cancelled);
+            if (!isDeclared && !didAsTold && !isTooLate)
             {
                 _observer.OperationFailed(operation, thrown);
             }
@@ -95,6 +100,11 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
             if (!operation.IsOneWay)
             {
                 cancelled.ThrowIfCancellationRequested();
+            }
+
+            if (isTooLate)
+            {
+                throw new KeplerException(FailureCode.DeadlineExceeded, RequestDispatcher.TimeIsUp);
             }
 
             return isDeclared

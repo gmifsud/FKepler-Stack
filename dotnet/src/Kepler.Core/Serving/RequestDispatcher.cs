@@ -10,9 +10,11 @@ namespace Kepler.Serving;
 
 /// <summary>Answers one request: checks the caller, finds the operation, creates the arguments, runs it, and writes the reply.</summary>
 /// <param name="codec">Finds the format of a frame, or throws <see cref="PayloadException"/>.</param>
-public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue types, Func<byte, IPayloadCodec> codec, IServerObserver observer, TimeProvider time, NodeTelemetry telemetry)
+/// <param name="sid">The name of this node in the registry.</param>
+public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue types, Func<byte, IPayloadCodec> codec, IServerObserver observer, TimeProvider time, NodeTelemetry telemetry, string sid)
 {
     internal const string ServiceFailed = "The service failed";
+    internal const string TimeIsUp = "The time for the call is up";
     private const string ResultNotSent = "The result could not be sent";
 
     private readonly GuardedObserver _observer = new(observer);
@@ -41,9 +43,16 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
             return Refuse(format, peer, head, denied, denied == FailureCode.Unauthenticated ? "A credential is missing or wrong" : "The caller is not allowed to use this service", observed);
         }
 
-        // Java writes a negative one for a call without a timeout
-        if (long.TryParse(head.Headers.GetValueOrDefault(CallContext.JavaDeadline), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var deadline)
-            && deadline >= 0 && time.GetUtcNow().ToUnixTimeMilliseconds() > deadline)
+        var deadline = export.FollowsBudgets ? Budget.From(head.Headers, sid, time) : null;
+        if (deadline?.Left == TimeSpan.Zero)
+        {
+            return Refuse(format, peer, head, FailureCode.DeadlineExceeded, TimeIsUp, observed);
+        }
+
+        // By two clocks, so it counts only if there is nothing better. Java writes a negative one for a call without a timeout
+        if (deadline is null
+            && long.TryParse(head.Headers.GetValueOrDefault(CallContext.JavaDeadline), NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var javaDeadline)
+            && javaDeadline >= 0 && time.GetUtcNow().ToUnixTimeMilliseconds() > javaDeadline)
         {
             return Refuse(format, peer, head, FailureCode.DeadlineExceeded, "The deadline of the call had passed when it arrived", observed);
         }
@@ -67,13 +76,19 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
             return Refuse(format, peer, head, FailureCode.InvalidArgument, $"The arguments of {operation} cannot be read", observed, failure);
         }
 
+        // Nobody waits for a one-way call, so its time is not limited
+        if (operation.IsOneWay)
+        {
+            deadline = null;
+        }
+
         // One for each call: what a service does when it is cancelled must hold up neither whoever cancels nor other calls
-        using var ending = new IsolatedCancellation(_observer, operation.IsOneWay ? abandoned : ended);
+        using var ending = new IsolatedCancellation(_observer, operation.IsOneWay ? abandoned : ended, deadline);
         var cancelled = ending.Token;
         object? result;
         try
         {
-            using (CallContext.Received(head.Headers, export.Access.Withholds).Use())
+            using ((CallContext.Received(head.Headers, export.Access.Withholds) with { Deadline = deadline }).Replace())
             {
                 result = await export.RunAsync(operation, arguments, cancelled).ConfigureAwait(false);
             }
@@ -82,6 +97,13 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
         catch (Exception failure)
 #pragma warning restore CA1031
         {
+            // The service was told so, or a call that it made was
+            if (RanOutOfTime(failure, deadline, cancelled))
+            {
+                observed?.Fail(FailureCode.DeadlineExceeded);
+                return Failure(format, head, FailureCode.DeadlineExceeded, TimeIsUp);
+            }
+
             // The service did as it was told. Of a one-way call that is lost, nobody else would hear
             if (failure is OperationCanceledException && cancelled.IsCancellationRequested && !operation.IsOneWay)
             {
@@ -95,6 +117,10 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
         return Encode(format, takes, output => format.WriteResult(output, head.Correlation, operation.Result, result), out var refused)
             ?? Report(format, head, operation, refused!, ResultNotSent, observed);
     }
+
+    /// <summary>Whether a service has failed only because its caller's time is over. That is nobody's fault here.</summary>
+    internal static bool RanOutOfTime(Exception? failure, Deadline? deadline, CancellationToken cancelled) =>
+        deadline is { IsDue: true } && (failure is KeplerException { Code: FailureCode.DeadlineExceeded } || (failure is null or OperationCanceledException && cancelled.IsCancellationRequested));
 
     /// <summary>Answers a request without looking at it any further.</summary>
     /// <returns>Null if the request does not say which call it belongs to.</returns>

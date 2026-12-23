@@ -16,28 +16,30 @@ namespace Kepler.Calls;
 /// <param name="profileOf">The configuration profile of a service.</param>
 public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, ConnectionSettings connections, Settings settings, Func<ServiceKey, string?> profileOf, NodeTelemetry telemetry) : ICallInvoker
 {
-    private readonly ConcurrentDictionary<ServiceKey, CallPolicy> _policies = new();
+    private readonly ConcurrentDictionary<ServiceKey, Callee> _callees = new();
 
     public Task<object?> InvokeAsync(Invocation invocation, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(invocation);
-        var policy = _policies.GetOrAdd(invocation.Operation.Service, service => CallPolicy.From(settings, profileOf(service)));
-        return telemetry.ObservesCalls ? ObserveAsync(invocation, policy, cancellationToken) : RunAsync(invocation, policy, null, cancellationToken);
+        var callee = _callees.GetOrAdd(invocation.Operation.Service, service => new Callee(CallPolicy.From(settings, profileOf(service)), Balancer.From(settings, profileOf(service), connections.Random)));
+        return telemetry.ObservesCalls ? ObserveAsync(invocation, callee, cancellationToken) : RunAsync(invocation, callee, null, cancellationToken);
     }
 
-    private Task<object?> ObserveAsync(Invocation invocation, CallPolicy policy, CancellationToken cancellationToken) =>
-        telemetry.CallAsync(invocation, ActivityKind.Client, connections.Time, observed => RunAsync(invocation, policy, observed, cancellationToken));
+    private Task<object?> ObserveAsync(Invocation invocation, Callee callee, CancellationToken cancellationToken) =>
+        telemetry.CallAsync(invocation, ActivityKind.Client, connections.Time, observed => RunAsync(invocation, callee, observed, cancellationToken));
 
-    private Task<object?> RunAsync(Invocation invocation, CallPolicy policy, ObservedCall? observed, CancellationToken cancellationToken) =>
-        CallDeadline.RunAsync(invocation, policy, connections.Time, either => RepeatAsync(invocation, policy, observed, either), cancellationToken);
+    private Task<object?> RunAsync(Invocation invocation, Callee callee, ObservedCall? observed, CancellationToken cancellationToken) =>
+        CallDeadline.RunAsync(invocation, callee.Policy, connections.Time, (deadline, either) => RepeatAsync(invocation, callee, observed, deadline, either), cancellationToken);
 
-    private async Task<object?> RepeatAsync(Invocation invocation, CallPolicy policy, ObservedCall? observed, CancellationToken cancellationToken)
+    private async Task<object?> RepeatAsync(Invocation invocation, Callee callee, ObservedCall? observed, Deadline? deadline, CancellationToken cancellationToken)
     {
+        var (policy, balancer) = callee;
         var service = invocation.Operation.Service;
         // An attempt that may have reached the operation is repeated once at most: the request may be what broke the provider
         var mayRunAgain = invocation.Operation.IsIdempotent;
         var started = connections.Time.GetTimestamp();
         var tag = policy.TagOf(invocation.Context);
+        var pinned = invocation.Context.Instance;
         var headers = policy.HeadersOf(invocation.Context, connections.Time);
         var tried = new HashSet<InstanceId>();
         KeplerException? mayHaveRun = null;
@@ -46,7 +48,7 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
         {
             var changed = table.Changed;
             var candidates = table.Active(service) ?? throw new InvalidOperationException($"This node does not follow {service}: it has no client for it, has not started, or '{KeplerKeys.Import.Name}' is off");
-            var chosen = Choose(candidates, tag, tried) ?? Choose(candidates, tag);
+            var chosen = Choose(tried) ?? Choose();
             KeplerException? failure = null;
             // Another instance can be tried at once, unless the provider is overloaded: its peers will not be better off
             Task? pause = null;
@@ -68,7 +70,7 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
                     return await AttemptAsync(
                         chosen.Link,
                         invocation,
-                        policy.SendsConnectToken && chosen.Instance.Token.Length > 0 ? headers.SetItem(KeplerKeys.HostToken.Name, chosen.Instance.Token) : headers,
+                        policy.HeadersFor(chosen.Instance, headers, invocation.Operation.IsOneWay ? null : deadline),
                         cancellationToken).ConfigureAwait(false);
                 }
                 catch (KeplerException again) when (!again.IsFinal && (again.Code.ProvesNothingRan() || (mayRunAgain && again.Code.LeavesItOpen())))
@@ -82,7 +84,7 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
                     }
 
                     tried.Add(chosen.Instance.Id);
-                    if (again.Code == FailureCode.ResourceExhausted || Choose(candidates, tag, tried) is null)
+                    if (again.Code == FailureCode.ResourceExhausted || Choose(tried) is null)
                     {
                         pause = Task.Delay(policy.RetryInterval, connections.Time, cancellationToken);
                     }
@@ -105,15 +107,16 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
             }
 
             // What the first attempt left open outlasts whatever the second says about itself
-            KeplerException GiveUp() => mayHaveRun ?? failure ?? NoInstance(service, tag);
+            KeplerException GiveUp() => mayHaveRun ?? failure ?? NoInstance(service, tag, pinned);
+
+            Candidate? Choose(HashSet<InstanceId>? except = null) => pinned is null
+                ? Router.Choose(candidates, candidate => candidate.Instance, tag, balancer, except, isRepeated: tried.Count > 0)
+                : candidates.FirstOrDefault(candidate => candidate.Instance.Id.Sid == pinned && except?.Contains(candidate.Instance.Id) != true);
         }
     }
 
-    private KeplerException NoInstance(ServiceKey service, string tag) => new(
-        FailureCode.Unavailable, $"No instance of {service} is connected{(tag.Length > 0 ? $" that serves the tag '{tag}'" : "")}", table.FailureOf(service));
-
-    private Candidate? Choose(IReadOnlyList<Candidate> candidates, string tag, HashSet<InstanceId>? except = null) =>
-        Router.Choose(candidates, candidate => candidate.Instance, tag, connections.Random, except);
+    private KeplerException NoInstance(ServiceKey service, string tag, string? pinned) => new(
+        FailureCode.Unavailable, $"No instance of {service} is connected{(pinned is not null ? $" with the sid '{pinned}'" : tag.Length > 0 ? $" that serves the tag '{tag}'" : "")}", table.FailureOf(service));
 
     private async Task<object?> AttemptAsync(Link link, Invocation invocation, IReadOnlyDictionary<string, string?> headers, CancellationToken cancellationToken)
     {
@@ -181,4 +184,7 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
 
         throw failure.Fault ?? new KeplerException(FailureCodes.FromWire(failure.Code), failure.Message) { RemoteType = failure.JavaType };
     }
+
+    /// <summary>A service that is called: what the settings say about it, and what is known from earlier calls.</summary>
+    private sealed record Callee(CallPolicy Policy, Balancer Balancer);
 }

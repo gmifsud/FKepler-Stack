@@ -11,5 +11,5 @@ public interface IFirstHop
 [KeplerService("oracle.Hop", Version = "2")]
 public interface ILastHop
 {
-    Task<string> PassAsync(string seen);
+    Task<string> PassAsync(string seen, CancellationToken cancellationToken = default);
 }

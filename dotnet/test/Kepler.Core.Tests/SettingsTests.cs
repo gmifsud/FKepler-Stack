@@ -68,6 +68,8 @@ public partial class SettingsTests
             ("orders." + KeplerKeys.ProfilesEnabled.Name, "true"),
             ("com.kepler.unknown", "1"),
             ("orders.com.kepler.unknown", "1"),
+            // One of a family
+            ("orders." + KeplerKeys.LocationWeight.Name + ".berlin", "1"),
             ("PATH", "/bin"));
 
         Assert.Equal(["com.kepler.unknown", "orders.com.kepler.unknown"], settings.UnusedKeplerKeys(KeplerKeys.All));

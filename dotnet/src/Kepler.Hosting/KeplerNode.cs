@@ -40,6 +40,7 @@ internal sealed partial class KeplerNode(
     References references,
     Membership membership,
     InstanceTable table,
+    ConnectionSettings connections,
     Settings settings,
     Exports exports,
     ServiceExports services,
@@ -68,10 +69,16 @@ internal sealed partial class KeplerNode(
         {
             // Otherwise the first call would find out what is wrong with them
             _ = CallPolicy.From(settings, references.ProfileOf(service));
+            _ = Balancer.From(settings, references.ProfileOf(service), Random.Shared);
         }
 
         if (references.Keys.Any())
         {
+            if (connections.Blocked.Count > 0)
+            {
+                LogBlocked(string.Join(", ", connections.Blocked), KeplerKeys.BlockedHosts.Name);
+            }
+
             telemetry.Watch(table);
         }
 
@@ -143,7 +150,7 @@ internal sealed partial class KeplerNode(
         }
 
         var listener = listeners.Listen();
-        _node = new LocalNode(settings, host, listener.Port, exports.ConnectToken);
+        _node = new LocalNode(settings, host, listener.Port, exports.ConnectToken, exports.Sid);
         _server = new RequestServer(listener, dispatcher, admission, observer, exports.RefusesConnection());
         telemetry.Watch(_server);
         _server.Start();
@@ -175,4 +182,7 @@ internal sealed partial class KeplerNode(
 
     [LoggerMessage(3, LogLevel.Warning, "Stopping without having left the registry. Clients call this node until its session ends")]
     private partial void LogNotWithdrawn(Exception failure);
+
+    [LoggerMessage(4, LogLevel.Information, "Never connecting to {Hosts}, because '{Setting}' names them")]
+    private partial void LogBlocked(string hosts, string setting);
 }

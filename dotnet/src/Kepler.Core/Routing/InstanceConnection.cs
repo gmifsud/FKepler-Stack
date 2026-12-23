@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Kepler.Calls;
 using Kepler.Messages;
 using Kepler.Registry;
@@ -183,4 +184,8 @@ internal sealed class InstanceConnection : IAsyncDisposable
 
 /// <summary>What every connection of a node has in common.</summary>
 /// <param name="Codec">Finds the format of a frame, or throws <see cref="PayloadException"/>.</param>
-public sealed record ConnectionSettings(IChannelFactory Channels, Func<byte, IPayloadCodec> Codec, Backoff Reconnect, TimeProvider Time, Random Random, IConnectionObserver Observer);
+public sealed record ConnectionSettings(IChannelFactory Channels, Func<byte, IPayloadCodec> Codec, Backoff Reconnect, TimeProvider Time, Random Random, IConnectionObserver Observer)
+{
+    /// <summary>Hosts that no connection may go to. Their instances do not exist for this node.</summary>
+    public IReadOnlySet<string> Blocked { get; init; } = FrozenSet<string>.Empty;
+}

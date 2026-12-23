@@ -31,7 +31,7 @@ public sealed class InstanceTable(ConnectionSettings settings) : IAsyncDisposabl
                 return;
             }
 
-            _services[service] = instances;
+            _services[service] = [.. instances.Where(instance => !settings.Blocked.Contains(instance.Id.Host))];
             var wanted = _services.Values.SelectMany(all => all).Select(instance => instance.Id).ToHashSet();
             foreach (var id in wanted.Where(id => !_connections.ContainsKey(id)))
             {

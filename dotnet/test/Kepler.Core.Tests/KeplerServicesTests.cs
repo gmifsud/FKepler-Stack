@@ -6,6 +6,7 @@ using Kepler.Hessian;
 using Kepler.Hosting;
 using Kepler.Messages;
 using Kepler.Registry;
+using Kepler.Routing;
 using Kepler.Transport;
 using Kepler.ZooKeeper;
 using Microsoft.Extensions.Configuration;
@@ -138,11 +139,24 @@ public class KeplerServicesTests
     [InlineData("com.kepler.ack.impl.ackfuture.timeout", "abc")]
     [InlineData("com.kepler.invoker.impl.actualinvoker.timeout", "abc")]
     [InlineData("com.kepler.invoker.impl.actualinvoker.interval", "0")]
+    [InlineData("com.kepler.host.impl.defaulthostcontext.routing", "random")]
+    [InlineData("com.kepler.service.blocker.hostblocker.blocked_ip", "10.0.0.1")]
+    [InlineData("com.kepler.service.blocker.hostblocker.blocked_ip", "[10.0.0.1],[10.0.0.2]")]
+    [InlineData("com.kepler.service.blocker.hostblocker.blocked_ip", "[]")]
     public async Task A_setting_that_cannot_work_is_named_when_the_node_starts(string key, string value)
     {
         var failure = await Assert.ThrowsAsync<InvalidSettingException>(async () => await (await NodeAsync(kepler => kepler.AddClient<IOracleService>(), realNetwork: true, (key, value))).DisposeAsync());
 
         Assert.Equal(key, failure.Key);
+    }
+
+    [Fact, Parity("KP-REG-14")]
+    public async Task Hosts_are_blocked_by_Javas_setting()
+    {
+        await using var node = await NodeAsync(kepler => kepler.AddClient<IOracleService>(), (KeplerKeys.BlockedHosts.Name, "[10.0.0.1][h1]"));
+
+        Assert.Equal(["10.0.0.1", "h1"], node.Get<ConnectionSettings>().Blocked.Order());
+        Assert.Equal([(Oracle, 0, 0)], node.Get<InstanceTable>().Known);
     }
 
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;

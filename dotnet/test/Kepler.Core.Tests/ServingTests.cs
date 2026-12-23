@@ -842,7 +842,8 @@ public sealed class ServingTests : IAsyncDisposable
         serial => serial == _codec.SerialId ? _codec : throw new PayloadException($"No format {serial}"),
         _observer,
         _time,
-        _telemetry);
+        _telemetry,
+        sid: "desk");
 
     private Task<IChannel> ConnectAsync(string host = "h1") => _transport.ConnectAsync(host, 9876, Cancel);
 

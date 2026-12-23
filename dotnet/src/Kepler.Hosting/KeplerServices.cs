@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Diagnostics.Metrics;
 using System.Net;
 using Kepler.Calls;
@@ -50,7 +51,10 @@ public static class KeplerServices
             new Backoff(FirstReconnect, Milliseconds(provider.GetRequiredService<Settings>(), KeplerKeys.ReconnectDelay)),
             provider.GetRequiredService<TimeProvider>(),
             Random.Shared,
-            provider.GetRequiredService<IConnectionObserver>()));
+            provider.GetRequiredService<IConnectionObserver>())
+        {
+            Blocked = BlockedFrom(provider.GetRequiredService<Settings>()),
+        });
         services.TryAddSingleton<IConnectionObserver, ConnectionLog>();
         services.TryAddSingleton<InstanceTable>();
         services.TryAddSingleton<ICallInvoker>(CreateInvoker);
@@ -64,7 +68,8 @@ public static class KeplerServices
             provider.GetRequiredService<PayloadFormats>().Find,
             provider.GetRequiredService<IServerObserver>(),
             provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<NodeTelemetry>()));
+            provider.GetRequiredService<NodeTelemetry>(),
+            provider.GetRequiredService<Exports>().Sid));
         services.TryAddSingleton(provider => new Admission(LimitsFrom(provider.GetRequiredService<Settings>()), provider.GetRequiredService<IServerObserver>(), provider.GetRequiredService<NodeTelemetry>()));
         services.TryAddSingleton(provider => new GenericClient(provider.GetRequiredService<ICallInvoker>(), provider.GetRequiredService<ServiceCatalogue>().Types));
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, KeplerNode>());
@@ -96,6 +101,16 @@ public static class KeplerServices
         MaxFrame = Positive(settings, KeplerKeys.MaxFrame),
         ConnectTimeout = Milliseconds(settings, KeplerKeys.ConnectTimeout),
     };
+
+    /// <summary>Java never says so if the format is wrong, and connects.</summary>
+    private static FrozenSet<string> BlockedFrom(Settings settings)
+    {
+        var hosts = settings.Get(KeplerKeys.BlockedHosts);
+        return hosts.Length == 0 ? []
+            : hosts is ['[', .. var inner, ']'] && inner.Split("][") is var each && each.All(host => host.Length > 0 && !host.AsSpan().ContainsAny("[] ,"))
+                ? each.ToFrozenSet(StringComparer.OrdinalIgnoreCase)
+                : throw new InvalidSettingException(KeplerKeys.BlockedHosts.Name, "hosts in brackets, such as [10.0.0.1][10.0.0.2]");
+    }
 
     private static ServerLimits LimitsFrom(Settings settings) => new()
     {

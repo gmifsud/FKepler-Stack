@@ -79,7 +79,7 @@ public sealed class CallTests : IAsyncDisposable
 
         var head = provider.Requests.First().Head;
         Assert.Equal((new ServiceKey("a.Shop", "1"), "echo"), (head.Service, head.Operation));
-        Assert.Empty(head.Headers);
+        Assert.Equal(["kepler.budget"], head.Headers.Keys);
     }
 
     [Fact, Parity("KP-WIRE-14")]
@@ -497,7 +497,7 @@ public sealed class CallTests : IAsyncDisposable
         }));
 
         var requests = provider.Requests.ToList();
-        Assert.Equal(50, requests.Count(request => request.Head.Headers.Count == 0));
+        Assert.Equal(50, requests.Count(request => !request.Head.Headers.ContainsKey("user")));
         Assert.Equal(50, requests.Select(request => request.Head.Headers.GetValueOrDefault("user")).OfType<string>().Distinct().Count());
         Assert.Empty(CallContext.Current.Headers);
     }
@@ -532,6 +532,139 @@ public sealed class CallTests : IAsyncDisposable
 
         _network.Listen("h1", provider);
         Assert.Equal("x", await _shop.EchoAsync("x", Cancel));
+    }
+
+    /// <summary>S5a-3, by Java's setting. Attempts after the first use up no turn, even once every instance has been tried.</summary>
+    [Fact, Parity("KP-RES-02")]
+    public async Task Calls_take_turns_if_the_setting_says_so()
+    {
+        var refuses = false;
+        var asked = new ConcurrentQueue<string>();
+        foreach (var host in (string[])["h1", "h2", "h3"])
+        {
+            _network.Listen(host, Provider((_, text) =>
+            {
+                asked.Enqueue(host);
+                return refuses ? Failure(FailureCode.ResourceExhausted) : Task.FromResult<FakeReply?>(Text(text));
+            }));
+        }
+
+        Know("h1", "h2", "h3");
+        await UntilAsync(() => _table.Active(Shop)!.Count == 3);
+        var shop = Client(("com.kepler.host.impl.defaulthostcontext.routing", "roundrobin"));
+        for (var round = 0; round < 3; round++)
+        {
+            asked.Clear();
+            refuses = true;
+            await Assert.ThrowsAsync<KeplerException>(() => shop.EchoAsync("x", Cancel));
+            refuses = false;
+            Assert.InRange(asked.Count, 4, int.MaxValue);
+            var turns = asked.Take(1).ToList();
+            asked.Clear();
+            for (var call = 0; call < 14; call++)
+            {
+                await shop.EchoAsync("x", Cancel);
+            }
+
+            // Each weighs 5, so any 15 turns are 5 for each
+            Assert.Equal([5, 5, 5], turns.Concat(asked).CountBy(host => host).Select(host => host.Value));
+        }
+    }
+
+    /// <summary>S5a-4: neither tags nor weights matter for it, and it belongs to nothing but this call.</summary>
+    [Fact, Parity("KP-RES-05")]
+    public async Task A_call_for_one_instance_reaches_no_other()
+    {
+        FakeProvider[] providers = [Provide("h1"), Provide("h2"), Provide("h3")];
+        _table.Update(Shop, [Instance("h1"), Instance("h2") with { Weight = 0, Tag = "canary" }, Instance("h3")]);
+        await UntilAsync(() => _table.Active(Shop)!.Count == 3);
+
+        using (new CallContext { Instance = "h2", Tag = "other" }.Use())
+        {
+            for (var call = 0; call < 20; call++)
+            {
+                await _shop.EchoAsync("x", Cancel);
+            }
+        }
+
+        Assert.Equal([0, 20, 0], providers.Select(provider => provider.Requests.Count));
+        await _shop.EchoAsync("x", Cancel);
+        Assert.Equal(20, providers[1].Requests.Count);
+    }
+
+    [Theory, Parity("KP-RES-05")]
+    [InlineData(null)]
+    [InlineData(FailureCode.ResourceExhausted)]
+    [InlineData(FailureCode.Unavailable)]
+    public async Task A_call_for_an_instance_that_cannot_take_it_goes_nowhere_else(FailureCode? reply)
+    {
+        var isThere = reply is not null;
+        var other = Provide("h1");
+        var wanted = Provide("h2", (_, _) => Failure(reply!.Value));
+        Know(isThere ? ["h1", "h2"] : ["h1"]);
+        await UntilAsync(() => _table.Active(Shop)!.Count == (isThere ? 2 : 1));
+
+        using var context = new CallContext { Instance = "h2" }.Use();
+        var failure = await Assert.ThrowsAsync<KeplerException>(() => _shop.EchoAsync("x", Cancel));
+
+        Assert.Equal(reply ?? FailureCode.Unavailable, failure.Code);
+        Assert.Empty(other.Requests);
+        if (isThere)
+        {
+            Assert.InRange(wanted.Requests.Count, 2, (RetryTime / RetryInterval) + 1);
+        }
+        else
+        {
+            Assert.Contains("'h2'", failure.Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>S5a-4.</summary>
+    [Fact, Parity("KP-REG-14")]
+    public async Task A_blocked_instance_gets_no_connection()
+    {
+        await using var table = new InstanceTable(_connections with { Blocked = new HashSet<string> { "h1" } });
+        _network.Listen("h1", Provider());
+        _network.Listen("h10", Provider());
+
+        table.Update(Shop, [Instance("h1"), Instance("h10")]);
+        await UntilAsync(() => table.Active(Shop) is { Count: > 0 });
+
+        Assert.Equal(["h10"], _network.Attempts.Select(attempt => attempt.Host));
+        Assert.Equal([(Shop, 1, 1)], table.Known);
+    }
+
+    [Theory, Parity("KP-RES-08")]
+    [InlineData("echo", 5000, "true", "true")]
+    [InlineData("echo", 5000, "false", "true")]
+    [InlineData("echo", 5000, "true", "false")]
+    // Java overflows here, and its providers never answer
+    [InlineData("echo", 0, "true", "true")]
+    // Nobody waits for it
+    [InlineData("log", 5000, "true", "true")]
+    public async Task A_call_says_how_much_time_it_has(string operation, int timeout, string budget, string forJava)
+    {
+        var provider = Provide("h1");
+        var shop = Client(("com.kepler.ack.impl.ackfuture.timeout", $"{timeout}"), ("com.kepler.ack.impl.ackfuture.budget", budget), ("com.kepler.ack.impl.ackfuture.timeout_propagate", forJava));
+        var before = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+        await (operation == "log" ? shop.LogAsync("x") : shop.EchoAsync("x", Cancel));
+
+        await UntilAsync(() => !provider.Requests.IsEmpty);
+        var headers = provider.Requests.Single().Head.Headers;
+        var isLimited = operation == "echo" && timeout > 0;
+        Assert.Equal(isLimited && budget == "true", headers.TryGetValue("kepler.budget", out var sent));
+        if (sent is not null)
+        {
+            Assert.EndsWith(";h1", sent, StringComparison.Ordinal);
+            Assert.InRange(int.Parse(sent[..^3], System.Globalization.CultureInfo.InvariantCulture), 1000, 5000);
+        }
+
+        Assert.Equal(isLimited && forJava == "true", headers.TryGetValue("com.kepler.ack.impl.ackfuture.timeout_propagate", out var deadline));
+        if (deadline is not null)
+        {
+            Assert.InRange(long.Parse(deadline, System.Globalization.CultureInfo.InvariantCulture), before + 4990, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + 5010);
+        }
     }
 
     [Fact, Parity("KP-RES-11")]
@@ -623,9 +756,9 @@ public sealed class CallTests : IAsyncDisposable
         Know("h1");
         await UntilAsync(() => _network.Attempts.Count >= 7);
 
-        // At least 40 of the 80 ms. Without growth, at most 20
+        // At least 40 of the 80 ms, less what timers are early. Without growth, at most 20
         var pauses = _network.Attempts.Skip(3).Zip(_network.Attempts.Skip(4), (one, next) => (next.At - one.At).TotalMilliseconds).ToList();
-        Assert.InRange(pauses.Min(), 138, 1000);
+        Assert.InRange(pauses.Min(), 130, 1000);
     }
 
     [Fact]

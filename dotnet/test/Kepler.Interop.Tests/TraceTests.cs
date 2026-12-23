@@ -99,6 +99,6 @@ public sealed partial class TraceTests(Oracle oracle) : IDisposable
 
     private sealed class End : ILastHop
     {
-        public Task<string> PassAsync(string seen) => Task.FromResult(seen + Seen());
+        public Task<string> PassAsync(string seen, CancellationToken cancellationToken) => Task.FromResult(seen + Seen());
     }
 }

@@ -87,7 +87,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | ID | Capability | Java today | On | Port | Slice |
 |---|---|---|---|---|---|
 | KP-RES-01 | Weighted random | Weight = host priority (`router/routing/LoadBalance.java:46-66`) | Yes | **Keep.** All weights zero: choose uniformly | S3 |
-| KP-RES-02 | Weighted round robin | From the 27th default-weight host on, none gets traffic (`router/routing/RoundRobinLoadBalance.java:26-28`) | No | **Fix:** one 64-bit counter per service | S5 |
+| KP-RES-02 | Weighted round robin | From the 27th default-weight host on, none gets traffic (`router/routing/RoundRobinLoadBalance.java:26-28`) | No | **Fix:** a 64-bit counter per service and tag, off by default as in Java | S5 |
 | KP-RES-03 | Tag routing | Ordered preference, then untagged hosts (`host/impl/DefaultHosts.java:178-186`, `host/impl/DefaultHostContext.java:131-149`) | Yes | **Keep** the order: matching tag, else untagged, else fail. The setting `host.tag` counts without `headers.enabled`, which Java clients need. **Fix** hosts published with several tags | S3 |
 | KP-RES-04 | Location weight | Adds a per-location weight (`router/routing/LoadBalance.java:46-50`) | No | **Keep** | S5 |
 | KP-RES-05 | Pin a call to one instance | Thread-local. The next routed call consumes it, whichever service that is (`router/filter/sid/SIDSelector.java:27-43`) | No | **Fix:** an option on the call | S5 |

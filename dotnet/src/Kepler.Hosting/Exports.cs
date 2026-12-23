@@ -24,6 +24,9 @@ internal sealed class Exports(IEnumerable<Export> exports, ServiceCatalogue cata
     /// <summary>What clients need for the connect token. Fixed here, because the registry and the check must agree.</summary>
     public string ConnectToken { get; } = LocalNode.TokenFrom(settings);
 
+    /// <summary>The name of this node in the registry. Fixed here, because callers address what they send to it.</summary>
+    public string Sid { get; } = LocalNode.SidFrom(settings);
+
     /// <summary>
     /// Whether a connection can be refused by its address alone. That takes a rule for every service: otherwise the peer may
     /// call the others.
@@ -38,7 +41,7 @@ internal sealed class Exports(IEnumerable<Export> exports, ServiceCatalogue cata
     {
         var contract = catalogue.Find(ServiceCatalogue.KeyOf(export.Interface)!)!;
         var access = Access(export.Profile);
-        return KeysOf(export, contract.Key).Select(key => new ServiceExport(key, contract, ActivationOf(export.Implementation), access) { Profile = export.Profile });
+        return KeysOf(export, contract.Key).Select(key => new ServiceExport(key, contract, ActivationOf(export.Implementation), access) { Profile = export.Profile, FollowsBudgets = settings.Get(KeplerKeys.Budget, export.Profile) });
     }));
 
     /// <summary>In Java, several versions together with an alias fail, because the alias is then registered twice.</summary>

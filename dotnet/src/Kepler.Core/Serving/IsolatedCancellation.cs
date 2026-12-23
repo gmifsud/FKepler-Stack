@@ -1,3 +1,5 @@
+using Kepler.Calls;
+
 namespace Kepler.Serving;
 
 /// <summary>
@@ -10,21 +12,28 @@ internal sealed class IsolatedCancellation : IDisposable
     private readonly CancellationTokenSource _source = new();
     private readonly CancellationTokenRegistration _parent;
     private readonly IServerObserver _observer;
+    private readonly ITimer? _timer;
 
     /// <param name="observer">Hears of the exceptions instead.</param>
     /// <param name="parent">Cancels this one as well.</param>
-    public IsolatedCancellation(IServerObserver observer, CancellationToken parent)
+    /// <param name="deadline">Cancels it as well.</param>
+    public IsolatedCancellation(IServerObserver observer, CancellationToken parent, Deadline? deadline = null)
     {
         _observer = observer;
         _parent = parent.UnsafeRegister(static self => ((IsolatedCancellation)self!).Cancel(), this);
+        _timer = deadline?.Time.CreateTimer(static self => ((IsolatedCancellation)self!).Cancel(), this, deadline.Value.Left, Timeout.InfiniteTimeSpan);
     }
 
     public CancellationToken Token => _source.Token;
 
     public void Cancel() => _ = CancelAsync();
 
-    /// <summary>Lets go of the parent.</summary>
-    public void Dispose() => _parent.Unregister();
+    /// <summary>Lets go of the parent and of the deadline.</summary>
+    public void Dispose()
+    {
+        _parent.Unregister();
+        _timer?.Dispose();
+    }
 
     private async Task CancelAsync()
     {

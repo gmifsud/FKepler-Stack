@@ -18,14 +18,17 @@ public abstract class SettingKey
 
     public string Name { get; }
 
+    /// <summary>Whether there are more settings of this kind, with names that begin with this one and a full stop.</summary>
+    public bool HasMembers { get; private init; }
+
     public abstract string DefaultText { get; }
 
     public static SettingKey<string> Text(string name, string defaultValue) =>
         new(name, defaultValue, "text", emptyIsUnset: false, value => (true, value));
 
-    public static SettingKey<int> Whole(string name, int defaultValue) =>
+    public static SettingKey<int> Whole(string name, int defaultValue, bool hasMembers = false) =>
         new(name, defaultValue, "a 32-bit integer", emptyIsUnset: true, value =>
-            (int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed), parsed));
+            (int.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var parsed), parsed)) { HasMembers = hasMembers };
 
     public static SettingKey<bool> Flag(string name, bool defaultValue) =>
         new(name, defaultValue, "true or false", emptyIsUnset: true, value => (bool.TryParse(value, out var parsed), parsed));

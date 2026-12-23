@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using Kepler.Configuration;
+using Kepler.Registry;
 using Kepler.Telemetry;
 
 namespace Kepler.Calls;
@@ -12,7 +14,9 @@ namespace Kepler.Calls;
 /// <param name="AccessToken">The header and the secret that the service expects. Null for none.</param>
 /// <param name="SendsConnectToken">Whether a call carries the token that the chosen instance has published.</param>
 /// <param name="TracesForJava">Whether a call carries what Java nodes trace it by.</param>
-public sealed record CallPolicy(TimeSpan Timeout, TimeSpan RetryTime, TimeSpan RetryInterval, string Tag, KeyValuePair<string, string>? AccessToken, bool SendsConnectToken, bool TracesForJava)
+/// <param name="SendsBudget">Whether a call tells its provider how much time is left.</param>
+/// <param name="SendsJavaDeadline">Whether a call carries its deadline by the clock of this node, which Java providers understand.</param>
+public sealed record CallPolicy(TimeSpan Timeout, TimeSpan RetryTime, TimeSpan RetryInterval, string Tag, KeyValuePair<string, string>? AccessToken, bool SendsConnectToken, bool TracesForJava, bool SendsBudget, bool SendsJavaDeadline)
 {
     /// <exception cref="InvalidSettingException">A setting cannot work.</exception>
     public static CallPolicy From(Settings settings, string? profile)
@@ -26,7 +30,9 @@ public sealed record CallPolicy(TimeSpan Timeout, TimeSpan RetryTime, TimeSpan R
             settings.Get(KeplerKeys.HostTag, profile),
             Calls.AccessToken.From(settings, profile),
             settings.Get(KeplerKeys.ConnectTokenEnabled),
-            settings.Get(KeplerKeys.Trace, profile));
+            settings.Get(KeplerKeys.Trace, profile),
+            settings.Get(KeplerKeys.Budget, profile),
+            settings.Get(KeplerKeys.DeadlineForJava, profile));
     }
 
     internal string TagOf(CallContext context) =>
@@ -39,5 +45,27 @@ public sealed record CallPolicy(TimeSpan Timeout, TimeSpan RetryTime, TimeSpan R
         var tag = TagOf(context);
         var headers = tag.Length > 0 ? context.Headers.SetItem(KeplerKeys.HostTag.Name, tag) : context.Headers.Remove(KeplerKeys.HostTag.Name);
         return TraceHeaders.Write(AccessToken is { } token ? headers.SetItem(token.Key, token.Value) : headers, TracesForJava, time);
+    }
+
+    /// <summary>Adds what only one attempt and one instance are concerned with.</summary>
+    /// <param name="deadline">Null for none, or if the provider need not know.</param>
+    internal ImmutableDictionary<string, string?> HeadersFor(Instance instance, ImmutableDictionary<string, string?> headers, Deadline? deadline)
+    {
+        if (SendsConnectToken && instance.Token.Length > 0)
+        {
+            headers = headers.SetItem(KeplerKeys.HostToken.Name, instance.Token);
+        }
+
+        if (deadline is not { } ends)
+        {
+            return headers;
+        }
+
+        if (SendsJavaDeadline)
+        {
+            headers = headers.SetItem(CallContext.JavaDeadline, ends.Time.GetUtcNow().Add(ends.Left).ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
+        }
+
+        return SendsBudget ? headers.SetItem(Budget.Header, Budget.For(instance.Id, ends)) : headers;
     }
 }

@@ -12,7 +12,7 @@ tags: [kepler, dotnet-port, plan]
 
 # Plan: S7 observability, then S5 resilience
 
-**Status:** signed off by the user on 2026-12-23, with the [decisions](#decisions) as recommended. S7 is built: see [what differs](#what-differs-from-the-plan).
+**Status:** signed off by the user on 2026-12-23, with the [decisions](#decisions) as recommended. S7 and S5a are built. What differs from the plan is noted there.
 
 This refines two outline slices of the [PRD](spec.md#build-plan) after [M1](m1.md). It covers 16 rows of the [parity matrix](parity-matrix.md), 15 of them for delivery. S6, S8 and S9 stay as they are.
 
@@ -77,11 +77,11 @@ S5 is split because its parts have different risks and can be reviewed alone. Ea
 | S7-5 | Without a listener, a call allocates no more than at M1 | Allocation test |
 | S7-6 | With metrics and sampled traces on, G6 still holds | `Kepler.Bench` |
 
-### What differs from the plan
+**What differs from the plan**
 
 - **No `kepler.server.refused`.** `rpc.server.call.duration` already counts refused requests by code, so it would be the same number twice.
 - **`kepler.client.pending_calls` has no service.** Calls wait on a connection, and the services of a node share it.
-- **S7-5 is missed by about 40 bytes.** A remote call allocates 10,976 bytes on both sides together, and 10,936 at M1 (0.4%). The asynchronous methods hold one more reference each. Telemetry itself allocates nothing without a listener, which a test checks. A call within the node allocates 3,031 bytes, and 2,968 at M1.
+- **S7-5 is missed by about 40 bytes.** After S7, a remote call allocated 10,976 bytes on both sides together, and 10,936 at M1 (0.4%). The asynchronous methods hold one more reference each. Telemetry itself allocates nothing without a listener, which a test checks. A call within the node allocates 3,031 bytes, and 2,968 at M1.
 - **Expected failures at debug level** depart from ERR-001. [ADR 0003](../adr/0003-expected-failures-at-debug-level.md) records it.
 - **The oracle has a chain of nodes** (`Hop.java`) in place of a `relay` operation.
 
@@ -108,6 +108,16 @@ S5 is split because its parts have different risks and can be reviewed alone. Ea
 | S5a-2 | A budget forwarded by a Java node is ignored | Interop, with the chain of S7 |
 | S5a-3 | In any `W` consecutive calls, each instance gets exactly its weight, with 1 to 200 instances | Property |
 | S5a-4 | A pinned call reaches only its instance. A blocked instance gets no connection | Unit, contract |
+
+**What differs from the plan**
+
+- **Round robin counts for each tag.** With one count per service, calls that alternate between two tags would each meet only every second slot, so some instances would get nothing. The tags are those in the registry, so a caller cannot add any.
+- **A second attempt takes a random slot.** Otherwise a provider that refuses everything could be the first choice every time.
+- **The deadline belongs to the work, not to the context object.** A service that makes a new `CallContext` keeps it. For calls through a client, `CallContext.WithoutDeadline()` is the only way out, so that a service can clean up after its time is over.
+- **Each client begins at a random slot.** Otherwise all that start together would call the same instance first.
+- **Location weights are off entirely when they are off.** Java still adds the default number to every weight then (`router/routing/LoadBalance.java`, `priority`).
+- **It costs about 550 bytes for each remote call,** in the client: the header and its text. In alternating runs with one caller, the median throughput was 3% lower than after S7, which is less than the runs differ among themselves.
+- **A budget is rounded up,** so that the caller is the first to know. The provider can be up to 1 ms later, and the time on the network.
 
 ## S5b: Protecting the caller
 

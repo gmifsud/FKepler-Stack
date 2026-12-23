@@ -50,9 +50,9 @@ public class RouterTests
 
     private static Dictionary<string, double> Shares(string tag, params (string Name, string Tag, int Weight)[] instances)
     {
-        var random = new Random(20261223);
+        var balancer = new Balancer(new Random(20261223));
         Instance[] candidates = [.. instances.Select(instance => new Instance(new ServiceKey("s", "1"), new InstanceId(instance.Name, 1, "1", "")) { Tag = instance.Tag, Weight = instance.Weight })];
-        return Enumerable.Range(0, Draws).Select(_ => Router.Choose(candidates, instance => instance, tag, random)).OfType<Instance>()
+        return Enumerable.Range(0, Draws).Select(_ => Router.Choose(candidates, instance => instance, tag, balancer)).OfType<Instance>()
             .GroupBy(chosen => chosen.Id.Host).ToDictionary(group => group.Key, group => (double)group.Count() / Draws);
     }
 }

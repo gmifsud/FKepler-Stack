@@ -2,7 +2,7 @@
 
 The .NET port of the Kepler RPC stack. It joins a Kepler estate without changes to the Java nodes. The requirements and the plan are in the [PRD](../docs/dotnet-port/spec.md).
 
-**State: slice S7, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
+**State: slices S7 and S5a, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
 
 ## Build and test
 
@@ -55,7 +55,7 @@ builder.Services.AddKepler(kepler => kepler.UseZooKeeper().AddClient<IOrderServi
 
 `IOrderService` is then an ordinary injected service. It works once the host has started, because that is when the node looks for providers.
 
-- **One deadline covers the whole call**, further attempts included: `com.kepler.ack.impl.ackfuture.timeout`, or `CallContext.Timeout` for some calls. A `CancellationToken` as the last parameter of an operation cancels the wait. The provider does not learn of it.
+- **One deadline covers the whole call**, further attempts included: `com.kepler.ack.impl.ackfuture.timeout`, or `CallContext.Timeout` for some calls. A `CancellationToken` as the last parameter of an operation cancels the wait. The provider does not learn of that, but it knows how much time the call has.
 - **A call is repeated only if that is safe.** If nothing has run, it goes to another instance for up to `actualinvoker.timeout` (3 s). If it may have run, it fails with `CONNECTION_LOST`, unless the operation has `[KeplerIdempotent]`: then it is repeated once. An error from a Java provider is never repeated, because it does not say what ran.
 - **A lost connection fails its calls at once**, and is opened again after 100 ms at first and at most every `defaultconnects.delay` (5 s). The log says once when an instance is lost, and once when a new connection has lasted for `defaultconnects.delay`. On Linux, a provider that vanishes without a word is noticed within about a minute.
 - **Failures are `KeplerException`** with a [code](../docs/dotnet-port/spec.md#failure-model). An exception that the operation declares with `[KeplerFault]` arrives as itself, unless a Java provider threw it with a cause: Java then sends only the root cause. `RemoteType` names any other Java exception.
@@ -70,7 +70,18 @@ builder.Services.AddKepler(kepler => kepler.UseZooKeeper().AddClient<IOrderServi
   ```
 
   A call with a tag prefers instances with that tag, then untagged ones. A tagged instance never gets a call that did not ask for it. The tag comes from `CallContext.Tag`, else the header `com.kepler.host.host.tag`, else the setting of that name. The setting needs no `headers.enabled` here. A Java client ignores it without that switch.
+- **To reach one instance,** set `CallContext.Instance` to its sid (`com.kepler.host.impl.serverhost.sid`). Tags and weights do not matter then. If it is not connected, the call fails with `UNAVAILABLE` and goes nowhere else. Such a call always takes the network, even to the node itself. The calls that the service makes are free again.
 - **Generic calls** need no contract. Register the service with `AddGenericClient(key)`, then use `GenericClient`. Results of unregistered types arrive as maps of their fields. The Java method needs `@Generic`. As arguments, use simple types, `object[]`, `string[]`, `List<object>` and `Dictionary<string, object>`. Register any other type with `AddType<T>()`, `List<string>` included.
+
+### Which instance gets a call
+
+Chance decides, in proportion to the weight that each instance publishes (`com.kepler.host.host.priority`). These settings change that, under Java's names:
+
+| Setting | Effect |
+|---|---|
+| `com.kepler.host.impl.defaulthostcontext.routing` | `roundrobin` instead of `default`: in as many calls in a row as the weights add up to, each instance gets exactly its weight. Each client counts for itself, and calls with different tags count separately. Second attempts are left to chance |
+| `com.kepler.router.routing.loadbalance.location_enabled` and `.location_priority.<location>` | Adds a number to the weight of the instances in a location. `.location_priority` alone is the number for all other locations. A sum below zero counts as zero |
+| `com.kepler.service.blocker.hostblocker.blocked_ip` | Hosts that this node never connects to: `[10.0.0.1][10.0.0.2]`. They must be written as in the registry. Without the brackets, Java blocks nothing, and a .NET node does not start |
 
 ## Providing a service
 
@@ -82,10 +93,29 @@ Each call gets its own dependency injection scope. `Serve` can also take a profi
 
 - **Every request that can be told apart gets one reply.** A declared exception (`[KeplerFault]`) arrives as itself, but without its cause. For any other, the caller learns only `INTERNAL` and "The service failed", and the log has the rest. A request that cannot be read far enough to find its ACK cannot be answered. It is logged. The same goes for a request in a format that this node does not know, such as JSON.
 - **Services must be asynchronous.** They share the .NET thread pool with everything else in the process, as in ASP.NET Core. One blocked call never holds up its connection, but hundreds of them at once delay the whole node.
-- **The `CancellationToken` of an operation** ends when the caller's connection does, or when a stopping node runs out of patience. For a `[KeplerOneWay]` operation only the second counts, because nobody ever waits for one. It does not follow the caller's deadline yet (slice S5). A request that is already too late when it arrives is refused, if its Java caller sends deadlines (`ackfuture.timeout_propagate` and `com.kepler.header.headers.enabled`). As in Java, that needs clocks that agree.
+- **The `CancellationToken` of an operation** ends when the caller's connection does, when the caller has no time left (see [Time budgets](#time-budgets)), or when a stopping node runs out of patience. For a `[KeplerOneWay]` operation only the last counts, because nobody ever waits for one. A request that is already too late when it arrives is refused, if its Java caller sends deadlines (`ackfuture.timeout_propagate` and `com.kepler.header.headers.enabled`). As in Java, that needs clocks that agree.
 - **A stopping node loses no calls.** It leaves the registry, serves for `demote_waiting` (0.5 s) more while clients notice, refuses new requests, waits up to `drain_timeout` (20 s) for the others, and closes. If the registry does not answer within 3 s, it goes on without it. Calls that are still running at the end are cancelled, and the log has their number. The host must allow for that: its `ShutdownTimeout` is 30 s by default. A node that is killed loses what it was working on. One that ends without a stop, because the application failed to start, gives its calls 5 s. The container is then already disposing its services, so calls that need them can fail.
 - **A service is published once the whole application has started,** with the port that it really has. The node tries `serverhost.range` ports from `serverhost.port`, or that one alone if `serverhost.stable` is set.
 - **A call to a service of the same node stays within the process,** also when no other node is reachable. It has the same deadline, context and failures as a remote one. **It is not copied, though:** both sides share the arguments and the result. Credentials and reject rules do not apply. `com.kepler.invoker.impl.actualinvoker.local` set to `false` switches this off.
+
+### Time budgets
+
+A .NET client tells a .NET provider how many milliseconds a call has left. When they are over, the provider cancels the operation and replies `DEADLINE_EXCEEDED`, which is not logged as a failure. The clocks of the nodes need not agree.
+
+- **The calls that a service makes end with the request that it works on,** even if it passes no token on and they have longer timeouts of their own. So the time can only become less from hop to hop.
+- **A context of its own does not change that.** `new CallContext { … }.Use()` in a service keeps the deadline.
+- **Work that outlasts the request must say so.** Its calls fail otherwise. This applies to work that a service starts and does not wait for, and to cleaning up after a cancellation:
+
+  ```csharp
+  using (CallContext.Current.WithoutDeadline().Use())
+  {
+      await stock.ReleaseAsync(id);
+  }
+  ```
+
+- **A Java node ends the chain.** It passes the budget on unread, and the next .NET node sees that it was for another node. That holds only if every node has a sid of its own, so do not put `serverhost.sid` into a file that nodes share.
+- **`com.kepler.ack.impl.ackfuture.budget` set to `false`** switches it off, for a client or a provider, and also for one profile.
+- **Java providers** understand only a deadline by the caller's clock. `com.kepler.ack.impl.ackfuture.timeout_propagate=true` sends it, as in Java. A .NET provider goes by the budget if there is one. A Java provider that finds a request too late does not answer at all.
 
 ### Who may call
 
@@ -142,6 +172,7 @@ Keys, defaults and profiles are those of the [Java configuration reference](../d
 
 | Key | Default | Meaning |
 |---|---|---|
+| `com.kepler.ack.impl.ackfuture.budget` | `true` | Send and follow [time budgets](#time-budgets) |
 | `com.kepler.connection.impl.defaultserver.max_requests` | `10000` | The most requests that a node works on. It answers others with `RESOURCE_EXHAUSTED` |
 | `com.kepler.connection.impl.defaultserver.max_buffered` | `268435456` | The most bytes in memory, for each of three things: requests that are still arriving, requests that are worked on, and results that wait to be sent. Beyond it, the connection is closed, the request is refused, or the caller learns that the result could not be sent. Of the last, one connection gets an eighth, or one larger result. Up to 64 KiB for each connection are not counted, and neither are results below 4 KiB |
 | `com.kepler.connection.impl.defaultserver.frame_timeout` | `60000` | Milliseconds that a request may take to arrive once it has begun. Then its connection is closed |

@@ -38,11 +38,33 @@ public sealed class Settings
             : key.Default;
     }
 
+    /// <summary>The settings whose names begin with a key and a full stop, by the rest of the name. Those of the profile win.</summary>
+    /// <exception cref="InvalidSettingException">A value does not have the key's format.</exception>
+    public IReadOnlyDictionary<string, T> MembersOf<T>(SettingKey<T> key, string? profile = null) where T : notnull
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        var members = new Dictionary<string, T>(StringComparer.OrdinalIgnoreCase);
+        string[] prefixes = _profiles && !string.IsNullOrEmpty(profile) ? [$"{key.Name}.", $"{profile}.{key.Name}."] : [$"{key.Name}."];
+        foreach (var prefix in prefixes)
+        {
+            foreach (var name in _values.Keys.Where(name => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)))
+            {
+                if (key.TryRead(_values, name, out var value))
+                {
+                    members[name[prefix.Length..]] = value;
+                }
+            }
+        }
+
+        return members;
+    }
+
     /// <summary>Kepler keys that are set but not in <paramref name="used"/>: typing errors, and Java settings the port does not have.</summary>
     public IEnumerable<string> UnusedKeplerKeys(IEnumerable<SettingKey> used)
     {
-        var names = used.Select(key => key.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return _values.Keys.Where(key => PlainName(key) is { } name && !names.Contains(name)).Order(StringComparer.Ordinal);
+        var names = used.ToLookup(key => key.HasMembers, key => key.Name);
+        var plain = names.SelectMany(name => name).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return _values.Keys.Where(key => PlainName(key) is { } name && !plain.Contains(name) && !names[true].Any(family => name.StartsWith($"{family}.", StringComparison.OrdinalIgnoreCase))).Order(StringComparer.Ordinal);
     }
 
     /// <summary>The key without its profile, or null if it is not a Kepler key.</summary>

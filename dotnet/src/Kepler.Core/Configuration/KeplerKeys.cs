@@ -75,6 +75,24 @@ public static class KeplerKeys
     /// <summary>Milliseconds for a whole call. Zero or less for no limit.</summary>
     public static SettingKey<int> CallTimeout { get; } = SettingKey.Whole("com.kepler.ack.impl.ackfuture.timeout", 60_000);
 
+    /// <summary>Whether a client tells the provider how much time a call has left, and whether a provider cancels what takes longer.</summary>
+    public static SettingKey<bool> Budget { get; } = SettingKey.Flag("com.kepler.ack.impl.ackfuture.budget", true);
+
+    /// <summary>Whether calls carry their deadline by the clock of the caller. A Java provider does not answer a call that it finds too late.</summary>
+    public static SettingKey<bool> DeadlineForJava { get; } = SettingKey.Flag("com.kepler.ack.impl.ackfuture.timeout_propagate", false);
+
+    /// <summary><c>default</c> for a random instance, or <c>roundrobin</c>.</summary>
+    public static SettingKey<string> Routing { get; } = SettingKey.Text("com.kepler.host.impl.defaulthostcontext.routing", "default");
+
+    /// <summary>Whether <see cref="LocationWeight"/> counts.</summary>
+    public static SettingKey<bool> LocationEnabled { get; } = SettingKey.Flag("com.kepler.router.routing.loadbalance.location_enabled", false);
+
+    /// <summary>What a location adds to the weight of its instances, under this name, a full stop, and the location. By itself, the value for all others.</summary>
+    public static SettingKey<int> LocationWeight { get; } = SettingKey.Whole("com.kepler.router.routing.loadbalance.location_priority", 0, hasMembers: true);
+
+    /// <summary>Hosts that this node never connects to, each in brackets: <c>[10.0.0.1][10.0.0.2]</c>.</summary>
+    public static SettingKey<string> BlockedHosts { get; } = SettingKey.Text("com.kepler.service.blocker.hostblocker.blocked_ip", "");
+
     /// <summary>Milliseconds between two attempts that are likely to meet the same instance.</summary>
     public static SettingKey<int> RetryInterval { get; } = SettingKey.Whole("com.kepler.invoker.impl.actualinvoker.interval", 500);
 
@@ -154,7 +172,7 @@ public static class KeplerKeys
     /// <summary>Milliseconds that a stopping node gives the calls it works on.</summary>
     public static SettingKey<int> DrainTimeout { get; } = SettingKey.Whole("com.kepler.main.impl.start.drain_timeout", 20_000);
 
-    public static IReadOnlyList<SettingKey> NotInJava { get; } = [DrainTimeout, FrameTimeout, MaxBuffered, MaxRequests, MaxFrame, PublishToken, ZooKeeperOpenAcl, ZooKeeperRestrictParents, ZooKeeperStartUnconnected];
+    public static IReadOnlyList<SettingKey> NotInJava { get; } = [Budget, DrainTimeout, FrameTimeout, MaxBuffered, MaxRequests, MaxFrame, PublishToken, ZooKeeperOpenAcl, ZooKeeperRestrictParents, ZooKeeperStartUnconnected];
 
     public static IReadOnlyList<SettingKey> All { get; } =
     [
@@ -164,6 +182,7 @@ public static class KeplerKeys
         Export, Import, RegistryRefresh, RegistryRoot,
         ZooKeeperCredential, ZooKeeperHosts, ZooKeeperScheme, ZooKeeperConnectTimeout, ZooKeeperSessionTimeout,
         CallTimeout, RetryInterval, RetryTime, ConnectTimeout, ReconnectDelay, Serial,
+        DeadlineForJava, Routing, LocationEnabled, LocationWeight, BlockedHosts,
         Binding, Port, PortRange, PortIsFixed, MaxConnections,
         RejectEnabled, RejectRule, RejectService, RejectAddress,
         AccessTokenEnabled, AccessTokenHeader, AccessToken, ConnectTokenEnabled, Trace,

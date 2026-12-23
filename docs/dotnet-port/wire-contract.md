@@ -141,6 +141,7 @@ A string-to-string map on requests only. Java sends headers only when `com.keple
 | `com.kepler.host.host.token` | Connect token |
 | `token_header` (name configurable) | Access token |
 | `com.kepler.ack.impl.ackfuture.timeout_propagate` | Absolute deadline, epoch ms on the caller's clock. **Read a negative value as no deadline:** Java overflows when its timeout is 0 or less (`ack/impl/AckFuture.java:173-176`). Never send or forward one, because Java servers treat it as expired and do not reply. Omit the header instead |
+| `kepler.budget` | `<ms>;<sid>`: the time that is left when the request is sent, rounded up, and the `sid` of the instance it is sent to. .NET only. **Ignore one with another sid:** a Java node has passed it on, and it is out of date. Never forward one. Not on one-way calls |
 | `com.kepler.generic.reflect.impl.defaultdelegate.delegate` = `generic_reflect` | Generic call marker |
 | `trace` | Legacy trace ID: any text. Java creates 24 upper-case hexadecimal digits or a UUID. Never change one that exists |
 | `span`, `start_time` | Legacy, for one hop: 24 hexadecimal digits, and epoch ms. Never forward them |

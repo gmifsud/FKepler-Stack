@@ -213,7 +213,7 @@ Data layer first, as you prefer. **Sign-off covers S0 to S5 and S7.** S6, S8 and
 | **S3** Client. **Done** | Framing, channels, pending calls, routing with tags, proxy, generic client | The .NET client matches the table against a Java provider. An untagged call never reaches a tagged provider. Killing the provider fails its calls at once |
 | **S4** Server. **Done** | Dispatch, auth, limits, failure mapping, drain | An unmodified Java client matches the table against .NET. A rolling stop under load causes no failed Java call |
 | **M1** | **Four-way interop. First usable release, and the re-planning point** | G1, G3, G4, G5 and G6 |
-| S5a Routing and deadlines | [Plan](plan-s7-s5.md#s5a-routing-and-deadlines) | An operation two hops away is cancelled when the budget ends |
+| **S5a** Routing and deadlines. **Done** | [Plan](plan-s7-s5.md#s5a-routing-and-deadlines) | An operation two hops away is cancelled when the budget ends |
 | S5b Protecting the caller | [Plan](plan-s7-s5.md#s5b-protecting-the-caller) | A hung provider stops getting calls, and recovers |
 | S5c Protecting the provider | [Plan](plan-s7-s5.md#s5c-protecting-the-provider) | A saturated service and a greedy caller cost nobody else a call |
 | S6 Configuration | Push, status and configuration nodes | A bad push changes nothing |

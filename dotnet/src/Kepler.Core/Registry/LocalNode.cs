@@ -13,7 +13,8 @@ public sealed class LocalNode
 
     /// <param name="host">The address that other nodes connect to.</param>
     /// <param name="token">What to publish as the connect token. Null for what the settings say.</param>
-    public LocalNode(Settings settings, string host, int port, string? token = null)
+    /// <param name="sid">Null for what the settings say.</param>
+    public LocalNode(Settings settings, string host, int port, string? token = null, string? sid = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentException.ThrowIfNullOrWhiteSpace(host);
@@ -22,10 +23,17 @@ public sealed class LocalNode
         _token = token ?? TokenFrom(settings);
         _group = settings.Get(KeplerKeys.HostGroup) is { Length: > 0 } group ? group : Environment.GetEnvironmentVariable("USER") ?? UnknownGroup;
         // Java clients ignore the sid. If a restart kept the process id, they would drop the new instance when the old one expires
-        Id = new InstanceId(host, port, $"{Environment.ProcessId}-{Guid.NewGuid():N}", ValueOrRandom(settings.Get(KeplerKeys.HostSid)));
+        Id = new InstanceId(host, port, $"{Environment.ProcessId}-{Guid.NewGuid():N}", sid ?? SidFrom(settings));
     }
 
     public InstanceId Id { get; }
+
+    /// <summary>New each time unless it is configured.</summary>
+    public static string SidFrom(Settings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return ValueOrRandom(settings.Get(KeplerKeys.HostSid));
+    }
 
     /// <summary>The connect token to publish: empty unless publishing it is on, and new each time unless it is configured.</summary>
     public static string TokenFrom(Settings settings)

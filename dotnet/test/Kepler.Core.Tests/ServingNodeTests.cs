@@ -199,7 +199,8 @@ public sealed class ServingNodeTests : IAsyncDisposable
 
         var stopping = provider.Service.StoppingAsync(Cancel);
         Assert.Empty(seen());
-        await UntilAsync(() => time.Waiting == 1);
+        // Besides the deadline of the call
+        await UntilAsync(() => time.Waiting == 2);
         Assert.Null(await CodeAsync(client));
         time.Advance(TimeSpan.FromMilliseconds(499));
         Assert.Null(await CodeAsync(client));
@@ -270,7 +271,8 @@ public sealed class ServingNodeTests : IAsyncDisposable
         await UntilAsync(() => provider.Get<Book>().Waiting == 1);
 
         var stopping = provider.StopAsync();
-        await UntilAsync(() => time.Waiting == 1);
+        // Besides the deadline of the call
+        await UntilAsync(() => time.Waiting == 2);
         Assert.Null(await CodeAsync(client));
         time.Advance(TimeSpan.FromSeconds(3));
         await UntilAsync(async () => await CodeAsync(client) == FailureCode.Unavailable);
@@ -447,6 +449,25 @@ public sealed class ServingNodeTests : IAsyncDisposable
         // Neither is copied, as in Java
         Assert.Same(card, await node.Get<IGreeter>().SignAsync(card));
         Assert.Equal((1, 1), (node.Get<Book>().Created, node.Get<Book>().Disposed));
+    }
+
+    /// <summary>S5a-4: the node does not answer what is meant for another one.</summary>
+    [Fact, Parity("KP-INV-05", "KP-RES-05")]
+    public async Task A_call_for_one_instance_reaches_that_one_even_from_a_node_that_serves_it_too()
+    {
+        var other = await StartAsync(Provide, (KeplerKeys.HostSid.Name, "other"));
+        var node = await StartAsync(Both, (KeplerKeys.HostSid.Name, "node"), (KeplerKeys.RetryTime.Name, "2000"));
+        async Task<(int Own, int Other)> CallAsync(string sid)
+        {
+            using var context = new CallContext { Instance = sid }.Use();
+            await node.Get<IGreeter>().GreetAsync("x", Cancel);
+            return (node.Get<Book>().Contexts.Count, other.Get<Book>().Contexts.Count);
+        }
+
+        Assert.Equal((0, 1), await CallAsync("other"));
+        Assert.Equal((1, 1), await CallAsync("node"));
+        Assert.Equal(FailureCode.Unavailable, (await Assert.ThrowsAsync<KeplerException>(() => CallAsync("nobody"))).Code);
+        Assert.All(other.Get<Book>().Contexts, context => Assert.Null(context.Instance));
     }
 
     [Fact, Parity("KP-INV-05")]
