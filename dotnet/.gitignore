@@ -1,0 +1,6 @@
+bin/
+obj/
+TestResults/
+/oracle/target/
+# Written by Java nodes to their working directory
+kepler_*.pid

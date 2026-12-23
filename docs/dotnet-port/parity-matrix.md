@@ -1,7 +1,7 @@
 ---
 title: Parity matrix
 type: parity-matrix
-status: proposed
+status: accepted
 date: 2026-12-23
 revision: ddec6bf
 tags: [kepler, dotnet-port, parity]
@@ -131,11 +131,11 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | ID | Capability | Java today | On | Port | Slice |
 |---|---|---|---|---|---|
 | KP-CFG-01 | Key names | 203 lower-cased Java names ([list](../configuration-keys.md)) | Yes | **Keep** the names of every key the port honours. Unknown Kepler keys log a warning | S0 |
-| KP-CFG-02 | Layered sources | Seven levels | Yes | **Keep** through `IConfiguration`. Reads `.conf` files | S0 |
+| KP-CFG-02 | Layered sources | Seven levels | Yes | **Keep** through `IConfiguration`. Reads `.conf` files. **Stricter:** a missing file, unless it is optional, or a malformed `\u` escape stops the start. Java logs it and starts with what it has read | S0 |
 | KP-CFG-03 | Profiles | `<profile>.<key>`, then `<key>` (`config/PropertiesUtils.java:257-259`) | No | **Keep**, case-insensitive | S0 |
 | KP-CFG-04 | Runtime push | Per-node merge through ZooKeeper (`config/impl/DefaultConfig.java:127-135`) | Yes | **Enhance:** validate the whole push, then apply all of it or none | S6 |
 | KP-CFG-05 | Push persistence | Off. Writes every JVM property to the file (`config/PropertiesUtils.java:208-229`) | No | **Drop:** configuration belongs to the deployment | — |
-| KP-CFG-06 | Empty value | Counts as set, so an empty number throws (`config/PropertiesUtils.java:242-244`) | — | **Fix:** empty means unset for numbers and booleans | S0 |
+| KP-CFG-06 | Empty value | Counts as set, so an empty number throws (`config/PropertiesUtils.java:242-244`) | — | **Fix:** empty means unset for numbers and booleans. A boolean other than `true` or `false` is an error, where Java reads it as false | S0 |
 
 ## Observability and admin
 

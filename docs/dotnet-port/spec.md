@@ -1,7 +1,8 @@
 ---
 title: "PRD: Kepler for .NET"
 type: prd
-status: proposed (awaiting sign-off)
+status: accepted (S0 to S4)
+accepted: 2026-12-23
 date: 2026-12-23
 baseline: ddec6bf
 decision: adr/0002
@@ -10,7 +11,7 @@ tags: [kepler, dotnet-port, prd, spec]
 
 # PRD: Kepler for .NET
 
-**Status:** proposed. No .NET project code is written until this is signed off. See [Sign-off](#sign-off).
+**Status:** signed off for slices S0 to S4 on 2026-12-23. S5 to S9 need a new sign-off at M1. See [Sign-off](#sign-off).
 
 | Read | For |
 |---|---|
@@ -26,7 +27,7 @@ Kepler's Java stack compiles and runs, but only comfortably on JDK 8. Its transp
 
 **Objective:** a .NET library with at least the working and intended capabilities of the Java stack, which can join an existing Kepler estate without changes to the Java nodes.
 
-**Why interoperability is required.** This is my assumption, not something you stated. Without it this would be a new RPC framework, and gRPC would be the better answer. With it, services can move to .NET one at a time. It is feasible: throwaway .NET 10 probes have already called a live Java provider and served an unmodified Java consumer, both discovered through ZooKeeper.
+**Why interoperability is required** (decision D2). Without it this would be a new RPC framework, and gRPC would be the better answer. With it, services can move to .NET one at a time. It is feasible: throwaway .NET 10 probes have already called a live Java provider and served an unmodified Java consumer, both discovered through ZooKeeper.
 
 ## Goals and success criteria
 
@@ -37,7 +38,7 @@ Kepler's Java stack compiles and runs, but only comfortably on JDK 8. Its transp
 | G3 | No silent failures | A property test finds no request with a readable ACK that gets zero or two replies |
 | G4 | Safe by default | Every rule in [standards.md](../standards.md) that applies to the slices delivered has a passing test |
 | G5 | Replaceable edges | An architecture test proves the core references only the .NET base library |
-| G6 | No performance regression | On the same machine, throughput and p99 latency are no worse than Java's, within a stated tolerance. S0 fixes the workload, the tolerance and the Java baseline before any .NET number exists |
+| G6 | No performance regression | On the same machine, throughput and p99 latency are no worse than Java's, within a stated tolerance. [performance.md](performance.md) fixes the workload, the tolerance and the Java baseline |
 
 ### Not in scope
 
@@ -208,7 +209,7 @@ Data layer first, as you prefer. **Sign-off covers S0 to S4 only.** S5 to S9 are
 
 | Slice | Delivers | Exit test |
 |---|---|---|
-| **S0** Oracle | Solution skeleton. The Java oracle moved from my scratch space into `dotnet/oracle`. Workload and Java performance baseline. `.conf` reader with profiles | Java to Java matches the expected-result table from one command. The architecture test fails on a planted violation |
+| **S0** Oracle. **Done** | Solution skeleton. The Java oracle, in `dotnet/oracle`. Workload and Java performance baseline. `.conf` reader with profiles | Java to Java matches the expected-result table from one command. The architecture test fails on a planted violation |
 | **S1** Codec | Hessian 1 and 2, two-pass envelope, service catalogue, limits | All Hessian vectors decode. Random representable values survive Java round trips, except those the contract lists as Java faults, such as `LocalDateTime` fractions. Unregistered types are refused. The scanner survives fuzzing, and never allocates from a length the peer declared |
 | **S2** Registry | Publish, observe, reconcile, recover | A real Java reader decodes our nodes. A garbage node affects only itself. Session expiry recovers |
 | **S3** Client | Framing, channels, pending calls, routing with tags, proxy, generic client | The .NET client matches the table against a Java provider. An untagged call never reaches a tagged provider. Killing the provider fails its calls at once |
@@ -247,6 +248,8 @@ Each slice is test-first, reviewed independently and pushed separately.
 
 ## Decisions needed
 
+D1, D2 and D3 were accepted as recommended on 2026-12-23. The others are open.
+
 | # | Question | Recommendation | Alternative |
 |---|---|---|---|
 | **D1** | Does parity mean Java's *intended* or *actual* behaviour? `@Broadcast`, `@Async`, `@Compete` and `@Queue` do nothing today | **Intended**, off by default. Anyone who used the annotation wanted the feature, and off-by-default matches Java's own switches | Actual: leave them out. Less work in S5 and S9, but the port ships dead features or silently drops them |
@@ -256,14 +259,14 @@ Each slice is test-first, reviewed independently and pushed separately.
 | **D5** | Will packages be published outside your organisation? | Assume not until the licence is settled | — |
 | **D6** | Which ZooKeeper credential do .NET nodes use, and what happens without one? | **A digest credential** through Java's existing `zkfactory.auth` key. Without one, a node refuses to publish unless open ACLs are switched on explicitly. Shared parent nodes are open by default, with a setting to restrict them once no Java provider is left. For the status and configuration parents, that means no Java node of any kind | Open ACLs by default, as Java does. Simpler, but breaks SEC-003 |
 
-D1, D2 and D3 are needed now. D6 is needed before S2. D4 and D5 can wait.
+D6 is needed before S2. D4 and D5 can wait.
 
 ## Sign-off
 
-Signing off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisions D1 to D3 as recommended unless you say otherwise, and slices S0 to S4.
+The sign-off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisions D1 to D3 as recommended, and slices S0 to S4.
 
 | Item | State |
 |---|---|
-| PRD | Awaiting sign-off |
-| ADR 0002 | Proposed |
-| S0 | Not started |
+| PRD, S0 to S4 | Signed off by the user, 2026-12-23 |
+| ADR 0002 | Accepted, 2026-12-23 |
+| S5 to S9 | Not signed off. Re-planned at M1 |

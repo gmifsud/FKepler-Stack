@@ -1,0 +1,54 @@
+# Expected result of every case, for each client-server pairing. Compared by Kepler.Interop.Tests.
+# java-java was measured on JDK 8 and 17 (identical). The columns that involve .NET are targets set before any .NET code existed.
+# serial: 1, 2 or * (both). A dash means the pairing does not support the case yet: generic calls to a .NET server arrive in S8.
+# Failures: THROW <Java type>[: message] for a remote exception, THROW <CODE> for a failure raised by the .NET stack.
+case	serial	java-java	net-java	java-net	net-net
+text	*	hi	hi	hi	hi
+text-empty	*	(empty)	(empty)	(empty)	(empty)
+text-null	*	null	null	null	null
+text-emoji	*	a\ud83d\ude00b	a\ud83d\ude00b	a\ud83d\ude00b	a\ud83d\ude00b
+text-long	*	32773:-186889189	32773:-186889189	32773:-186889189	32773:-186889189
+int	*	-1	-1	-1	-1
+int-min	*	-2147483648	-2147483648	-2147483648	-2147483648
+long	*	-9223372036854775807	-9223372036854775807	-9223372036854775807	-9223372036854775807
+double	*	1.5	1.5	1.5	1.5
+double-large	*	1.0E300	1.0E300	1.0E300	1.0E300
+double-tenth	*	0.1	0.1	0.1	0.1
+boolean	*	true	true	true	true
+byte	*	-7	-7	-7	-7
+short	*	-300	-300	-300	-300
+float	*	THROW com.kepler.KeplerTimeoutException	1.5	1.5	1.5
+char	*	THROW java.lang.NoSuchMethodException	THROW java.lang.IllegalArgumentException	THROW java.lang.ClassCastException	c
+byte-boxed	1	THROW java.lang.ClassCastException	7	THROW java.lang.ClassCastException	7
+byte-boxed	2	7	7	7	7
+short-boxed	1	THROW java.lang.ClassCastException	300	THROW java.lang.ClassCastException	300
+short-boxed	2	300	300	300	300
+float-boxed	1	THROW java.lang.ClassCastException	1.5	THROW java.lang.ClassCastException	1.5
+float-boxed	2	1.5	1.5	1.5	1.5
+float-null	*	THROW java.lang.NullPointerException	THROW java.lang.NullPointerException	null	null
+char-boxed	*	THROW java.lang.NoSuchMethodException	THROW java.lang.IllegalArgumentException	THROW java.lang.ClassCastException	c
+bytes	*	[0, 1, -1]	[0, 1, -1]	[0, 1, -1]	[0, 1, -1]
+bigdecimal	*	-19.90	-19.90	-19.90	-19.90
+biginteger	*	-123456789012345678901234567890	-123456789012345678901234567890	-123456789012345678901234567890	-123456789012345678901234567890
+date	*	1766448000123	1766448000123	1766448000123	1766448000123
+date-negative	*	-1	-1	-1	-1
+localdatetime	*	2026-01-02T03:04:05	2026-01-02T03:04:05	2026-01-02T03:04:05	2026-01-02T03:04:05
+localdatetime-fraction	*	2026-01-02T03:04:05	2026-01-02T03:04:05	2026-01-02T03:04:05.000123	2026-01-02T03:04:05.123
+localdatetime-old-fraction	*	THROW com.kepler.KeplerTimeoutException	THROW INVALID_ARGUMENT	THROW com.kepler.KeplerRemoteException: The result could not be sent	THROW INVALID_ARGUMENT
+enum	*	PAID	PAID	PAID	PAID
+array	*	[x, null, y]	[x, null, y]	[x, null, y]	[x, null, y]
+list	*	[x, y]	[x, y]	[x, y]	[x, y]
+set	*	[x]	[x]	[x]	[x]
+map	*	{a=1}	{a=1}	{a=1}	{a=1}
+bean	*	42|19.90|PAID|1766448000000|[x, y]|{a=2}	42|19.90|PAID|1766448000000|[x, y]|{a=2}	42|19.90|PAID|1766448000000|[x, y]|{a=2}	42|19.90|PAID|1766448000000|[x, y]|{a=2}
+shared-reference	*	42|19.90|PAID|1766448000000|[same]|{a=2}	42|19.90|PAID|1766448000000|[same]|{a=2}	42|19.90|PAID|1766448000000|[same]|{a=2}	42|19.90|PAID|1766448000000|[same]|{a=2}
+overload-string	*	string:x	string:x	string:x	string:x
+overload-integer	*	integer:7	integer:7	integer:7	integer:7
+void	*	null	null	null	null
+null-result	*	null	null	null	null
+undeclared-jdk	*	THROW java.lang.IllegalStateException: bad	THROW java.lang.IllegalStateException: bad	THROW com.kepler.KeplerRemoteException: The service failed	THROW INTERNAL
+undeclared-custom	*	THROW com.kepler.KeplerRemoteException: class oracle.OracleImpl$CustomException (cust)	THROW com.kepler.KeplerRemoteException: class oracle.OracleImpl$CustomException (cust)	THROW com.kepler.KeplerRemoteException: The service failed	THROW INTERNAL
+declared	*	THROW oracle.OrderException: no-stock	THROW oracle.OrderException: no-stock	THROW oracle.OrderException: no-stock	THROW oracle.OrderException: no-stock
+declared-with-cause	*	THROW java.sql.SQLException: db	THROW java.sql.SQLException: db	THROW oracle.OrderException: biz	THROW oracle.OrderException: biz
+generic-array	*	n5	n5	-	-
+generic-map	*	n6	n6	-	-

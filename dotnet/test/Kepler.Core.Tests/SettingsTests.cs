@@ -1,0 +1,97 @@
+using System.Text.RegularExpressions;
+using Kepler.Configuration;
+
+namespace Kepler.Core.Tests;
+
+public partial class SettingsTests
+{
+    private static readonly SettingKey<int> Timeout = SettingKey.Whole("com.kepler.test.timeout", 60_000);
+    private static readonly SettingKey<bool> Enabled = SettingKey.Flag("com.kepler.test.enabled", true);
+    private static readonly SettingKey<string> Name = SettingKey.Text("com.kepler.test.name", "default");
+
+    [Fact]
+    public void A_missing_key_gives_the_default() =>
+        Assert.Equal((60_000, true, "default"), Read(new Settings([])));
+
+    [Fact, Parity("KP-CFG-01")]
+    public void Keys_are_case_insensitive_and_values_are_trimmed()
+    {
+        var settings = Of(("Com.Kepler.Test.Timeout", " 5 "), ("com.kepler.test.enabled", "False"), (" com.kepler.test.name ", " x "));
+
+        Assert.Equal((5, false, "x"), Read(settings));
+    }
+
+    [Fact, Parity("KP-CFG-01")]
+    public void Only_what_Java_trims_is_trimmed() =>
+        Assert.Equal("x\u00a0", Of((Name.Name, "\t\u0001x\u00a0 ")).Get(Name));
+
+    [Fact, Parity("KP-CFG-06")]
+    public void An_empty_number_or_boolean_is_unset_but_an_empty_string_is_a_value() =>
+        Assert.Equal((60_000, true, ""), Read(Of((Timeout.Name, ""), (Enabled.Name, " "), (Name.Name, ""))));
+
+    [Theory, Parity("KP-CFG-06")]
+    [InlineData("com.kepler.test.timeout", "12x")]
+    [InlineData("com.kepler.test.timeout", "3000000000")]
+    [InlineData("com.kepler.test.enabled", "yes")]
+    public void An_invalid_value_names_its_key_and_not_its_value(string key, string value)
+    {
+        var failure = Assert.Throws<InvalidSettingException>(() => Read(Of((key, value))));
+
+        Assert.Equal(key, failure.Key);
+        Assert.Contains(key, failure.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(value, failure.Message, StringComparison.Ordinal);
+    }
+
+    [Fact, Parity("KP-CFG-03")]
+    public void A_profile_overrides_the_plain_key_and_falls_back_to_it()
+    {
+        var settings = Of((KeplerKeys.ProfilesEnabled.Name, "true"), (Timeout.Name, "1"), ("Orders." + Timeout.Name, "2"));
+
+        Assert.Equal(2, settings.Get(Timeout, "orders"));
+        Assert.Equal(1, settings.Get(Timeout, "stock"));
+        Assert.Equal(1, settings.Get(Timeout));
+    }
+
+    [Fact, Parity("KP-CFG-03")]
+    public void An_empty_profile_number_falls_back_to_the_plain_key() =>
+        Assert.Equal(1, Of((KeplerKeys.ProfilesEnabled.Name, "true"), (Timeout.Name, "1"), ("orders." + Timeout.Name, "")).Get(Timeout, "orders"));
+
+    [Fact, Parity("KP-CFG-03")]
+    public void Profiles_are_off_by_default() =>
+        Assert.Equal(1, Of((Timeout.Name, "1"), ("orders." + Timeout.Name, "2")).Get(Timeout, "orders"));
+
+    [Fact, Parity("KP-CFG-01")]
+    public void Kepler_keys_that_the_port_does_not_use_are_listed()
+    {
+        var settings = Of(
+            (KeplerKeys.ProfilesEnabled.Name, "true"),
+            ("orders." + KeplerKeys.ProfilesEnabled.Name, "true"),
+            ("com.kepler.unknown", "1"),
+            ("orders.com.kepler.unknown", "1"),
+            ("PATH", "/bin"));
+
+        Assert.Equal(["com.kepler.unknown", "orders.com.kepler.unknown"], settings.UnusedKeplerKeys(KeplerKeys.All));
+    }
+
+    [Fact, Parity("KP-CFG-01")]
+    public void Every_key_has_the_name_and_default_that_Java_uses()
+    {
+        var java = JavaKey().Matches(File.ReadAllText(Repository.PathOf("docs", "configuration-keys.md")))
+            .ToDictionary(row => row.Groups["key"].Value, row => row.Groups["default"].Value.Trim());
+
+        Assert.NotEmpty(KeplerKeys.All);
+        Assert.All(KeplerKeys.All, key => Assert.Equal(java[key.Name], key.DefaultText));
+    }
+
+    [Fact]
+    public void A_key_name_must_be_lower_case() =>
+        Assert.Throws<ArgumentException>(() => SettingKey.Whole("com.kepler.Test", 1));
+
+    private static (int, bool, string) Read(Settings settings) => (settings.Get(Timeout), settings.Get(Enabled), settings.Get(Name));
+
+    private static Settings Of(params (string Key, string Value)[] entries) =>
+        new(entries.Select(entry => KeyValuePair.Create(entry.Key, entry.Value)));
+
+    [GeneratedRegex(@"^\| [\w-]+ \| `(?<key>[^`]+)` \| [^|]+ \| (?<default>[^|]*) \|", RegexOptions.Multiline)]
+    private static partial Regex JavaKey();
+}

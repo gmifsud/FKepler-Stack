@@ -1,8 +1,9 @@
 ---
 title: "0002: Port Kepler to .NET as a hexagonal, wire-compatible library"
 type: adr
-status: Proposed
+status: Accepted
 date: 2026-12-23
+accepted: 2026-12-23
 rules: [SEC-001, SEC-002, SEC-003, SEC-004, NET-001, REL-001, ERR-002]
 supersedes: null
 tags: [adr, dotnet-port]

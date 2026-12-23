@@ -1,0 +1,194 @@
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading.Channels;
+
+namespace Kepler.Interop.Tests;
+
+/// <summary>Builds and runs the Java side, <c>dotnet/oracle/oracle.sh</c>. Shared by every test of the assembly.</summary>
+public sealed class Oracle : IAsyncLifetime
+{
+    /// <summary>Short, because several cases are expected to time out in Java.</summary>
+    private const int AckTimeoutMilliseconds = 2000;
+
+    private static readonly string Script = Repository.PathOf("dotnet", "oracle", "oracle.sh");
+    private static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(60);
+
+    private readonly DirectoryInfo _zooKeeperData = Directory.CreateTempSubdirectory("kepler-zk");
+    private OracleProcess? _zooKeeper;
+
+    public string ZooKeeper { get; private set; } = "";
+
+    public async ValueTask InitializeAsync()
+    {
+        await using (var build = OracleProcess.Start(Script, ["build"]))
+        {
+            await build.CompletedAsync(TimeSpan.FromMinutes(5));
+        }
+
+        (_zooKeeper, var port) = await ReadyAsync(OracleProcess.Start(Script, ["run", "zk", _zooKeeperData.FullName]));
+        ZooKeeper = $"127.0.0.1:{port}";
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_zooKeeper is not null)
+        {
+            await _zooKeeper.DisposeAsync();
+        }
+
+        _zooKeeperData.Delete(recursive: true);
+    }
+
+    public async Task<OracleProcess> ProviderAsync() => (await ReadyAsync(Kepler([], ["provider"]))).Process;
+
+    /// <summary>Runs a Java client to completion and returns the lines it printed.</summary>
+    public async Task<IReadOnlyList<string>> ClientAsync(string serial, params string[] command)
+    {
+        await using var client = Kepler([$"-Dcom.kepler.serial.serialid.serial={serial}"], command);
+        return await client.CompletedAsync(TimeSpan.FromMinutes(2));
+    }
+
+    public static async Task<IReadOnlyList<string>> PropertiesAsync(params string[] files)
+    {
+        await using var reader = OracleProcess.Start(Script, ["run", "props", .. files]);
+        return await reader.CompletedAsync(StartLimit);
+    }
+
+    /// <summary>Waits until the process is ready. Kills it if it does not get there, because the caller never sees it.</summary>
+    private static async Task<(OracleProcess Process, string Detail)> ReadyAsync(OracleProcess process)
+    {
+        try
+        {
+            return (process, (await process.LineAsync("READY", StartLimit)).Trim());
+        }
+        catch
+        {
+            await process.DisposeAsync();
+            throw;
+        }
+    }
+
+    // Each node needs its own port. Java probes for a free one, but two nodes that start together can pick the same (KP-SRV-06)
+    private OracleProcess Kepler(string[] properties, string[] command) => OracleProcess.Start(Script,
+        [
+            "run",
+            $"-Dcom.kepler.zookeeper.zkfactory.host={ZooKeeper}",
+            $"-Dcom.kepler.ack.impl.ackfuture.timeout={AckTimeoutMilliseconds}",
+            $"-Dcom.kepler.host.impl.serverhost.port={FreePort()}",
+            .. properties,
+            .. command,
+        ]);
+
+    private static int FreePort()
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+}
+
+/// <summary>A running oracle command. Disposing it kills the process.</summary>
+public sealed class OracleProcess : IAsyncDisposable
+{
+    private readonly Process _process;
+    private readonly Channel<string> _lines = Channel.CreateUnbounded<string>();
+    private readonly Queue<string> _errors = new();
+
+    private OracleProcess(Process process)
+    {
+        _process = process;
+        process.OutputDataReceived += (_, output) =>
+        {
+            if (output.Data is null)
+            {
+                _lines.Writer.TryComplete();
+            }
+            else
+            {
+                _lines.Writer.TryWrite(output.Data);
+            }
+        };
+        process.ErrorDataReceived += (_, error) =>
+        {
+            lock (_errors)
+            {
+                _errors.Enqueue(error.Data ?? "");
+                if (_errors.Count > 40)
+                {
+                    _errors.Dequeue();
+                }
+            }
+        };
+        process.BeginOutputReadLine();
+        process.BeginErrorReadLine();
+    }
+
+    public static OracleProcess Start(string script, IEnumerable<string> arguments)
+    {
+        var start = new ProcessStartInfo("bash", [script, .. arguments]) { RedirectStandardOutput = true, RedirectStandardError = true };
+        // Lets a developer keep a newer JAVA_HOME for other work
+        if (Environment.GetEnvironmentVariable("KEPLER_ORACLE_JAVA_HOME") is { Length: > 0 } home)
+        {
+            start.Environment["JAVA_HOME"] = home;
+        }
+
+        return new OracleProcess(Process.Start(start)!);
+    }
+
+    /// <summary>Waits for a line that starts with <paramref name="keyword"/> and returns the rest of it.</summary>
+    public async Task<string> LineAsync(string keyword, TimeSpan limit)
+    {
+        using var timeout = new CancellationTokenSource(limit);
+        try
+        {
+            await foreach (var line in _lines.Reader.ReadAllAsync(timeout.Token))
+            {
+                if (line.StartsWith(keyword, StringComparison.Ordinal))
+                {
+                    return line[keyword.Length..];
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw Failure($"printed no {keyword} within {limit}");
+        }
+
+        throw Failure($"ended without {keyword}");
+    }
+
+    public async Task<IReadOnlyList<string>> CompletedAsync(TimeSpan limit)
+    {
+        using var timeout = new CancellationTokenSource(limit);
+        try
+        {
+            var lines = await _lines.Reader.ReadAllAsync(timeout.Token).ToListAsync(timeout.Token);
+            await _process.WaitForExitAsync(timeout.Token);
+            return _process.ExitCode == 0 ? lines : throw Failure($"exited with {_process.ExitCode}");
+        }
+        catch (OperationCanceledException)
+        {
+            throw Failure($"did not finish within {limit}");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (!_process.HasExited)
+        {
+            _process.Kill(entireProcessTree: true);
+            await _process.WaitForExitAsync();
+        }
+
+        _process.Dispose();
+    }
+
+    private InvalidOperationException Failure(string what)
+    {
+        lock (_errors)
+        {
+            return new($"The oracle {what}. Last lines of its log:\n{string.Join('\n', _errors)}");
+        }
+    }
+}

@@ -1,0 +1,57 @@
+---
+title: Performance baseline
+type: baseline
+status: Java measured, .NET not yet
+date: 2026-12-23
+tags: [kepler, dotnet-port, performance]
+---
+
+# Performance baseline
+
+Goal [G6](spec.md#goals-and-success-criteria): the .NET stack is not slower than Java's. The workload, the tolerance and the Java numbers were fixed here before any .NET number existed.
+
+## Workload
+
+`order(Order, List<String>)` of the [oracle](../../dotnet/oracle/src/oracle/OracleService.java), which returns its first argument. The bean has a long, a `BigDecimal`, an enum, a date, a list and a map. Hessian 1 (Java's default serial) over loopback. The client, the provider and ZooKeeper are separate processes on one machine.
+
+| Step | Value |
+|---|---|
+| Load | Closed loop: each caller sends its next call when the previous one returns |
+| Callers | 32, then 1 |
+| Each run | A new client process, 10 s warm-up, then 10 s measured |
+| Runs | 3. The median counts |
+
+Run it on an idle machine, after `oracle.sh build`. It takes about three minutes.
+
+```bash
+dotnet/oracle/baseline.sh
+```
+
+## Java to Java
+
+Medians of three runs. 4 cores (Xeon, 2.1 GHz), 15 GB, Linux, default JVM settings.
+
+| JDK (collector) | Callers | Calls per second | p50 | p99 |
+|---|---|---|---|---|
+| **8** (Parallel) | 32 | 39,198 | 733 µs | 2,183 µs |
+| | 1 | 4,297 | 189 µs | 726 µs |
+| 21 (G1) | 32 | 32,216 | 840 µs | 3,756 µs |
+| | 1 | 3,765 | 215 µs | 770 µs |
+
+**JDK 8 is the reference,** because it is faster in every row. Single runs differed from the median by up to 10% in throughput on JDK 8, and by up to 20% on JDK 21.
+
+## Tolerance
+
+.NET to .NET passes if, for both numbers of callers:
+
+- throughput is at least **90%** of Java's, and
+- p99 is at most **125%** of Java's.
+
+**Compare ratios, not these numbers.** Measure Java again in the same session and on the same machine, because absolute numbers do not carry over. The .NET client must use the same loop and the same order of runs.
+
+## What this does not show
+
+- **Latency at a fixed arrival rate.** In a closed loop, a pause delays calls that are then never counted (coordinated omission). The p99 is the service time at a fixed number of callers.
+- **A cold provider.** The single-caller runs use a provider that the 32-caller runs have warmed up.
+- **The network, or a provider with its own machine.** All processes share four cores.
+- **Hessian 2.**
