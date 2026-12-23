@@ -1,0 +1,149 @@
+using System.Collections.Frozen;
+using System.Reflection;
+
+namespace Kepler.Contracts;
+
+/// <summary>One method of a service.</summary>
+public sealed class Operation
+{
+    /// <summary>The request format has four bits for the number of arguments.</summary>
+    public const int MaxParameters = 15;
+
+    internal Operation(ServiceKey service, string name, MethodInfo method, IReadOnlyList<TypeShape> parameters, TypeShape? result, IReadOnlyList<TypeShape> faults)
+    {
+        Service = service;
+        Name = name;
+        Method = method;
+        Parameters = parameters;
+        Result = result;
+        Faults = faults;
+    }
+
+    public ServiceKey Service { get; }
+
+    /// <summary>The Java method's name.</summary>
+    public string Name { get; }
+
+    public MethodInfo Method { get; }
+
+    /// <summary>The parameters that travel. A <see cref="CancellationToken"/> does not.</summary>
+    public IReadOnlyList<TypeShape> Parameters { get; }
+
+    /// <summary>Null for an operation without a result.</summary>
+    public TypeShape? Result { get; }
+
+    public IReadOnlyList<TypeShape> Faults { get; }
+
+    public override string ToString() => $"{Service}.{Name}({string.Join(", ", Parameters.Select(parameter => parameter.JavaName))})";
+}
+
+/// <summary>A service interface and its operations.</summary>
+public sealed record ServiceContract(ServiceKey Key, Type Interface, IReadOnlyList<Operation> Operations);
+
+/// <summary>The services a node calls or provides. Immutable: built once, when the node starts.</summary>
+public sealed class ServiceCatalogue
+{
+    private readonly FrozenDictionary<ServiceKey, ServiceContract> _byKey;
+
+    /// <param name="interfaces">Interfaces with <see cref="KeplerServiceAttribute"/>.</param>
+    /// <param name="knownTypes">Types that contracts use only through <see cref="object"/> or a base class.</param>
+    /// <exception cref="ContractException">A contract cannot be mapped to Java.</exception>
+    public ServiceCatalogue(IEnumerable<Type> interfaces, IEnumerable<Type>? knownTypes = null)
+    {
+        ArgumentNullException.ThrowIfNull(interfaces);
+        var problems = new List<string>();
+        var types = new TypeCatalogue.Builder(problems);
+        var contracts = interfaces.Distinct().Select(type => ReadContract(type, types, problems)).OfType<ServiceContract>().ToList();
+        foreach (var type in knownTypes ?? [])
+        {
+            types.Add(type, "a known type");
+        }
+
+        foreach (var clash in contracts.GroupBy(contract => contract.Key).Where(group => group.Count() > 1))
+        {
+            problems.Add($"{string.Join(" and ", clash.Select(contract => contract.Interface))} are both {clash.Key}");
+        }
+
+        Types = types.Build();
+        _byKey = contracts.ToFrozenDictionary(contract => contract.Key);
+    }
+
+    public TypeCatalogue Types { get; }
+
+    public IReadOnlyCollection<ServiceContract> Contracts => _byKey.Values;
+
+    public ServiceContract? Find(ServiceKey key) => _byKey.GetValueOrDefault(key);
+
+    private static ServiceContract? ReadContract(Type type, TypeCatalogue.Builder types, List<string> problems)
+    {
+        if (type.GetCustomAttribute<KeplerServiceAttribute>() is not { Name.Length: > 0 } service)
+        {
+            problems.Add($"{type} has no [KeplerService(\"its Java name\")]");
+            return null;
+        }
+
+        var key = new ServiceKey(service.Name, service.Version, service.Catalog);
+        var operations = type.GetInterfaces().Append(type).SelectMany(each => each.GetMethods()).Select(method => ReadOperation(key, method, types, problems)).OfType<Operation>().ToList();
+        // Java accepts a boxed argument for a primitive parameter, so int and Integer do not tell two overloads apart
+        foreach (var clash in operations.GroupBy(operation => $"{operation.Name}({string.Join(", ", operation.Parameters.Select(parameter => parameter.BoxedJavaName))})").Where(group => group.Count() > 1))
+        {
+            problems.Add($"{type} has more than one operation {clash.Key}");
+        }
+
+        return new ServiceContract(key, type, operations);
+    }
+
+    private static Operation? ReadOperation(ServiceKey service, MethodInfo method, TypeCatalogue.Builder types, List<string> problems)
+    {
+        var place = $"{method.DeclaringType}.{method.Name}";
+        var parameters = method.GetParameters();
+        if (parameters is [.., { ParameterType: var last }] && last == typeof(CancellationToken))
+        {
+            parameters = parameters[..^1];
+        }
+
+        if (method.IsGenericMethod)
+        {
+            problems.Add($"{place} is generic");
+            return null;
+        }
+
+        if (parameters.Length > Operation.MaxParameters)
+        {
+            problems.Add($"{place} has {parameters.Length} parameters. The request format allows {Operation.MaxParameters}");
+        }
+
+        Type? resultType = null;
+        if (method.ReturnType.IsGenericType && method.ReturnType.GetGenericTypeDefinition() == typeof(Task<>))
+        {
+            resultType = method.ReturnType.GetGenericArguments()[0];
+        }
+        else if (method.ReturnType != typeof(Task))
+        {
+            problems.Add($"{place} must return Task or Task<T>");
+            return null;
+        }
+
+        var shapes = parameters.Select(parameter => types.Add(parameter.ParameterType, $"parameter {parameter.Name} of {place}")).ToList();
+        var result = resultType is null ? null : types.Add(resultType, $"the result of {place}");
+        var faults = new List<TypeShape?>();
+        foreach (var fault in method.GetCustomAttributes<KeplerFaultAttribute>().Select(attribute => attribute.Fault))
+        {
+            if (typeof(Exception).IsAssignableFrom(fault))
+            {
+                faults.Add(types.Add(fault, $"a fault of {place}"));
+            }
+            else
+            {
+                problems.Add($"{fault}, a fault of {place}, is not an exception");
+            }
+        }
+
+        // A null shape has already been recorded as a problem, so the catalogue will not be built
+        return shapes.Contains(null) || faults.Contains(null) ? null : new Operation(service, OperationName(method), method, shapes!, result, faults!);
+    }
+
+    private static string OperationName(MethodInfo method) =>
+        method.GetCustomAttribute<KeplerNameAttribute>()?.Name
+        ?? TypeCatalogue.LowerFirst(method.Name.Length > "Async".Length && method.Name.EndsWith("Async", StringComparison.Ordinal) ? method.Name[..^"Async".Length] : method.Name);
+}

@@ -150,6 +150,12 @@
       "kepler.core": {
         "type": "Project"
       },
+      "kepler.hessian": {
+        "type": "Project",
+        "dependencies": {
+          "Kepler.Core": "[1.0.0, )"
+        }
+      },
       "kepler.hosting": {
         "type": "Project",
         "dependencies": {

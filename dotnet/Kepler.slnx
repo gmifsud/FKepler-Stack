@@ -1,9 +1,11 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Kepler.Core/Kepler.Core.csproj" />
+    <Project Path="src/Kepler.Hessian/Kepler.Hessian.csproj" />
     <Project Path="src/Kepler.Hosting/Kepler.Hosting.csproj" />
   </Folder>
   <Folder Name="/test/">
+    <Project Path="test/Kepler.Contract.Tests/Kepler.Contract.Tests.csproj" />
     <Project Path="test/Kepler.Core.Tests/Kepler.Core.Tests.csproj" />
     <Project Path="test/Kepler.Interop.Tests/Kepler.Interop.Tests.csproj" />
   </Folder>

@@ -69,6 +69,13 @@ public sealed class Oracle : IAsyncLifetime
         }
     }
 
+    /// <summary>Decodes requests with Kepler's own codec and encodes them again. See Codec.java for the format.</summary>
+    public static async Task<IReadOnlyList<string>> CodecAsync(int serial, string file)
+    {
+        await using var codec = OracleProcess.Start(Script, ["run", "codec", $"{serial}", file]);
+        return await codec.CompletedAsync(StartLimit);
+    }
+
     // Each node needs its own port. Java probes for a free one, but two nodes that start together can pick the same (KP-SRV-06)
     private OracleProcess Kepler(string[] properties, string[] command) => OracleProcess.Start(Script,
         [

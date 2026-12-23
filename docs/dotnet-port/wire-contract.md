@@ -65,7 +65,7 @@ Source: `serial/hessian/HessianSerial.java:421-487`, `:544-567`. *(vectors `H1-R
 1. **Scan.** Walk the values without creating objects. Hessian is self-describing, so the scan needs no type knowledge. It must keep the class-definition table, because a Hessian 2 object takes its field count from an earlier definition (`H/Hessian2Input.java:2139-2145`). It must bound depth and size, and never allocate from a length the peer declared. It yields the headers, service, method, declared type names and ACK.
 2. **Materialise.** After authentication and method lookup, decode the arguments into the method's parameter types.
 
-This meets SEC-001, and SEC-002 for everything except the scan itself. The scan still reads unauthenticated bytes, so it is the remaining attack surface and is fuzzed in S1. The exception is recorded in [ADR 0002](../adr/0002-dotnet-port-architecture.md#exceptions-to-standards). It also fixes the `float`, `char` and `Set` cases, because the target type is known.
+This meets SEC-001, and SEC-002 for everything except the scan itself. The scan still reads unauthenticated bytes, so it is the remaining attack surface and is fuzzed in S1. Hessian lets a few bytes describe a large value, so both passes have limits beyond the size of the payload: values nest at most 128 deep, an array type has at most 255 dimensions, one payload creates at most 1,000,000 lists, maps and objects, and a `BigInteger` has at most 8,192 bits. The exception is recorded in [ADR 0002](../adr/0002-dotnet-port-architecture.md#exceptions-to-standards). It also fixes the `float`, `char` and `Set` cases, because the target type is known.
 
 ## 3. Hessian values
 
@@ -96,8 +96,10 @@ The grammar equals upstream Hessian 4.0.51. The traps are:
 | `Date` | Milliseconds since the epoch, UTC | `DateTimeOffset` |
 | `LocalDateTime` | Object, field `value` = date computed with a **fixed +8 offset** (`H/LocalDateTimeSerializer.java:14-38`) | `DateTime` (unspecified kind). Keep +8 on the wire. Read milliseconds correctly: Java treats them as microseconds, so 500 ms arrives as 0.5 ms *(measured)*. **Writing to Java:** refuse a value whose epoch milliseconds are negative and have a fraction, because the Java server never replies to it. With the +8 offset, that means before 1970-01-01T08:00 |
 | Other `java.time` types | Cannot be sent *(measured)* | Reject at registration |
+| `char[]` | One string | Reject at registration, and name `string` as the alternative |
+| `java.sql.Date`, `Time`, `Timestamp` | Object, field `value` = date | Read as `DateTimeOffset`. Never written |
 | Enum | Object, field `name` | `enum`, by member name or a mapped name |
-| `ArrayList`, `HashMap` | Untyped list, untyped map | `List<T>`, `Dictionary<K,V>` |
+| `ArrayList`, `HashMap` | Untyped list, untyped map | `List<T>`, `Dictionary<K,V>`. A null map key is refused: a dictionary cannot hold it |
 | Other collections | Typed with the Java class name, for example `java.util.Arrays$ArrayList` | Read as the target collection type |
 | Bean | Object with the class name | Class registered under that Java name |
 

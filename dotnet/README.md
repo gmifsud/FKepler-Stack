@@ -2,7 +2,7 @@
 
 The .NET port of the Kepler RPC stack. It joins a Kepler estate without changes to the Java nodes. The requirements and the plan are in the [PRD](../docs/dotnet-port/spec.md).
 
-**State: slice S0.** Only configuration is implemented. There is no client or server yet.
+**State: slice S1.** Configuration, the service catalogue and the Hessian codec are implemented. There is no client or server yet.
 
 ## Build and test
 
@@ -17,8 +17,10 @@ Run it from this folder, because `global.json` here selects the test runner. It 
 | Project | Holds | May reference |
 |---|---|---|
 | `src/Kepler.Core` | Domain and ports | The .NET base library only |
+| `src/Kepler.Hessian` | Hessian 1 and 2 codec | `Kepler.Core` |
 | `src/Kepler.Hosting` | Configuration files, later the composition root | Every other source project |
 | `test/Kepler.Core.Tests` | Unit tests, the dependency rule, matrix coverage | |
+| `test/Kepler.Contract.Tests` | Tests of each port's adapters, without a network | |
 | `test/Kepler.Interop.Tests` | Tests against live Java nodes | |
 | `oracle` | The Java side: a service, a client that runs every case, a benchmark | |
 
@@ -27,6 +29,18 @@ Run it from this folder, because `global.json` here selects the test runner. It 
 - **Dependencies point inward** (`ArchitectureTests`). To add a project, add it to the rule there.
 - **A delivered parity row has a test** (`ParityCoverageTests`). Mark a test with `[Parity("KP-…")]`. When a slice is done, raise `DeliveredThroughSlice`.
 - **`oracle/expected.tsv` holds the result of every case for every client and server pairing.** Change a cell only with a reason: it is the definition of interoperability.
+
+## Contracts
+
+A contract is an interface that mirrors the Java one. `test/Shared/OracleContracts.cs` is a full example.
+
+- Give the interface `[KeplerService]`, and every class, enum and exception of yours `[KeplerType]`, each with its **Java binary name**. Only registered types cross the wire.
+- Methods return `Task` or `Task<T>`. Names follow Java's convention (`GetOrderAsync` is `getOrder`); `[KeplerName]` overrides one.
+- Use nullable types for Java's boxed types: `int?` is `Integer`, `int` is `int`.
+- `[KeplerFault]` is Java's `throws`.
+- Every public property needs a public getter and setter, because it is a Java field. `[KeplerIgnore]` leaves one out.
+- Prefer simple types as map keys and set items. A class of yours there is compared by its own `Equals` and `GetHashCode`, so they must cope with keys that a peer chose to collide, and with an object that contains itself. A record copes with neither.
+- The catalogue is built when the node starts, and reports every problem at once.
 
 ## Configuration
 

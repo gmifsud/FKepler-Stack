@@ -52,6 +52,9 @@ public class Main {
 				Main.properties(args[index]);
 			}
 			break;
+		case "codec":
+			Codec.run(Byte.parseByte(args[1]), args[2]);
+			break;
 		default:
 			throw new IllegalArgumentException(args[0]);
 		}

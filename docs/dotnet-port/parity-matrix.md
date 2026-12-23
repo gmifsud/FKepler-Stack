@@ -53,8 +53,8 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-WIRE-03 | Hessian 2 | By name (`serial/hessian/Hessian2Serial.java:22-24`) | No | **Keep** | S1 |
 | KP-WIRE-04 | JSON | List and set results fail in Java clients *M* (`protocol/impl/JacksonInner.java:71-75`) | No | **Fix:** read both spellings, write the one Java can read. Lists of beans or `Long` stay unreadable for Java clients *M*, so fail them clearly | S8 |
 | KP-WIRE-05 | Generic serial 10 | Broken | No | **Drop** | — |
-| KP-WIRE-06 | `float` parameter | Times out *M* (`serial/hessian/HessianSerial.java:392-398`) | — | **Fix:** the client sends the type name `java.lang.Float`, which Java providers accept *M*. The server accepts both names | S1 |
-| KP-WIRE-07 | `char` parameter | `NoSuchMethodException` *M* | — | **Fix** on the server. Java providers still refuse it, with a clear error *M* | S1 |
+| KP-WIRE-06 | `float` parameter | Times out *M* (`serial/hessian/HessianSerial.java:392-398`) | — | **Fix:** the client sends the type name `java.lang.Float`, which Java providers accept *M*. The server accepts both names (S4) | S1 |
+| KP-WIRE-07 | `char` parameter | `NoSuchMethodException` *M* | — | **Fix** on the server (S4). Java providers still refuse it, with a clear error *M* | S1 |
 | KP-WIRE-08 | Boxed `Byte`, `Short`, `Float` results on Hessian 1 | `ClassCastException` *M* | — | **Fix:** decode into the declared return type | S1 |
 | KP-WIRE-09 | Null `Float` or `Byte` argument | `NullPointerException` *M* (`serial/hessian/HessianSerial.java:197-199`) | — | **Fix** | S1 |
 | KP-WIRE-10 | `LocalDateTime` | Fixed +8 offset. Shrinks fractions a thousandfold *M* (`com/caucho/hessian/io/LocalDateTimeDeserializer.java:57-58`) | — | **Fix** the read. Keep +8 on the wire. Refuse to send Java a fraction with negative epoch milliseconds | S1 |

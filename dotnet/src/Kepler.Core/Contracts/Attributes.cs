@@ -1,0 +1,41 @@
+namespace Kepler;
+
+/// <summary>Marks an interface as a service that Java knows as <paramref name="name"/>.</summary>
+[AttributeUsage(AttributeTargets.Interface)]
+public sealed class KeplerServiceAttribute(string name) : Attribute
+{
+    /// <summary>The Java interface's binary name.</summary>
+    public string Name { get; } = name;
+
+    public string Version { get; init; } = "";
+
+    public string Catalog { get; init; } = "";
+}
+
+/// <summary>Gives a class, enum or exception the Java binary name that identifies it on the wire.</summary>
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Enum)]
+public sealed class KeplerTypeAttribute(string name) : Attribute
+{
+    public string Name { get; } = name;
+}
+
+/// <summary>
+/// Overrides the Java name of a method, property or enum member. By default a method loses its <c>Async</c> suffix,
+/// and methods and properties start in lower case. Enum members keep their name.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Field)]
+public sealed class KeplerNameAttribute(string name) : Attribute
+{
+    public string Name { get; } = name;
+}
+
+/// <summary>Leaves a property out of the Java type.</summary>
+[AttributeUsage(AttributeTargets.Property | AttributeTargets.Field)]
+public sealed class KeplerIgnoreAttribute : Attribute;
+
+/// <summary>Declares an exception that the operation sends to its caller, like a Java <c>throws</c> clause.</summary>
+[AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
+public sealed class KeplerFaultAttribute(Type fault) : Attribute
+{
+    public Type Fault { get; } = fault;
+}

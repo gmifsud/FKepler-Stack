@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="../../src/Kepler.Core/Kepler.Core.csproj" />
+    <ProjectReference Include="../../src/Kepler.Hessian/Kepler.Hessian.csproj" />
     <ProjectReference Include="../../src/Kepler.Hosting/Kepler.Hosting.csproj" />
   </ItemGroup>
 </Project>
