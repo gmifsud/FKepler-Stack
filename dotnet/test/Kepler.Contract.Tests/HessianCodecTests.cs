@@ -33,6 +33,15 @@ public sealed class Dog : Animal
     public int Age { get; set; }
 }
 
+/// <summary>Registered only by the peer.</summary>
+[KeplerType("test.Parcel")]
+public sealed class Parcel
+{
+    public string? Label { get; set; }
+
+    public object? Content { get; set; }
+}
+
 [KeplerType("test.StockException")]
 public sealed class StockException(string? message) : Exception(message)
 {
@@ -397,6 +406,44 @@ public abstract class HessianCodecTests(HessianVersion version)
 
         Assert.Contains("test.Unregistered is not a registered type", refused.Message, StringComparison.Ordinal);
         Assert.Equal(["oracle.Everything"], Codec.ScanRequest(output.WrittenMemory).ArgumentTypes);
+    }
+
+    /// <summary>A generic caller has no classes, so it gets the fields, at any depth. Other callers do not.</summary>
+    [Fact, Parity("KP-INV-09")]
+    public void A_generic_result_of_an_unregistered_type_is_a_map_of_its_fields()
+    {
+        var other = new ServiceCatalogue([typeof(ITestContract)], [typeof(Unregistered), typeof(Parcel), typeof(Dog)]);
+        var inner = new Parcel { Label = "in" };
+        inner.Content = inner;
+        var output = new ArrayBufferWriter<byte>();
+        new HessianCodec(version, other.Types).WriteResult(output, Head.Correlation, other.Types.Shape(typeof(object)), new Parcel { Label = "out", Content = new List<object?> { inner, new Dog { Name = "Rex" } } });
+
+        var fields = Assert.IsAssignableFrom<IDictionary<object, object?>>(Codec.ReadResult(output.WrittenMemory, Types.GenericResult));
+
+        Assert.Equal("out", fields["label"]);
+        var items = Assert.IsAssignableFrom<IEnumerable<object?>>(fields["content"]).ToList();
+        var nested = Assert.IsAssignableFrom<IDictionary<object, object?>>(items[0]);
+        Assert.Equal("in", nested["label"]);
+        Assert.Same(nested, nested["content"]);
+        Assert.Equal("Rex", Assert.IsType<Dog>(items[1]).Name);
+        Assert.Throws<PayloadException>(() => Codec.ReadResult(output.WrittenMemory, Types.Shape(typeof(object))));
+    }
+
+    /// <summary>Java reads the keys of a map class that it does not know as they are.</summary>
+    [Fact, Parity("KP-INV-09")]
+    public void A_generic_result_can_be_a_map_of_an_unknown_class()
+    {
+        byte[] map = version == HessianVersion.Hessian1
+            ? [(byte)'M', (byte)'t', 0, 5, .. "x.Map"u8, (byte)'I', 0, 0, 0, 7, (byte)'S', 0, 1, (byte)'a', (byte)'z']
+            : [(byte)'M', 5, .. "x.Map"u8, 0x97, 1, (byte)'a', (byte)'Z'];
+        var output = new ArrayBufferWriter<byte>();
+        Codec.WriteResult(output, Head.Correlation, null, null);
+        // The result comes last, and null is one byte
+        byte[] payload = [.. output.WrittenSpan[..^1], .. map];
+
+        var result = Assert.IsAssignableFrom<IDictionary<object, object?>>(Codec.ReadResult(payload, Types.GenericResult));
+
+        Assert.Equal((7, "a"), (Assert.Single(result).Key, Assert.Single(result).Value));
     }
 
     [Theory]

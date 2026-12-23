@@ -138,6 +138,12 @@
           "Kepler.Core": "[1.0.0, )"
         }
       },
+      "kepler.sockets": {
+        "type": "Project",
+        "dependencies": {
+          "Kepler.Core": "[1.0.0, )"
+        }
+      },
       "kepler.zookeeper": {
         "type": "Project",
         "dependencies": {

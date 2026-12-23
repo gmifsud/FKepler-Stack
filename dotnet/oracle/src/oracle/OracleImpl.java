@@ -164,6 +164,10 @@ public class OracleImpl implements OracleService {
 		return a + b;
 	}
 
+	public Order genericSample() {
+		return Order.sample();
+	}
+
 	public String slow(int milliseconds) throws InterruptedException {
 		Thread.sleep(milliseconds);
 		return "slept";

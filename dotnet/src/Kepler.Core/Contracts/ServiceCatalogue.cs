@@ -9,7 +9,7 @@ public sealed class Operation
     /// <summary>The request format has four bits for the number of arguments.</summary>
     public const int MaxParameters = 15;
 
-    internal Operation(ServiceKey service, string name, MethodInfo method, IReadOnlyList<TypeShape> parameters, TypeShape? result, IReadOnlyList<TypeShape> faults)
+    internal Operation(ServiceKey service, string name, MethodInfo? method, IReadOnlyList<TypeShape> parameters, TypeShape? result, IReadOnlyList<TypeShape> faults)
     {
         Service = service;
         Name = name;
@@ -24,7 +24,8 @@ public sealed class Operation
     /// <summary>The Java method's name.</summary>
     public string Name { get; }
 
-    public MethodInfo Method { get; }
+    /// <summary>Null for a generic call, which has no contract.</summary>
+    public MethodInfo? Method { get; }
 
     /// <summary>The parameters that travel. A <see cref="CancellationToken"/> does not.</summary>
     public IReadOnlyList<TypeShape> Parameters { get; }
@@ -33,6 +34,10 @@ public sealed class Operation
     public TypeShape? Result { get; }
 
     public IReadOnlyList<TypeShape> Faults { get; }
+
+    public bool IsIdempotent { get; internal init; }
+
+    public bool IsOneWay { get; internal init; }
 
     public override string ToString() => $"{Service}.{Name}({string.Join(", ", Parameters.Select(parameter => parameter.JavaName))})";
 }
@@ -74,15 +79,18 @@ public sealed class ServiceCatalogue
 
     public ServiceContract? Find(ServiceKey key) => _byKey.GetValueOrDefault(key);
 
+    /// <summary>The key of a service interface. Null if it has no <see cref="KeplerServiceAttribute"/> with a name.</summary>
+    public static ServiceKey? KeyOf(Type type) =>
+        type.GetCustomAttribute<KeplerServiceAttribute>() is { Name.Length: > 0 } service ? new ServiceKey(service.Name, service.Version, service.Catalog) : null;
+
     private static ServiceContract? ReadContract(Type type, TypeCatalogue.Builder types, List<string> problems)
     {
-        if (type.GetCustomAttribute<KeplerServiceAttribute>() is not { Name.Length: > 0 } service)
+        if (KeyOf(type) is not { } key)
         {
             problems.Add($"{type} has no [KeplerService(\"its Java name\")]");
             return null;
         }
 
-        var key = new ServiceKey(service.Name, service.Version, service.Catalog);
         var operations = type.GetInterfaces().Append(type).SelectMany(each => each.GetMethods()).Select(method => ReadOperation(key, method, types, problems)).OfType<Operation>().ToList();
         // Java accepts a boxed argument for a primitive parameter, so int and Integer do not tell two overloads apart
         foreach (var clash in operations.GroupBy(operation => $"{operation.Name}({string.Join(", ", operation.Parameters.Select(parameter => parameter.BoxedJavaName))})").Where(group => group.Count() > 1))
@@ -139,8 +147,18 @@ public sealed class ServiceCatalogue
             }
         }
 
+        var isOneWay = method.IsDefined(typeof(KeplerOneWayAttribute));
+        if (isOneWay && (resultType is not null || faults.Count > 0))
+        {
+            problems.Add($"{place} is one-way, so it can have neither a result nor a fault");
+        }
+
         // A null shape has already been recorded as a problem, so the catalogue will not be built
-        return shapes.Contains(null) || faults.Contains(null) ? null : new Operation(service, OperationName(method), method, shapes!, result, faults!);
+        return shapes.Contains(null) || faults.Contains(null) ? null : new Operation(service, OperationName(method), method, shapes!, result, faults!)
+            {
+                IsIdempotent = method.IsDefined(typeof(KeplerIdempotentAttribute)),
+                IsOneWay = isOneWay,
+            };
     }
 
     private static string OperationName(MethodInfo method) =>

@@ -10,7 +10,7 @@ namespace Kepler.Core.Tests;
 public partial class ParityCoverageTests
 {
     /// <summary>Raise this when a slice is delivered.</summary>
-    private const int DeliveredThroughSlice = 2;
+    private const int DeliveredThroughSlice = 3;
 
     private sealed record Row(string Id, string Disposition, int? Slice);
 

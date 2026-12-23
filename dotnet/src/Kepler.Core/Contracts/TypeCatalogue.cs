@@ -63,6 +63,12 @@ public sealed class TypeCatalogue
     /// <summary>What an untyped map becomes when the target is <see cref="object"/>.</summary>
     public TypeShape UntypedMap { get; }
 
+    /// <summary>
+    /// The result of a generic call, whose caller has no classes. An object of a type that is not registered becomes an
+    /// <see cref="UntypedMap"/> of its fields. Anywhere else it is an error.
+    /// </summary>
+    public TypeShape GenericResult { get; } = new(typeof(object), TypeKind.Any, "java.lang.Object");
+
     /// <summary>The shape of a type the catalogue holds.</summary>
     /// <exception cref="KeyNotFoundException">No registered contract reaches the type.</exception>
     public TypeShape Shape(Type type) =>

@@ -112,7 +112,7 @@ public sealed class HessianCodec(HessianVersion version, TypeCatalogue types) : 
     {
         var reader = HessianReader.Create(version, payload, keepValues: true);
         Expect(reader, succeeded: true);
-        return result is null ? null : new ValueReader(reader, types).Read(result);
+        return result is null ? null : new ValueReader(reader, types, unknownAsMaps: result == types.GenericResult).Read(result);
     });
 
     public RemoteFailure ReadFailure(ReadOnlyMemory<byte> payload, IReadOnlyList<TypeShape> faults) => Guard(() =>

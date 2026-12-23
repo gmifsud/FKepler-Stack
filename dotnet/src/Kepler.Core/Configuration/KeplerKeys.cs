@@ -72,7 +72,28 @@ public static class KeplerKeys
     /// <summary>Whether a node starts without ZooKeeper and keeps trying, instead of failing after <see cref="ZooKeeperConnectTimeout"/>.</summary>
     public static SettingKey<bool> ZooKeeperStartUnconnected { get; } = SettingKey.Flag("com.kepler.zookeeper.zkfactory.start_unconnected", false);
 
-    public static IReadOnlyList<SettingKey> NotInJava { get; } = [PublishToken, ZooKeeperOpenAcl, ZooKeeperRestrictParents, ZooKeeperStartUnconnected];
+    /// <summary>Milliseconds for a whole call. Zero or less for no limit.</summary>
+    public static SettingKey<int> CallTimeout { get; } = SettingKey.Whole("com.kepler.ack.impl.ackfuture.timeout", 60_000);
+
+    /// <summary>Milliseconds between two attempts that are likely to meet the same instance.</summary>
+    public static SettingKey<int> RetryInterval { get; } = SettingKey.Whole("com.kepler.invoker.impl.actualinvoker.interval", 500);
+
+    /// <summary>Milliseconds after which a call that has not reached a provider gives up.</summary>
+    public static SettingKey<int> RetryTime { get; } = SettingKey.Whole("com.kepler.invoker.impl.actualinvoker.timeout", 3000);
+
+    /// <summary>Milliseconds to wait for a connection.</summary>
+    public static SettingKey<int> ConnectTimeout { get; } = SettingKey.Whole("com.kepler.connection.impl.defaultconnect.timeout", 5000);
+
+    /// <summary>The longest pause in milliseconds before another attempt to connect.</summary>
+    public static SettingKey<int> ReconnectDelay { get; } = SettingKey.Whole("com.kepler.connection.impl.defaultconnects.delay", 5000);
+
+    /// <summary><c>default</c> for Hessian 1, or <c>hessian2</c>.</summary>
+    public static SettingKey<string> Serial { get; } = SettingKey.Text("com.kepler.serial.serialid.serial", "default");
+
+    /// <summary>The largest frame in bytes, in both directions.</summary>
+    public static SettingKey<int> MaxFrame { get; } = SettingKey.Whole("com.kepler.connection.codec.codecheader.max_frame", 16 * 1024 * 1024);
+
+    public static IReadOnlyList<SettingKey> NotInJava { get; } = [MaxFrame, PublishToken, ZooKeeperOpenAcl, ZooKeeperRestrictParents, ZooKeeperStartUnconnected];
 
     public static IReadOnlyList<SettingKey> All { get; } =
     [
@@ -81,6 +102,7 @@ public static class KeplerKeys
         AddressCheck, AddressPattern, AddressPolicy, UseHostName,
         Export, Import, RegistryRefresh, RegistryRoot,
         ZooKeeperCredential, ZooKeeperHosts, ZooKeeperScheme, ZooKeeperConnectTimeout, ZooKeeperSessionTimeout,
+        CallTimeout, RetryInterval, RetryTime, ConnectTimeout, ReconnectDelay, Serial,
         .. NotInJava,
     ];
 }

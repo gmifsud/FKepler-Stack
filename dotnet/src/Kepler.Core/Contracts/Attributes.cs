@@ -33,6 +33,18 @@ public sealed class KeplerNameAttribute(string name) : Attribute
 [AttributeUsage(AttributeTargets.Property | AttributeTargets.Field)]
 public sealed class KeplerIgnoreAttribute : Attribute;
 
+/// <summary>
+/// Repeating the operation does no harm, so a call may be repeated even if the first attempt may have run.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class KeplerIdempotentAttribute : Attribute;
+
+/// <summary>
+/// The caller does not wait for the operation. Its task completes when the request is on its way, so the caller never learns of a failure.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class KeplerOneWayAttribute : Attribute;
+
 /// <summary>Declares an exception that the operation sends to its caller, like a Java <c>throws</c> clause.</summary>
 [AttributeUsage(AttributeTargets.Method, AllowMultiple = true)]
 public sealed class KeplerFaultAttribute(Type fault) : Attribute

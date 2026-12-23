@@ -48,6 +48,8 @@ public class ServiceCatalogueTests
     [InlineData(typeof(IBytes), "Use byte[]")]
     [InlineData(typeof(IOverloads), "more than one operation run(java.lang.Integer)")]
     [InlineData(typeof(IWrongFault), "is not an exception")]
+    [InlineData(typeof(IOneWayResult), "is one-way, so it can have neither a result nor a fault")]
+    [InlineData(typeof(IOneWayFault), "is one-way, so it can have neither a result nor a fault")]
     [Parity("KP-WIRE-11", "KP-WIRE-12")]
     public void A_contract_that_Java_cannot_express_is_refused(Type contract, string problem) =>
         Assert.Contains(problem, Assert.Throws<ContractException>(() => new ServiceCatalogue([contract])).Message, StringComparison.Ordinal);
@@ -151,6 +153,20 @@ public class ServiceCatalogueTests
     private interface IWrongFault
     {
         [KeplerFault(typeof(string))]
+        Task RunAsync();
+    }
+
+    [KeplerService("t.OneWayResult")]
+    private interface IOneWayResult
+    {
+        [KeplerOneWay]
+        Task<int> RunAsync();
+    }
+
+    [KeplerService("t.OneWayFault")]
+    private interface IOneWayFault
+    {
+        [KeplerOneWay, KeplerFault(typeof(OrderException))]
         Task RunAsync();
     }
 

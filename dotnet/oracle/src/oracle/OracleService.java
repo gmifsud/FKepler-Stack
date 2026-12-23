@@ -88,6 +88,10 @@ public interface OracleService {
 	@Generic
 	String generic(String a, int b);
 
+	/** For a caller that has no class for the result. */
+	@Generic
+	Order genericSample();
+
 	/** Holds the call open, for drain and connection-loss tests. */
 	String slow(int milliseconds) throws InterruptedException;
 }

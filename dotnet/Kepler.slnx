@@ -3,6 +3,7 @@
     <Project Path="src/Kepler.Core/Kepler.Core.csproj" />
     <Project Path="src/Kepler.Hessian/Kepler.Hessian.csproj" />
     <Project Path="src/Kepler.Hosting/Kepler.Hosting.csproj" />
+    <Project Path="src/Kepler.Sockets/Kepler.Sockets.csproj" />
     <Project Path="src/Kepler.ZooKeeper/Kepler.ZooKeeper.csproj" />
   </Folder>
   <Folder Name="/test/">

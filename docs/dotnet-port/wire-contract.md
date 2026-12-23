@@ -147,7 +147,7 @@ A string-to-string map on requests only. Java sends headers only when `com.keple
 
 ## 6. Generic calls
 
-An ordinary request with the marker header and one argument: `DelegateArgs` (`classes`, `args`) for positional calls, or `DelegateBean` (`args` map) for named ones. For `DelegateBean` the declared type name is still `DelegateArgs`. *(vectors `H1-REQ-GENERIC-ARRAY`, `H1-REQ-GENERIC-MAP`)*
+An ordinary request with the marker header and one argument: `DelegateArgs` (`classes`, `args`) for positional calls, or `DelegateBean` (`args` map) for named ones. For `DelegateBean` Java still declares the type name `DelegateArgs`. The port declares `DelegateBean`, and a Java provider accepts both. *(vectors `H1-REQ-GENERIC-ARRAY`, `H1-REQ-GENERIC-MAP`)*
 
 A Java provider resolves named arguments from debug information (`method/impl/ActualMethods.java:31`, `:115`). If its classes were compiled without `-g`, every `DelegateBean` call fails with `KeplerGenericException` *(measured)*; `-parameters` does not help.
 
