@@ -14,10 +14,9 @@ public sealed class Oracle : IAsyncLifetime
     private static readonly string Script = Repository.PathOf("dotnet", "oracle", "oracle.sh");
     private static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(60);
 
-    private readonly DirectoryInfo _zooKeeperData = Directory.CreateTempSubdirectory("kepler-zk");
-    private OracleProcess? _zooKeeper;
+    private readonly OracleZooKeeper _zooKeeper = new(port: 0);
 
-    public string ZooKeeper { get; private set; } = "";
+    public string ZooKeeper => _zooKeeper.Address;
 
     public async ValueTask InitializeAsync()
     {
@@ -26,21 +25,16 @@ public sealed class Oracle : IAsyncLifetime
             await build.CompletedAsync(TimeSpan.FromMinutes(5));
         }
 
-        (_zooKeeper, var port) = await ReadyAsync(OracleProcess.Start(Script, ["run", "zk", _zooKeeperData.FullName]));
-        ZooKeeper = $"127.0.0.1:{port}";
+        await _zooKeeper.StartAsync();
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        if (_zooKeeper is not null)
-        {
-            await _zooKeeper.DisposeAsync();
-        }
+    public ValueTask DisposeAsync() => _zooKeeper.DisposeAsync();
 
-        _zooKeeperData.Delete(recursive: true);
-    }
+    internal static OracleProcess StartZooKeeper(string data, int port) => OracleProcess.Start(Script, ["run", "zk", data, $"{port}"]);
 
-    public async Task<OracleProcess> ProviderAsync() => (await ReadyAsync(Kepler([], ["provider"]))).Process;
+    /// <param name="root">Where to register. A test that stops its provider needs its own, or else the clients of other tests call it.</param>
+    public async Task<OracleProcess> ProviderAsync(string root = "/kepler", params (string Key, string Value)[] settings) =>
+        (await ReadyAsync(Kepler([$"-Dcom.kepler.zookeeper.zkcontext.root={root}", .. settings.Select(setting => $"-D{setting.Key}={setting.Value}")], ["provider"]))).Process;
 
     /// <summary>Runs a Java client to completion and returns the lines it printed.</summary>
     public async Task<IReadOnlyList<string>> ClientAsync(string serial, params string[] command)
@@ -56,7 +50,7 @@ public sealed class Oracle : IAsyncLifetime
     }
 
     /// <summary>Waits until the process is ready. Kills it if it does not get there, because the caller never sees it.</summary>
-    private static async Task<(OracleProcess Process, string Detail)> ReadyAsync(OracleProcess process)
+    internal static async Task<(OracleProcess Process, string Detail)> ReadyAsync(OracleProcess process)
     {
         try
         {
@@ -76,6 +70,13 @@ public sealed class Oracle : IAsyncLifetime
         return await codec.CompletedAsync(StartLimit);
     }
 
+    /// <summary>Reads the instances below a path with Kepler's own classes.</summary>
+    public async Task<IReadOnlyList<string>> NodesAsync(string path)
+    {
+        await using var reader = OracleProcess.Start(Script, ["run", "nodes", ZooKeeper, path]);
+        return await reader.CompletedAsync(StartLimit);
+    }
+
     // Each node needs its own port. Java probes for a free one, but two nodes that start together can pick the same (KP-SRV-06)
     private OracleProcess Kepler(string[] properties, string[] command) => OracleProcess.Start(Script,
         [
@@ -87,11 +88,42 @@ public sealed class Oracle : IAsyncLifetime
             .. command,
         ]);
 
-    private static int FreePort()
+    internal static int FreePort()
     {
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+}
+
+/// <summary>A ZooKeeper server that can be stopped and started again with its data.</summary>
+/// <param name="port">Zero for a free one, chosen when it starts.</param>
+public sealed class OracleZooKeeper(int port) : IAsyncDisposable
+{
+    private readonly DirectoryInfo _data = Directory.CreateTempSubdirectory("kepler-zk");
+    private OracleProcess? _process;
+
+    public string Address => $"127.0.0.1:{port}";
+
+    public async Task StartAsync()
+    {
+        (_process, var detail) = await Oracle.ReadyAsync(Oracle.StartZooKeeper(_data.FullName, port));
+        port = int.Parse(detail, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    public async Task StopAsync()
+    {
+        if (_process is not null)
+        {
+            await _process.DisposeAsync();
+            _process = null;
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync();
+        _data.Delete(recursive: true);
     }
 }
 
@@ -133,7 +165,7 @@ public sealed class OracleProcess : IAsyncDisposable
 
     public static OracleProcess Start(string script, IEnumerable<string> arguments)
     {
-        var start = new ProcessStartInfo("bash", [script, .. arguments]) { RedirectStandardOutput = true, RedirectStandardError = true };
+        var start = new ProcessStartInfo("bash", [script, .. arguments]) { RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = System.Text.Encoding.UTF8 };
         // Lets a developer keep a newer JAVA_HOME for other work
         if (Environment.GetEnvironmentVariable("KEPLER_ORACLE_JAVA_HOME") is { Length: > 0 } home)
         {

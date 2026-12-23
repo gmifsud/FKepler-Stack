@@ -21,7 +21,7 @@ ready() {
 	exit 1
 }
 
-"$here/oracle.sh" run zk "$logs/data" >"$logs/zk" 2>/dev/null &
+"$here/oracle.sh" run zk "$logs/data" 0 >"$logs/zk" 2>/dev/null &
 pids+=($!)
 ready "$logs/zk"
 zookeeper="-Dcom.kepler.zookeeper.zkfactory.host=127.0.0.1:$(sed -n 's/^READY //p' "$logs/zk")"

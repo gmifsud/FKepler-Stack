@@ -2,5 +2,6 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Kepler.Core/Kepler.Core.csproj" />
     <ProjectReference Include="../../src/Kepler.Hessian/Kepler.Hessian.csproj" />
+    <ProjectReference Include="../../src/Kepler.ZooKeeper/Kepler.ZooKeeper.csproj" />
   </ItemGroup>
 </Project>

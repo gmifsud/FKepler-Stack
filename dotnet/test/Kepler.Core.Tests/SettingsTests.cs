@@ -78,10 +78,18 @@ public partial class SettingsTests
     {
         var java = JavaKey().Matches(File.ReadAllText(Repository.PathOf("docs", "configuration-keys.md")))
             .ToDictionary(row => row.Groups["key"].Value, row => row.Groups["default"].Value.Trim());
+        // Java computes these when it starts. The port does too, where the setting is empty
+        SettingKey[] computed = [KeplerKeys.HostGroup, KeplerKeys.HostSid, KeplerKeys.HostToken];
 
         Assert.NotEmpty(KeplerKeys.All);
-        Assert.All(KeplerKeys.All, key => Assert.Equal(java[key.Name], key.DefaultText));
+        Assert.All(KeplerKeys.All.Except(KeplerKeys.NotInJava).Except(computed), key => Assert.Equal(DefaultOf(java[key.Name]), key.DefaultText));
+        Assert.All(computed, key => Assert.True(java[key.Name].StartsWith("random", StringComparison.Ordinal) || java[key.Name].StartsWith("env", StringComparison.Ordinal), key.Name));
+        Assert.All(computed, key => Assert.Empty(key.DefaultText));
+        Assert.All(KeplerKeys.NotInJava, key => Assert.DoesNotContain(key.Name, java.Keys));
     }
+
+    /// <summary>The value without the explanation that can follow it.</summary>
+    private static string DefaultOf(string documented) => documented.StartsWith("(empty)", StringComparison.Ordinal) ? "" : documented.Split(' ', ',')[0].Trim('`');
 
     [Fact]
     public void A_key_name_must_be_lower_case() =>

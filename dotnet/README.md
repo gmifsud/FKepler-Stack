@@ -2,7 +2,7 @@
 
 The .NET port of the Kepler RPC stack. It joins a Kepler estate without changes to the Java nodes. The requirements and the plan are in the [PRD](../docs/dotnet-port/spec.md).
 
-**State: slice S1.** Configuration, the service catalogue and the Hessian codec are implemented. There is no client or server yet.
+**State: slice S2.** Configuration, the service catalogue, the Hessian codec and the ZooKeeper registry are implemented. There is no client or server yet.
 
 ## Build and test
 
@@ -18,7 +18,8 @@ Run it from this folder, because `global.json` here selects the test runner. It 
 |---|---|---|
 | `src/Kepler.Core` | Domain and ports | The .NET base library only |
 | `src/Kepler.Hessian` | Hessian 1 and 2 codec | `Kepler.Core` |
-| `src/Kepler.Hosting` | Configuration files, later the composition root | Every other source project |
+| `src/Kepler.ZooKeeper` | Registry in ZooKeeper | `Kepler.Core`, `Kepler.Hessian` |
+| `src/Kepler.Hosting` | Configuration files, dependency injection, the advertised address | Every other source project |
 | `test/Kepler.Core.Tests` | Unit tests, the dependency rule, matrix coverage | |
 | `test/Kepler.Contract.Tests` | Tests of each port's adapters, without a network | |
 | `test/Kepler.Interop.Tests` | Tests against live Java nodes | |
@@ -45,3 +46,25 @@ A contract is an interface that mirrors the Java one. `test/Shared/OracleContrac
 ## Configuration
 
 `AddKeplerConf(path)` reads a `kepler.conf` in Java's `.properties` format as an ordinary configuration source. Sources added later override it, so add environment variables and command-line arguments after it. Java's version and dynamic files need no special support: add them in the same way.
+
+Keys, defaults and profiles are those of the [Java configuration reference](../docs/configuration-keys.md). These keys exist in .NET only:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `com.kepler.host.host.token_publish` | `false` | Publish the connect token, `host.token`, in the registry. Java clients take it from there, and so can anyone else who reaches ZooKeeper |
+| `com.kepler.zookeeper.zkfactory.open_acl` | `false` | Publish without a credential. Anyone who reaches ZooKeeper can then change or remove the node's entries |
+| `com.kepler.zookeeper.zkfactory.restrict_parents` | `false` | Let only the credential add nodes below the parents that this process creates. **This locks Java providers out**, so switch it on only once none are left |
+| `com.kepler.zookeeper.zkfactory.start_unconnected` | `false` | Start without ZooKeeper and keep trying. Otherwise a node fails after `zkfactory.timeout_connect` |
+
+The port ignores `zkfactory.retry_interval` and `retry_times`. It retries for as long as it runs, after 100 ms at first and at most every 10 s.
+
+## Registry
+
+```csharp
+services.AddKepler(kepler => kepler.UseZooKeeper());
+```
+
+- **Publishing needs a credential**, unless `open_acl` is set. For the default `digest` scheme, set `com.kepler.zookeeper.zkfactory.auth` to `user:password`, from an environment variable or a secret store. With `restrict_parents`, every provider needs the same one. A consumer needs none.
+- **A node publishes a private address that is not loopback, or fails to start.** This applies from slice S4, when a node can provide services. Java falls back to `localhost`. For a public address or a test on one machine, set `com.kepler.host.impl.serverhost.check` to `false`. Loopback is then the last choice, unless `serverhost.pattern` selects it.
+- **A node that cannot be read is skipped.** The counter `kepler.registry.invalid_nodes` of the meter `Kepler.ZooKeeper` counts it once, and a warning names its path.
+- **To use another registry**, register your own `IServiceRegistry`. `test/Shared/ServiceRegistryContract.cs` tests what it must do.

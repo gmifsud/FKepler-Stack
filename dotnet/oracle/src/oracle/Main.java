@@ -34,7 +34,7 @@ public class Main {
 	private static void command(String[] args) throws Exception {
 		switch (args[0]) {
 		case "zk":
-			Main.zookeeper(new File(args[1]));
+			Main.zookeeper(new File(args[1]), Integer.parseInt(args[2]));
 			break;
 		case "provider":
 			new ClassPathXmlApplicationContext("oracle-provider.xml");
@@ -51,6 +51,9 @@ public class Main {
 			for (int index = 1; index < args.length; index++) {
 				Main.properties(args[index]);
 			}
+			break;
+		case "nodes":
+			Nodes.run(args[1], args[2]);
 			break;
 		case "codec":
 			Codec.run(Byte.parseByte(args[1]), args[2]);
@@ -90,10 +93,10 @@ public class Main {
 		}
 	}
 
-	private static void zookeeper(File data) throws Exception {
+	private static void zookeeper(File data, int port) throws Exception {
 		ZooKeeperServer server = new ZooKeeperServer(data, data, 500);
 		NIOServerCnxnFactory factory = new NIOServerCnxnFactory();
-		factory.configure(new InetSocketAddress("127.0.0.1", 0), 100);
+		factory.configure(new InetSocketAddress("127.0.0.1", port), 100);
 		factory.startup(server);
 		System.out.println("READY " + factory.getLocalPort());
 		factory.join();

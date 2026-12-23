@@ -211,7 +211,7 @@ Data layer first, as you prefer. **Sign-off covers S0 to S4 only.** S5 to S9 are
 |---|---|---|
 | **S0** Oracle. **Done** | Solution skeleton. The Java oracle, in `dotnet/oracle`. Workload and Java performance baseline. `.conf` reader with profiles | Java to Java matches the expected-result table from one command. The architecture test fails on a planted violation |
 | **S1** Codec. **Done** | Hessian 1 and 2, two-pass envelope, service catalogue, limits | All Hessian vectors decode, except the registry node (S2) and the arguments of generic calls (S8), which are only scanned. Random representable values survive Java round trips, except those the contract lists as Java faults, such as `LocalDateTime` fractions. Unregistered types are refused. The scanner survives fuzzing, and never allocates from a length the peer declared |
-| **S2** Registry | Publish, observe, reconcile, recover | A real Java reader decodes our nodes. A garbage node affects only itself. Session expiry recovers |
+| **S2** Registry. **Done** | Publish, observe, reconcile, recover | A real Java reader decodes our nodes. A garbage node affects only itself. Session expiry recovers |
 | **S3** Client | Framing, channels, pending calls, routing with tags, proxy, generic client | The .NET client matches the table against a Java provider. An untagged call never reaches a tagged provider. Killing the provider fails its calls at once |
 | **S4** Server | Dispatch, auth, limits, failure mapping, drain | An unmodified Java client matches the table against .NET. A rolling stop under load causes no failed Java call |
 | **M1** | **Four-way interop. First usable release, and the re-planning point** | G1, G3, G4, G5 and G6 |

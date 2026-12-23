@@ -1,8 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Configuration" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <ProjectReference Include="../Kepler.Core/Kepler.Core.csproj" />
+    <ProjectReference Include="../Kepler.ZooKeeper/Kepler.ZooKeeper.csproj" />
     <InternalsVisibleTo Include="Kepler.Core.Tests" />
     <InternalsVisibleTo Include="Kepler.Interop.Tests" />
   </ItemGroup>

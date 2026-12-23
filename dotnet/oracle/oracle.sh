@@ -2,7 +2,7 @@
 # The Java side of the interoperability tests.
 #
 #   oracle.sh build                                    compile Kepler and the oracle
-#   oracle.sh run [-Dkey=value ...] <command> [args]   run zk <dir> | provider | table | bench | props | codec
+#   oracle.sh run [-Dkey=value ...] <command> [args]   run zk <dir> <port> | provider | table | bench | props | codec | nodes
 #
 # JAVA_HOME selects the JDK (8, 11, 17 or 21).
 set -euo pipefail

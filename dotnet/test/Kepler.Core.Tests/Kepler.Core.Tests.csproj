@@ -1,6 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Logging" />
     <ProjectReference Include="../../src/Kepler.Core/Kepler.Core.csproj" />
     <ProjectReference Include="../../src/Kepler.Hosting/Kepler.Hosting.csproj" />
+    <ProjectReference Include="../../src/Kepler.ZooKeeper/Kepler.ZooKeeper.csproj" />
   </ItemGroup>
 </Project>

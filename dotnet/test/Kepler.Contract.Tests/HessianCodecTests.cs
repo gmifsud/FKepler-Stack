@@ -615,11 +615,19 @@ public abstract class HessianCodecTests(HessianVersion version)
     /// <summary>Damage alone rarely makes a payload expensive, so the attacks above are explicit.</summary>
     protected static void AssertCheap(long bytes, Action read)
     {
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        var started = Stopwatch.GetTimestamp();
-        read();
-        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, bytes);
-        Assert.InRange(Stopwatch.GetElapsedTime(started).TotalSeconds, 0, 2);
+        const double LimitSeconds = 2;
+        var fastest = double.MaxValue;
+        // Other processes can only make an attempt slower
+        for (var attempt = 0; attempt < 3 && fastest > LimitSeconds; attempt++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            var started = Stopwatch.GetTimestamp();
+            read();
+            fastest = Math.Min(fastest, Stopwatch.GetElapsedTime(started).TotalSeconds);
+            Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, bytes);
+        }
+
+        Assert.InRange(fastest, 0, LimitSeconds);
     }
 
     [Fact]
