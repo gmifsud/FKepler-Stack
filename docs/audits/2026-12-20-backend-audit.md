@@ -62,6 +62,7 @@ The project has no database. "Data model" below means wire-protocol and registry
 - **Caller vs system error split:** **Muddled.** The full server-side `Throwable` is serialised to the caller (`DefaultServer.java:328`, `HessianSerial.java:550`), which exposes internal class names, messages and stack traces to remote peers.
 - **Lost causes:** every `KeplerSerialException` is created from `e.getMessage()` only, which drops the cause chain (`HessianSerial.java:64`, `:72`, `:80`, `:88`).
 - **Stable error codes:** partial. `code/KeplerCode.java` exists, but it was not traced to wire responses.
+  - *Corrected 2026-12-23:* **None.** `KeplerCode` has no implementation and no user, so no code reaches the wire.
 
 ## Idempotence and side effects
 
@@ -73,6 +74,7 @@ The project has no database. "Data model" below means wire-protocol and registry
 - **`DelayRollback.compareTo`:** never returns 0, which violates the `Comparable` contract (`DefaultTransaction.java:221`).
 - **Outbox:** not applicable; there is no database.
 - **Client retries:** the configuration reference documents retries on `KeplerRoutingException` (`src/main/resources/kepler.readme:39-41`). I did not verify whether a retry can fire after a request has been sent.
+  - *Checked 2026-12-23:* it cannot over the network. The client raises `KeplerRoutingException` only before the write. A server can also send one back, but it arrives wrapped in `KeplerRemoteException` (`ack/impl/AckFuture.java:249`), which the retry does not catch (`invoker/impl/ActualInvoker.java:129`).
 
 ## Queries and data access
 
@@ -89,11 +91,13 @@ The project has no database. "Data model" below means wire-protocol and registry
 - **Async futures leak:** **Risk.** An ACK entry is removed only from `get()` (`AckFuture.java:369`, `:378`). An `@Async` caller that never calls `get()` leaves its entry in the table permanently. Futures still pending when a channel closes are not failed; they wait for the full timeout.
 - **Encoder estimates map:** **Gap.** It is a plain `HashMap` that is written without synchronisation during export (`connection/codec/Encoder.java:95`) and read on hot paths (`:133`). `uninstall` removes a `Service` key from a map keyed by `ServiceAndMethod` (`:103`), so it never removes anything.
 - **Executor rejection:** **Gap.** If `threads.execute` throws `RejectedExecutionException` (`DefaultServer.java:238`, `DefaultConnect.java:471`), the inbound `ByteBuf` is never released and the channel is closed.
+  - *Corrected 2026-12-23:* the default pool uses `CallerRunsPolicy` (`thread/ThreadFactory.java:65`), so it does not throw. A full pool runs the task, including user code, on the Netty event loop. After shutdown the task is dropped silently, and only then does the buffer leak.
 
 ## Observability
 
 - **Structured logging:** **Gap.** Logging uses Commons Logging with string concatenation and ad-hoc `[k=v]` fragments. It is not machine-parseable.
 - **Trace ID propagation:** **OK.** The `trace`, `p_span` and `c_span` headers are carried and recorded on the server (`trace/Trace.java:18-24`, `DefaultServer.java:337-339`).
+  - *Corrected 2026-12-23:* **Partial.** Nothing writes `p_span` or `c_span`. Only the flat `trace` ID propagates, and only when headers and tracing are both switched on. Both are off by default.
 - **Metrics:** partial. Queue wait and idle closes are recorded (`DefaultServer.java:244`, `:293`), and runtime status and transfer collectors report to Kepler-Admin. Missing: ACK-table size, in-flight requests per channel, decode failures, and requests that received no response.
 - **Health check:** an ephemeral ZooKeeper status node (`ZkContext.java:221-235`). It shows the ZooKeeper session is alive, not that the server is serving requests.
 

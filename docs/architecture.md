@@ -71,10 +71,10 @@ Kepler is a Java 8 distributed-service (RPC) framework. Services are exported an
 - **Keys:** the fully qualified class name in lower case, then `.`, then the field name, for example `com.kepler.connection.impl.defaultconnect.timeout`.
 - **Defaults:** set inline as `PropertiesUtils.get(key, default)` static fields in each class. The code is the authority for defaults.
 - **Profiles:** when `com.kepler.config.profile.enabled=true`, `PropertiesUtils.profile` resolves `<profile>.<key>` first, then falls back to `<key>` (`config/Profile.java`).
-- **Dynamic configuration:** values pushed through the ZooKeeper config node are applied and persisted at runtime (`ZkContext.java:856-906`, `DefaultConfig.java:127-134`).
+- **Dynamic configuration:** values pushed through the ZooKeeper config node are merged into memory at runtime (`ZkContext.java:856-906`, `DefaultConfig.java:127-135`). They are written to disk only when the JVM runs with `-Dupdate=true` (`config/PropertiesUtils.java:52-57`). Many keys are read once at class load, so a push does not affect them until restart: see the *Dyn* column in [configuration-keys.md](configuration-keys.md).
 - **[`kepler.readme`](../src/main/resources/kepler.readme):** a hand-written key catalogue. No code loads it. It was reconciled with the code on 2026-12-20 (P5 and P7): each of its 31 keys names an existing class and a field that class reads, and the values are the code defaults.
   - **Symbolic values:** some defaults are expressions, not literals, for example `threadfactory.core=max(availableProcessors * 2, 16)`.
-  - **Empty values mean "unset":** the code computes a default. `serverhost.sid` becomes a random UUID; `host.group` becomes `$USER`, or `unknow` if that is unset.
+  - **Blank entries in the catalogue stand for computed defaults. Do not copy them as blank.** An absent `serverhost.sid` becomes a random UUID, and an absent `host.group` becomes `$USER`, or `unknow` if that is unset. A key that is present but empty counts as set (`config/PropertiesUtils.java:242-244`): `serverhost.sid=` gives an empty ID, and an empty number throws.
   - **Removed:** three entries with no equivalent anywhere in the code (`acktimer.executor`, `segmentlocks.locks`, `zkroadmapimpl.ephemeral_node_prefix`).
   - **Startup file:** chosen with the JVM system property `-Dkepler.main` (default `kepler-runtime.xml`, `main/impl/Start.java:74`), not a config key.
   - **Upkeep:** the catalogue is maintained by hand. Re-check it whenever a `PropertiesUtils.get` key changes.

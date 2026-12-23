@@ -23,16 +23,18 @@ tags: [agent-engineering, context-map, kepler]
 | Architecture | Changing module boundaries, wiring or the invocation path | [architecture.md](architecture.md) (descriptive, not normative) |
 | Decisions | Significant trade-offs, and exceptions to standards | [adr/README.md](adr/README.md) |
 | Configuration keys and defaults | Reading or changing any `PropertiesUtils.get(...)` key | The code's inline defaults. [`kepler.readme`](../src/main/resources/kepler.readme) is a hand-maintained catalogue that matches the code as of 2026-12-20; see [architecture.md § Configuration model](architecture.md#configuration-model) |
+| Full key reference | Looking up a key's default, type or whether a push applies | [configuration-keys.md](configuration-keys.md), generated from the code at `ddec6bf` |
 | Spring wiring | Adding or replacing an extension point | [`kepler-server.xml`](../src/main/resources/kepler-server.xml) → [`kepler-core.xml`](../src/main/resources/kepler-core.xml) → `kepler-<area>.xml` |
 | Comment and code discrepancies | When a comment's claim matters to the change | [architecture.md § Comments that contradict the code](architecture.md#comments-that-contradict-the-code) |
 | Vocabulary | Writing comments or docs | [translation-glossary.md](translation-glossary.md) |
 | README diagrams | Changing [README.md](../README.md) figures | [`images/gen_svgs.py`](images/gen_svgs.py) generates `images/*.svg`. Edit the generator, run `python3 docs/images/gen_svgs.py docs/images` (cwd: repository root), and commit both. |
-| Dependencies and build | Identifying versions; cwd: repository root | [`pom.xml`](../pom.xml). Its lifecycle is the only command catalogue; there are no scripts or CI. |
+| Dependencies and build | Identifying versions; cwd: repository root | [`pom.xml`](../pom.xml). Its lifecycle is the only command catalogue; there are no scripts or CI. JDK support and runtime flags: [build-and-run.md](build-and-run.md). |
 | Vendored third-party code | Before editing `src/main/java/com/kepler/com/caucho/**` or `.../org/apache/**` | No owner is documented. These are repackaged forks; treat them as third-party. |
 | Tests | Any behavioural change | [testing.md](testing.md): `mvn -B verify` runs the codec and ACK-path suites. Its catalogue owns test IDs. The server pipeline and ZooKeeper registry have no tests yet (P3, partial). |
-| Requirements and tracker | Planning | **Not established** (D3) |
+| .NET port | Any work on the port | [dotnet-port/spec.md](dotnet-port/spec.md) (PRD, **awaiting sign-off**), with its [context briefing](dotnet-port/context-briefing.md), [parity matrix](dotnet-port/parity-matrix.md) and [wire contract](dotnet-port/wire-contract.md) |
+| Requirements and tracker | Planning | **Not established** (D3), except for the .NET port |
 | Commit, branch and PR conventions | Publishing | **Not established** (D3) |
-| Environment | Running the framework | A ZooKeeper ensemble is required. Configuration comes from `classpath:kepler.conf` (override with `-Dconf`), which is not shipped. **No local isolation procedure is documented.** |
+| Environment | Running the framework | A ZooKeeper ensemble is required. Configuration comes from `classpath:kepler.conf` (override with `-Dconf`), which is not shipped. [build-and-run.md](build-and-run.md#run-a-provider-and-a-consumer) runs a provider and a consumer with an in-process ZooKeeper. |
 
 ## Workflow routing (active)
 
@@ -58,8 +60,8 @@ Routing is guidance for agents. It does not authorise test execution during revi
 | Engineering standards | [standards.md](standards.md): 10 rules, each with path triggers |
 | Verification | Partial. `mvn -B verify` builds from Maven Central alone (P2, [ADR 0001](adr/0001-restore-kepler-annotation-sources.md)) and runs the codec and ACK-path suites ([testing.md](testing.md)). The server pipeline and registry are untested. |
 | Work and collaboration | **Gap** (D3) |
-| Environment | Partial: ZooKeeper and config sources are documented; there is no local stack procedure. |
-| Decisions and vocabulary | [adr/README.md](adr/README.md) (1 ADR, accepted), [translation-glossary.md](translation-glossary.md) |
+| Environment | Partial: ZooKeeper and config sources are documented, and [build-and-run.md](build-and-run.md) has a tested local procedure. |
+| Decisions and vocabulary | [adr/README.md](adr/README.md) (1 accepted, 1 proposed), [translation-glossary.md](translation-glossary.md) |
 | Workflow selection | Default routing via [AGENTS.md](../AGENTS.md) |
 
 ## Adoption record

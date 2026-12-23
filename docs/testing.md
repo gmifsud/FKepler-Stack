@@ -75,7 +75,8 @@ IDs are stable: never renumber or reuse one. To remove a test, set its row to `R
 - **Server pipeline:** `DefaultServer` (request decoding, token validation, reply on failure) has no tests. Audit issues 1 and 5 live there.
 - **ACK table race:** `DefaultConnect.AcksImpl` is a plain `HashMap` written on the event loop and read from the worker pool (audit issue 4). These tests run the real code path but cannot detect the race reliably.
 - **Unbounded frames:** the maximum frame length defaults to `Integer.MAX_VALUE` (audit issue 3). No test asserts a limit, because none exists.
-- **JDK 16+ runtime:** outside tests, a node on JDK 16+ with Jackson on the classpath fails to create `kepler.serial.generic` (`JacksonSerial.java:71`) unless the JVM is started with `--add-opens java.base/java.lang=ALL-UNNAMED`. The test profile works around this; it does not fix it.
+- **JDK 16+ runtime:** outside tests, no node starts on JDK 16+ unless the JVM has `--add-opens java.base/java.lang=ALL-UNNAMED`. The Hessian fork fails first (`StackTraceElementDeserializer.java:57`), with or without Jackson on the class path; `JacksonSerial.java:71` has the same need. Measured on JDK 17 and 21: see [build-and-run.md](build-and-run.md#runtime-flags). The test profile works around this; it does not fix it.
+- **ACK timeout fires late (defect):** `AckFuture.timeout()` marks a call as timed out only when the elapsed time is strictly greater than the timeout (`AckFuture.java:397`). When the wait ends on the exact millisecond, `waiting()` waits a second full period. In live runs on 2026-12-23, 12 of 21 timeouts took twice the configured time. Not covered by tests.
 - **ZooKeeper registry:** the in-process ZooKeeper part of P3 is not started.
 
 ## Fixed defects
