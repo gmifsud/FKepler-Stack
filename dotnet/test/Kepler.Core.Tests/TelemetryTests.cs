@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Collections.Concurrent;
+using System.ComponentModel.DataAnnotations;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using System.Globalization;
@@ -13,6 +14,7 @@ using Kepler.Registry;
 using Kepler.Serving;
 using Kepler.Telemetry;
 using Kepler.Transport;
+using Kepler.Validation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -42,7 +44,7 @@ public sealed class TelemetryTests : IAsyncDisposable
         Task<Dictionary<string, string?>> HeadersAsync();
 
         [KeplerFault(typeof(MissingException)), KeplerFault(typeof(BrokenException)), KeplerExpected(typeof(TimeoutException))]
-        Task<string> EndAsync(string how, CancellationToken cancellationToken = default);
+        Task<string> EndAsync([MinLength(1)] string how, CancellationToken cancellationToken = default);
 
         [KeplerOneWay, KeplerExpected(typeof(TimeoutException))]
         Task NoteAsync(string text);
@@ -161,6 +163,44 @@ public sealed class TelemetryTests : IAsyncDisposable
         using (CallContext.Empty.With("traceparent", "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01").With("tracestate", "of=another").Use())
         {
             Assert.Equal(new Dictionary<string, string?> { ["traceparent"] = page.Id }, await client.GetRequiredService<IProbe>().HeadersAsync());
+        }
+    }
+
+    /// <summary>A call that never leaves its caller counts too, or nobody would see why an application fails.</summary>
+    [Theory, Parity("KP-INV-15", "KP-OBS-02")]
+    [InlineData(ValidatedCalls.Made, 0)]
+    [InlineData(ValidatedCalls.Served, 1)]
+    public async Task An_invalid_call_is_measured_where_it_is_refused(ValidatedCalls calls, int served)
+    {
+        using var recorder = new TelemetryRecorder();
+        await StartAsync(kepler => kepler.Serve<IProbe, Probe>().AddValidation(calls & ValidatedCalls.Served), recorder);
+        var client = await StartAsync(kepler => kepler.AddClient<IProbe>().AddValidation(calls & ValidatedCalls.Made), recorder);
+
+        await Assert.ThrowsAsync<KeplerException>(() => client.GetRequiredService<IProbe>().EndAsync("", Cancel));
+
+        await UntilAsync(() => recorder.Of(Served).Count() == served);
+        Assert.Equal([.. Enumerable.Repeat("INVALID_ARGUMENT", served + 1)], recorder.Of(Made).Concat(recorder.Of(Served)).Select(measured => measured.Tags["error.type"]));
+    }
+
+    [Fact, Parity("KP-INV-15", "KP-OBS-02")]
+    public async Task A_call_that_is_cancelled_during_its_own_check_is_measured()
+    {
+        using var recorder = new TelemetryRecorder();
+        using var given = new CancellationTokenSource();
+        var client = await StartAsync(kepler => kepler.AddClient<IProbe>().AddValidation(ValidatedCalls.Made).Services.AddSingleton<IRequestValidator>(new Canceller(given)), recorder);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.GetRequiredService<IProbe>().EndAsync("x", given.Token));
+
+        Assert.Equal("CANCELLED", Assert.Single(recorder.Of(Made)).Tags["error.type"]);
+    }
+
+    private sealed class Canceller(CancellationTokenSource given) : IRequestValidator
+    {
+        public IReadOnlyList<Violation> Validate(Operation operation, IReadOnlyList<object?> arguments, CancellationToken cancellationToken)
+        {
+            given.Cancel();
+            cancellationToken.ThrowIfCancellationRequested();
+            return [];
         }
     }
 

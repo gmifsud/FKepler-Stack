@@ -12,7 +12,7 @@ tags: [kepler, dotnet-port, plan]
 
 # Plan: S8 generic server, validation, JSON
 
-**Status:** S8a and S8b signed off by the user on 2026-12-24, with the [decisions](#decisions) as recommended. S8a is built, and S8b is not yet. S8c (JSON) is not built, unless a node turns out to use it. What differs from the plan is noted there.
+**Status:** S8a and S8b signed off by the user on 2026-12-24, with the [decisions](#decisions) as recommended. Both are built. S8c (JSON) is not built, unless a node turns out to use it. What differs from the plan is noted there.
 
 This refines the outline slice S8 of the [PRD](spec.md#build-plan). It covers three rows of the [parity matrix](parity-matrix.md). S6 and S9 stay as they are.
 
@@ -171,6 +171,16 @@ public interface IRequestValidator
 | S8b-4 | Nested beans, list items and map values are checked, and a cycle ends | Unit |
 | S8b-5 | Invalid calls neither open a breaker nor count as failures of the instance | Unit |
 | S8b-6 | With validation off, a call allocates no more than before | `Kepler.Bench` |
+
+**What differs from the plan**
+
+- **What an argument contains is found through the contract, not through its .NET type.** So exactly those objects are checked that the codec would write.
+- **At most 50 violations are reported, and at most 3,000 bytes.** A short request can break very many rules, and neither the reply nor the log may grow with them. The check ends there. So the refusal stays below 4 KiB, from which on replies count towards the limit of the node.
+- **A validator gets a `CancellationToken`,** which the sketch above lacks. A small request can hold a million objects. The check ends with the call, and the service of a call that has ended during it does not start.
+- **The path does not show the key of a map,** only `(key)` or `(value)`. Keys are data, too.
+- **A caller that validates sees why its own validator failed.** Only a provider keeps that to its log.
+- **A refused call is measured** like any other, on the side that refuses it.
+- **S8b-6 holds.** With validation off and one caller, a call allocated 11,022 to 11,164 bytes before and 11,164 to 11,202 after. With 32, it was 10,892 to 11,021 and 11,017 to 11,023. Both builds switch between two values, so this is noise. With validation on, a million small objects take about two seconds.
 
 ## S8c: JSON, only if needed
 

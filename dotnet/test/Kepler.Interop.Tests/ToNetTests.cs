@@ -87,6 +87,16 @@ public sealed class ToNetTests(Oracle oracle)
         Assert.Equal(succeeds ? "hi" : "com.kepler.KeplerRemoteException: A credential is missing or wrong", line);
     }
 
+    [Fact, Parity("KP-INV-15")]
+    public async Task A_Java_client_learns_which_rules_its_arguments_break()
+    {
+        await using var provider = await Node.StartAsync(oracle, _root, kepler => kepler.Serve<IOracleService, OracleService>().AddValidation());
+
+        await using var client = oracle.StartClient(_root, [], "once");
+
+        Assert.Equal("com.kepler.KeplerValidateException: [value=is too short]", await client.LineAsync("ONCE ", TimeSpan.FromSeconds(60)));
+    }
+
     private Task<Node> ProviderAsync(params (string Key, string Value)[] settings) =>
         Node.StartAsync(oracle, _root, kepler => kepler.Serve<IOracleService, OracleService>(), settings);
 }

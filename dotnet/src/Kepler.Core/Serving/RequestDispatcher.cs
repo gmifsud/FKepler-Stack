@@ -105,18 +105,12 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
             {
                 await place.TurnAsync(cancelled).ConfigureAwait(false);
                 // The turn can come from a call that heard of the end before this one
-                abandoned.ThrowIfCancellationRequested();
-                if (!isOneWay)
-                {
-                    ended.ThrowIfCancellationRequested();
-                }
+                ThrowIfEnded();
             }
         }
         catch (OperationCanceledException)
         {
-            return abandoned.IsCancellationRequested ? Refuse(format, peer, head, FailureCode.Unavailable, Admission.Stopping, observed)
-                : deadline is { IsDue: true } ? Refuse(format, peer, head, FailureCode.DeadlineExceeded, TimeIsUp, observed)
-                : Refuse(format, peer, head, FailureCode.Cancelled, "The caller has gone", observed);
+            return RefuseEnded();
         }
 
         // Not before its turn, so that a call that waits holds its arguments only as they were sent
@@ -133,6 +127,35 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
         catch (RefusedCallException misfit)
         {
             return Refuse(format, peer, head, misfit.Code, misfit.Message, observed, misfit.InnerException);
+        }
+
+        if (export.Validation is { } validation)
+        {
+            string? violations;
+            try
+            {
+                violations = validation.Check(operation, arguments, cancelled);
+                // It can have taken long
+                cancelled.ThrowIfCancellationRequested();
+                ThrowIfEnded();
+            }
+            catch (OperationCanceledException) when (cancelled.IsCancellationRequested || HasEnded())
+            {
+                return RefuseEnded();
+            }
+#pragma warning disable CA1031 // Whatever a validator throws, the caller must get a reply
+            catch (Exception failure)
+#pragma warning restore CA1031
+            {
+                return Report(format, head, operation, failure, ServiceFailed, observed);
+            }
+
+            if (violations is not null)
+            {
+                observed?.Fail(FailureCode.InvalidArgument);
+                _observer.RequestRefused(peer, head, FailureCode.InvalidArgument, PeerText.Shown(violations), null);
+                return Failure(format, head, FailureCode.InvalidArgument, violations, RemoteFailure.KeplerValidateException);
+            }
         }
 
         object? result;
@@ -166,6 +189,22 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
 
         return Encode(format, maxReply, takes, output => format.WriteResult(output, head.Correlation, operation.Result, result), out var refused)
             ?? Report(format, head, operation, refused!, ResultNotSent, observed);
+
+        // The call's own token can be late: it hears of the end after others do, and of the deadline from a timer, which needs a free thread
+        bool HasEnded() => abandoned.IsCancellationRequested || (!isOneWay && (ended.IsCancellationRequested || deadline?.Left == TimeSpan.Zero));
+
+        void ThrowIfEnded()
+        {
+            if (HasEnded())
+            {
+                throw new OperationCanceledException();
+            }
+        }
+
+        Frame? RefuseEnded() =>
+            abandoned.IsCancellationRequested ? Refuse(format, peer, head, FailureCode.Unavailable, Admission.Stopping, observed)
+            : deadline is { IsDue: true } ? Refuse(format, peer, head, FailureCode.DeadlineExceeded, TimeIsUp, observed)
+            : Refuse(format, peer, head, FailureCode.Cancelled, "The caller has gone", observed);
     }
 
     /// <summary>Whether a service has failed only because its caller's time is over. That is nobody's fault here.</summary>
@@ -230,10 +269,10 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
         return Failure(format, head, FailureCode.Internal, message);
     }
 
-    private static Frame Failure(IPayloadCodec format, RequestHead head, FailureCode code, string message)
+    private static Frame Failure(IPayloadCodec format, RequestHead head, FailureCode code, string message, string javaType = RemoteFailure.KeplerRemoteException)
     {
         var output = new ArrayBufferWriter<byte>();
-        format.WriteFailure(output, head.Correlation, new RemoteFailure(RemoteFailure.KeplerRemoteException, message, code.ToWire()));
+        format.WriteFailure(output, head.Correlation, new RemoteFailure(javaType, message, code.ToWire()));
         return new Frame(format.SerialId, output.WrittenMemory);
     }
 

@@ -120,8 +120,11 @@ public sealed class TypeShape
 }
 
 /// <summary>A property of a bean or fault, and the Java field it corresponds to.</summary>
-public abstract class MemberShape(string javaName, TypeShape shape)
+public abstract class MemberShape(string name, string javaName, TypeShape shape)
 {
+    /// <summary>The name of the property.</summary>
+    public string Name { get; } = name;
+
     public string JavaName { get; } = javaName;
 
     public TypeShape Shape { get; } = shape;
@@ -132,7 +135,7 @@ public abstract class MemberShape(string javaName, TypeShape shape)
 }
 
 internal sealed class MemberShape<TOwner, TValue>(string javaName, TypeShape shape, System.Reflection.PropertyInfo property)
-    : MemberShape(javaName, shape) where TOwner : class
+    : MemberShape(property.Name, javaName, shape) where TOwner : class
 {
     private readonly Func<TOwner, TValue> _get = property.GetMethod!.CreateDelegate<Func<TOwner, TValue>>();
     private readonly Action<TOwner, TValue> _set = property.SetMethod!.CreateDelegate<Action<TOwner, TValue>>();

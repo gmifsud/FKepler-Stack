@@ -131,6 +131,8 @@ Failures before the request is decoded, and rejected or expired requests, get no
 
 `code` is new. I checked that unmodified Java decoders ignore it, on Hessian 1 and 2: the caller gets a normal `KeplerRemoteException` with the message. A declared exception that has a registered Java name is sent under that name instead.
 
+**For arguments that break a rule,** send `com.kepler.KeplerValidateException` with the same fields, and the text `[path=message][path=message]`. Path and message have at most 300 characters each, and the text ends with ` and more` if there is more to say than 3,000 bytes or 50 rules. Java clients that validate throw the same exception themselves.
+
 **To a generic call,** send `com.kepler.KeplerGenericException` instead, once the service has been found and the credentials have been checked. Refusals before that, and those of a node that is full or stopping, stay a `KeplerRemoteException`. The fields are the same. For a declared exception, there is no `code` but these, as in Java:
 
 | Field | Value |

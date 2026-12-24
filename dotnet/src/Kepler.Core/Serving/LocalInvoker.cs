@@ -5,6 +5,7 @@ using Kepler.Configuration;
 using Kepler.Messages;
 using Kepler.Routing;
 using Kepler.Telemetry;
+using Kepler.Validation;
 
 namespace Kepler.Serving;
 
@@ -79,6 +80,38 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
             admission.Leave(admission.Own, 0);
         }
 
+        // A method of its own, because a lambda in the caller would cost every call something
+        Task ValidateAsync(RequestValidation validation, CancellationToken either, CancellationToken cancelled) =>
+            Task.Run(() => Validate(validation, either, cancelled), CancellationToken.None);
+
+        void Validate(RequestValidation validation, CancellationToken either, CancellationToken cancelled)
+        {
+            string? violations;
+            try
+            {
+                violations = validation.Check(operation, invocation.Arguments, cancelled);
+                // It can have taken long
+                either.ThrowIfCancellationRequested();
+            }
+            catch (OperationCanceledException) when (either.IsCancellationRequested)
+            {
+                throw;
+            }
+#pragma warning disable CA1031 // A caller learns no more than one from elsewhere
+            catch (Exception failure)
+#pragma warning restore CA1031
+            {
+                throw Failed(failure);
+            }
+
+            if (violations is not null)
+            {
+                throw new KeplerException(FailureCode.InvalidArgument, violations) { RemoteType = RemoteFailure.KeplerValidateException };
+            }
+        }
+
+        static KeplerException Failed(Exception thrown) => new(FailureCode.Internal, RequestDispatcher.ServiceFailed) { RemoteType = RemoteFailure.KeplerRemoteException, Withheld = thrown };
+
         // Elsewhere, so that a service that blocks its thread does not keep its caller from the deadline
         async Task<object?> RunAsync(CallContext context, CancellationToken either)
         {
@@ -86,6 +119,9 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
             hasBegun = true;
             // Not left when the caller gives up, but when the service has finished
             using var held = place;
+            // Still usable after the caller has given up, unlike the other one
+            using var ended = new IsolatedCancellation(_observer, either);
+            var cancelled = ended.Token;
             try
             {
                 if (export.Limit is not null)
@@ -98,16 +134,24 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
                         cancellationToken.ThrowIfCancellationRequested();
                     }
                 }
+
+                if (export.Validation is { } validation)
+                {
+                    await ValidateAsync(validation, either, cancelled).ConfigureAwait(false);
+                    // The timer that ends the call needs a free thread, too, so it can be late
+                    if (!operation.IsOneWay && context.Deadline?.Left == TimeSpan.Zero)
+                    {
+                        throw new KeplerException(FailureCode.DeadlineExceeded, RequestDispatcher.TimeIsUp);
+                    }
+                }
             }
-            catch (Exception refusal) when (operation.IsOneWay)
+            catch (Exception refusal) when (operation.IsOneWay || refusal is KeplerException { Withheld: not null })
             {
-                // Its caller does not wait to hear of it
-                _observer.OperationFailed(operation, refusal);
+                // Its caller does not wait to hear of it, or is not told
+                _observer.OperationFailed(operation, (refusal as KeplerException)?.Withheld ?? refusal);
                 throw;
             }
 
-            using var ended = new IsolatedCancellation(_observer, either);
-            var cancelled = ended.Token;
             var run = Task.Run(
                 async () =>
                 {
@@ -147,7 +191,7 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
 
             return isDeclared
                 ? await run.ConfigureAwait(false)
-                : throw new KeplerException(FailureCode.Internal, RequestDispatcher.ServiceFailed) { RemoteType = RemoteFailure.KeplerRemoteException, Withheld = thrown };
+                : throw Failed(thrown);
         }
     }
 }

@@ -33,8 +33,11 @@ public sealed record RemoteFailure(string JavaType, string? Message, string? Cod
     /// </summary>
     public const string KeplerGenericException = "com.kepler.KeplerGenericException";
 
+    /// <summary>Tells the caller which rules its arguments break.</summary>
+    public const string KeplerValidateException = "com.kepler.KeplerValidateException";
+
     /// <summary>Whether an exception of this Java type can carry a <see cref="Code"/>. Others can have a field of that name with another meaning.</summary>
-    public static bool HasCode(string javaType) => javaType is KeplerRemoteException or KeplerGenericException;
+    public static bool HasCode(string javaType) => javaType is KeplerRemoteException or KeplerGenericException or KeplerValidateException;
 }
 
 /// <summary>

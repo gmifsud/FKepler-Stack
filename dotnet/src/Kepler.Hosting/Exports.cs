@@ -15,7 +15,7 @@ namespace Kepler.Hosting;
 internal sealed record Export(Type Interface, Type Implementation, string? Profile, IReadOnlyList<string>? Versions, IReadOnlyList<string> Aliases);
 
 /// <summary>Turns what the application has registered, and the settings, into what the core serves.</summary>
-internal sealed class Exports(IEnumerable<Export> exports, ServiceCatalogue catalogue, Settings settings, IServiceScopeFactory scopes)
+internal sealed class Exports(IEnumerable<Export> exports, ServiceCatalogue catalogue, Settings settings, IServiceScopeFactory scopes, Validations validations)
 {
     private const string NoRule = "default";
     private const string ByService = "service";
@@ -42,7 +42,7 @@ internal sealed class Exports(IEnumerable<Export> exports, ServiceCatalogue cata
     {
         var contract = catalogue.Find(ServiceCatalogue.KeyOf(export.Interface)!)!;
         var access = Access(export.Profile);
-        return KeysOf(export, contract.Key).Select(key => new ServiceExport(key, contract, ActivationOf(export.Implementation, scopes), access) { Profile = export.Profile, FollowsBudgets = settings.Get(KeplerKeys.Budget, export.Profile), Limit = LimitOf(export) });
+        return KeysOf(export, contract.Key).Select(key => new ServiceExport(key, contract, ActivationOf(export.Implementation, scopes), access) { Profile = export.Profile, FollowsBudgets = settings.Get(KeplerKeys.Budget, export.Profile), Limit = LimitOf(export), Validation = validations.For(ValidatedCalls.Served) });
     }));
 
     /// <summary>One for each name and version, as in Java.</summary>

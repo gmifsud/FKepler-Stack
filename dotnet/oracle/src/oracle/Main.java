@@ -13,6 +13,7 @@ import org.apache.zookeeper.server.ZooKeeperServer;
 import org.springframework.context.support.ClassPathXmlApplicationContext;
 
 import com.kepler.KeplerRemoteException;
+import com.kepler.KeplerValidateException;
 import com.kepler.generic.reflect.GenericService;
 import com.kepler.header.HeadersContext;
 import com.kepler.trace.Trace;
@@ -127,7 +128,7 @@ public class Main {
 		while (answer == null) {
 			try {
 				answer = service.text("hi");
-			} catch (KeplerRemoteException e) {
+			} catch (KeplerRemoteException | KeplerValidateException e) {
 				answer = e.toString();
 			} catch (Exception e) {
 				if (System.currentTimeMillis() > end) {

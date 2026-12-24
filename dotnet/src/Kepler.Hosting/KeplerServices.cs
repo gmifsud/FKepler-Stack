@@ -13,6 +13,7 @@ using Kepler.Serving;
 using Kepler.Sockets;
 using Kepler.Telemetry;
 using Kepler.Transport;
+using Kepler.Validation;
 using Kepler.ZooKeeper;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -59,6 +60,7 @@ public static class KeplerServices
         services.TryAddSingleton<InstanceTable>();
         services.TryAddSingleton<Fallbacks>();
         services.TryAddSingleton<ICallInvoker>(CreateInvoker);
+        services.TryAddSingleton<Validations>();
         services.TryAddSingleton<Exports>();
         services.TryAddSingleton(provider => provider.GetRequiredService<Exports>().Create());
         services.TryAddSingleton<IServerObserver, ServerLog>();
@@ -96,7 +98,8 @@ public static class KeplerServices
         ICallInvoker nearest = settings.Get(KeplerKeys.LocalCalls)
             ? new LocalInvoker(remote, provider.GetRequiredService<ServiceExports>(), settings, profileOf, provider.GetRequiredService<Admission>(), provider.GetRequiredService<IServerObserver>(), time, telemetry)
             : remote;
-        return new GuardedInvoker(nearest, provider.GetRequiredService<Fallbacks>().Services, settings, profileOf, time, telemetry);
+        var guarded = new GuardedInvoker(nearest, provider.GetRequiredService<Fallbacks>().Services, settings, profileOf, time, telemetry);
+        return provider.GetRequiredService<Validations>().For(ValidatedCalls.Made) is { } validation ? new ValidatingInvoker(guarded, validation, time, telemetry) : guarded;
     }
 
     private static readonly TimeSpan FirstReconnect = TimeSpan.FromMilliseconds(100);
@@ -202,6 +205,17 @@ public sealed class KeplerBuilder
         _ = KeyOf<TService>();
         Services.TryAddScoped<TImplementation>();
         Services.AddSingleton(new Export(typeof(TService), typeof(TImplementation), profile, versions, aliases ?? []));
+        return this;
+    }
+
+    /// <summary>
+    /// Checks arguments against the attributes of <see cref="System.ComponentModel.DataAnnotations"/>, on parameters and on
+    /// everything that an argument contains. Further implementations of <see cref="IRequestValidator"/> in the container run as well.
+    /// </summary>
+    public KeplerBuilder AddValidation(ValidatedCalls calls = ValidatedCalls.All)
+    {
+        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IRequestValidator, DataAnnotationsValidator>());
+        Services.AddSingleton(new ValidationScope(calls));
         return this;
     }
 

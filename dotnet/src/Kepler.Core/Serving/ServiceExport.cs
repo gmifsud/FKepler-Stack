@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Reflection;
 using Kepler.Contracts;
+using Kepler.Validation;
 
 namespace Kepler.Serving;
 
@@ -42,6 +43,9 @@ public sealed class ServiceExport
 
     /// <summary>How many calls may run and wait. Null for as many as the node allows.</summary>
     public ServiceLimit? Limit { get; init; }
+
+    /// <summary>Checks the arguments before the service sees them. Null if nobody does.</summary>
+    public RequestValidation? Validation { get; init; }
 
     private ServiceActivation Activation { get; }
 

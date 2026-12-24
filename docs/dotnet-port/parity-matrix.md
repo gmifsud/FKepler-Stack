@@ -51,7 +51,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-WIRE-01 | Length-prefixed frames | 4 bytes by default (`connection/codec/CodecHeader.java:20`) | Yes | **Keep**, 4 bytes only | S3 |
 | KP-WIRE-02 | Hessian 1 | Default serial (`serial/SerialID.java:13-20`, `serial/hessian/Hessian1Serial.java:29-35`) | Yes | **Keep** | S1 |
 | KP-WIRE-03 | Hessian 2 | By name (`serial/hessian/Hessian2Serial.java:22-24`) | No | **Keep** | S1 |
-| KP-WIRE-04 | JSON | List and set results fail in Java clients *M* (`protocol/impl/JacksonInner.java:71-75`) | No | **Fix:** read both spellings, write the one Java can read. Lists of beans or `Long` stay unreadable for Java clients *M*, so fail them clearly | S8 |
+| KP-WIRE-04 | JSON | List and set results fail in Java clients *M* (`protocol/impl/JacksonInner.java:71-75`) | No | **Fix:** read both spellings, write the one Java can read. Lists of beans or `Long` stay unreadable for Java clients *M*, so fail them clearly | — |
 | KP-WIRE-05 | Generic serial 10 | Broken | No | **Drop** | — |
 | KP-WIRE-06 | `float` parameter | Times out *M* (`serial/hessian/HessianSerial.java:392-398`) | — | **Fix:** the client sends the type name `java.lang.Float`, which Java providers accept *M*. The server accepts both names (S4) | S1 |
 | KP-WIRE-07 | `char` parameter | `NoSuchMethodException` *M* | — | **Fix** on the server (S4). Java providers still refuse it, with a clear error *M* | S1 |

@@ -98,7 +98,7 @@ Names are in domain vocabulary, and no adapter type appears in a signature.
 | `IPayloadCodec` | Driven | Scan an envelope, materialise arguments, write a message. Chosen by serial ID | Hessian |
 | `IConnectionObserver`, `IServerObserver` | Driven | Told about connections to providers, and about what goes wrong while serving | Log |
 | `ISettingsSource` (S6) | Driven | Supply validated setting changes | ZooKeeper push |
-| `IRequestValidator` (S8) | Driven | Validate arguments | DataAnnotations |
+| `IRequestValidator` | Driven | Say which rules the arguments of a call break | DataAnnotations |
 | `ICompensationStore` (S9) | Driven | Durable compensation records | File |
 
 `TimeProvider` is the clock port. It is in the base library and has a test double.
@@ -219,7 +219,7 @@ Data layer first, as you prefer. **Sign-off covers S0 to S5, S7, S8a and S8b.** 
 | S6 Configuration | Push, status and configuration nodes | A bad push changes nothing |
 | **S7** Observability. **Done** | [Plan](plan-s7-s5.md#s7-observability). Came before S5 | One trace spans Java, .NET and Java |
 | **S8a** Generic server. **Done** | [Plan](plan-s8.md#s8a-generic-server) | The generic rows of the table pass for all pairings |
-| **S8b** Validation | [Plan](plan-s8.md#s8b-validation) | Invalid arguments never leave a validating caller, and never reach a validating service |
+| **S8b** Validation. **Done** | [Plan](plan-s8.md#s8b-validation) | Invalid arguments never leave a validating caller, and never reach a validating service |
 | S8c JSON. **Not built** | [Plan](plan-s8.md#s8c-json-only-if-needed). Only if a node uses it | — |
 | S9 Patterns | Fork/join, broadcast, compete, compensation | Crash-restart test never compensates a finished call |
 

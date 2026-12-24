@@ -2,7 +2,7 @@
 
 The .NET port of the Kepler RPC stack. It joins a Kepler estate without changes to the Java nodes. The requirements and the plan are in the [PRD](../docs/dotnet-port/spec.md).
 
-**State: slices S7, S5 and S8a, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
+**State: slices S7, S5, S8a and S8b, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
 
 ## Build and test
 
@@ -212,6 +212,25 @@ Task<Receipt> PayAsync(string account, [KeplerName("class")] int category);
 | `com.kepler.generic.reflect.analyse.impl.defaultanalyser.automatic` | `true` opens all operations, apart from those with `[KeplerGeneric(false)]`. The node warns when it starts |
 | `com.kepler.generic.reflect.analyse.impl.defaultanalyser.enabled` | `false` closes all of them |
 | `com.kepler.generic.reflect.convert.impl.dateconvertor.format` | The format of a date that comes as text, in Java's notation: only `yyyy`, `MM`, `dd`, `HH`, `mm`, `ss`, `SSS`, the single letters `M`, `d`, `H`, `m` and `s`, and quoted text. The time zone is that of the node |
+
+### Validation
+
+A node can check arguments before the service sees them. It is off by default:
+
+```csharp
+builder.Services.AddKepler(kepler => kepler.AddValidation().Serve<IOrderService, OrderService>());
+
+Task<Receipt> PayAsync([Required] Order? order, [Range(1, 100)] int parts);
+```
+
+- **It covers the calls that a node answers and those that it makes.** `AddValidation(ValidatedCalls.Served)` or `Made` chooses one. An invalid call that a node makes never leaves it. It is not repeated, and the breaker does not count it. A [fallback](#when-a-provider-fails) belongs to the calls that a node makes: with `Served` alone, it gets unchecked arguments.
+- **The rules are the attributes of .NET's DataAnnotations,** on parameters and on properties, and `IValidatableObject`. .NET itself looks at one object only. Here, everything that an argument contains is checked, each object once. That follows the contract, as the codec does. Only in a call within the node can an `object` be something else, such as an array of a type that no contract has. Then nobody looks into it.
+- **A property with `[KeplerIgnore]` is checked, too.** It never arrives, so `[Required]` on it makes a provider refuse every call.
+- **Your own rules** are implementations of `IRequestValidator` in the container. They run as well, once `AddValidation` is there. All of them must leave the arguments as they are, and one that can take long must follow its `CancellationToken`.
+- **The call fails with `INVALID_ARGUMENT`,** in Java as a `KeplerValidateException`. The message is `[order.lines[2].amount=...][parts=...]`, with at most 50 rules and 3,000 bytes. If there are more, it ends with ` and more`. **The caller sees the text of the attribute,** so it must not hold a secret. Kepler adds neither the value nor the key of a map.
+- **A validator that throws** fails the call with `INTERNAL`. The log of a provider has the reason. A node that checks its own call gets it as the inner exception.
+- **It takes time for each object,** about two microseconds for a small one. A request of 1 MB can hold a million. The check ends when the call does, and a service whose call has ended by then does not start. A node checks its own calls before their time begins to run.
+- **An argument that is a sequence,** such as a LINQ query, is read once more. One that can be read only once would arrive empty.
 
 ### Who may call
 

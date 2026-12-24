@@ -43,8 +43,8 @@ public sealed class Operation
 
     public bool IsOneWay { get; internal init; }
 
-    /// <summary>The Java names of <see cref="Parameters"/>. Only generic calls use them.</summary>
-    internal IReadOnlyList<string> ParameterNames { get; init; } = [];
+    /// <summary>The Java names of <see cref="Parameters"/>. Only generic calls and messages use them. Empty without a contract.</summary>
+    public IReadOnlyList<string> ParameterNames { get; internal init; } = [];
 
     /// <summary>What <see cref="KeplerGenericAttribute"/> says. Null without one.</summary>
     internal bool? AcceptsGenericCalls { get; init; }

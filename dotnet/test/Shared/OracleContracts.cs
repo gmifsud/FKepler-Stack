@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 
@@ -7,7 +8,8 @@ namespace Kepler.Testing;
 [KeplerService("oracle.OracleService", Version = "1.2.3", Catalog = "cat")]
 public interface IOracleService
 {
-    Task<string?> TextAsync(string? value, CancellationToken cancellationToken = default);
+    /// <summary>The attribute matters only to a node that validates.</summary>
+    Task<string?> TextAsync([MinLength(3, ErrorMessage = "is too short")] string? value, CancellationToken cancellationToken = default);
 
     Task<int> AddAsync(int a, int b);
 
