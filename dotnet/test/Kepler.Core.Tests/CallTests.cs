@@ -815,7 +815,7 @@ public sealed class CallTests : IAsyncDisposable
         Func<string?, Task<FakeReply?>> answer = _ => new TaskCompletionSource<FakeReply?>().Task;
         Provide("h1", (_, text) => answer(text));
         Know("h1");
-        var shop = Client(("com.kepler.ack.impl.acktimeoutimpl.demotion", "1"), ("com.kepler.ack.impl.ackfuture.timeout", "300"));
+        var shop = Client(("com.kepler.ack.impl.acktimeoutimpl.demotion", "1"), ("com.kepler.ack.impl.ackfuture.timeout", "1000"));
         await Assert.ThrowsAsync<KeplerException>(() => shop.EchoAsync("x", Cancel));
         Assert.Equal([("h1", true)], _suspensions);
         answer = _ => Failure(FailureCode.Unavailable);
