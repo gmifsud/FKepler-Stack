@@ -20,10 +20,10 @@ public sealed class KeplerTypeAttribute(string name) : Attribute
 }
 
 /// <summary>
-/// Overrides the Java name of a method, property or enum member. By default a method loses its <c>Async</c> suffix,
-/// and methods and properties start in lower case. Enum members keep their name.
+/// Overrides the Java name of a method, parameter, property or enum member. By default a method loses its <c>Async</c> suffix,
+/// and methods and properties start in lower case. Parameters and enum members keep their name.
 /// </summary>
-[AttributeUsage(AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Field)]
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Parameter | AttributeTargets.Property | AttributeTargets.Field)]
 public sealed class KeplerNameAttribute(string name) : Attribute
 {
     public string Name { get; } = name;
@@ -58,6 +58,17 @@ public sealed class KeplerIdempotentAttribute : Attribute;
 /// </summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class KeplerOneWayAttribute : Attribute;
+
+/// <summary>
+/// Lets callers without the contract call the operation. They can find it by the names of its parameters, so to rename one
+/// breaks them.
+/// </summary>
+/// <param name="isOpen">False to refuse them, even if <c>com.kepler.generic.reflect.analyse.impl.defaultanalyser.automatic</c> opens all operations.</param>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class KeplerGenericAttribute(bool isOpen = true) : Attribute
+{
+    public bool IsOpen { get; } = isOpen;
+}
 
 /// <summary>
 /// Marks a failure as an ordinary outcome: it does not count as an error, and is logged for debugging only. Its caller sees no

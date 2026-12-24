@@ -58,7 +58,7 @@ public sealed class HessianCodec(HessianVersion version, TypeCatalogue types) : 
             reader.Skip();
         }
 
-        var values = new ValueReader(reader, types);
+        var values = new ValueReader(reader, types, unknownAsMaps: parameters.Contains(types.Untyped));
         var arguments = new object?[parameters.Count];
         for (var index = 0; index < arguments.Length; index++)
         {
@@ -120,7 +120,7 @@ public sealed class HessianCodec(HessianVersion version, TypeCatalogue types) : 
     {
         var reader = HessianReader.Create(version, payload, keepValues: true);
         Expect(reader, succeeded: true);
-        return result is null ? null : new ValueReader(reader, types, unknownAsMaps: result == types.GenericResult).Read(result);
+        return result is null ? null : new ValueReader(reader, types, unknownAsMaps: result == types.Untyped).Read(result);
     });
 
     public RemoteFailure ReadFailure(ReadOnlyMemory<byte> payload, IReadOnlyList<TypeShape> faults) => Guard(() =>

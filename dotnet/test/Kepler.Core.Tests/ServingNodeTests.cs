@@ -618,15 +618,29 @@ public sealed class ServingNodeTests : IAsyncDisposable
         Assert.Equal("secret", Assert.Single(node.Get<Failures>().Seen).Message);
     }
 
-    /// <summary>It has no contract that the service would know, so it goes the way of all generic calls. S8 will answer them.</summary>
-    [Fact, Parity("KP-INV-05")]
+    /// <summary>It has no contract that the service would know, so it goes the way of all generic calls.</summary>
+    [Fact, Parity("KP-INV-05", "KP-INV-10")]
     public async Task A_generic_call_does_not_stay_local()
     {
-        var node = await StartAsync(kepler => kepler.Serve<IGreeter, Greeter>().AddGenericClient(Key));
+        var node = await StartAsync(kepler => kepler.Serve<IGreeter, Greeter>().AddGenericClient(Key), (KeplerKeys.GenericAutomatic.Name, "true"));
 
-        var failure = await Assert.ThrowsAsync<KeplerException>(() => node.Get<GenericClient>().InvokeAsync(Key, "greet", ["java.lang.String"], ["x"], Cancel));
+        var signed = await node.Get<GenericClient>().InvokeAsync(Key, "sign", new Dictionary<string, object?> { ["text"] = "x" }, Cancel);
 
-        Assert.Equal(FailureCode.InvalidArgument, failure.Code);
+        Assert.Equal("signed", Assert.IsType<Card>(signed).Text);
+    }
+
+    [Theory, Parity("KP-INV-10")]
+    [InlineData("true", "true", true)]
+    [InlineData("false", "true", false)]
+    [InlineData("true", "false", false)]
+    public async Task A_node_whose_operations_are_all_open_says_so(string enabled, string automatic, bool says)
+    {
+        var journal = new Written();
+        var node = await StartAsync(kepler => kepler.Serve<IGreeter, Greeter>().AddGenericClient(Key).Services.AddLogging(logging => logging.AddProvider(journal)), (KeplerKeys.GenericEnabled.Name, enabled), (KeplerKeys.GenericAutomatic.Name, automatic));
+
+        Assert.Equal(says, journal.Texts.Any(text => text.Contains(KeplerKeys.GenericAutomatic.Name, StringComparison.Ordinal)));
+        var call = node.Get<GenericClient>().InvokeAsync(Key, "greet", ["java.lang.String"], ["x"], Cancel);
+        Assert.Equal(says ? null : FailureCode.PermissionDenied, (await Record.ExceptionAsync(() => call) as KeplerException)?.Code);
     }
 
     [Theory, Parity("KP-INV-05")]
@@ -929,9 +943,15 @@ public sealed class ServingNodeTests : IAsyncDisposable
         private int _isDisposed;
     }
 
-    private sealed class Written : ILogger<ServerLog>
+    private sealed class Written : ILogger<ServerLog>, ILoggerProvider
     {
-        public List<string> Texts { get; } = [];
+        public ConcurrentQueue<string> Texts { get; } = new();
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public void Dispose()
+        {
+        }
 
         public IDisposable? BeginScope<TState>(TState state)
             where TState : notnull => null;
@@ -939,7 +959,7 @@ public sealed class ServingNodeTests : IAsyncDisposable
         public bool IsEnabled(LogLevel logLevel) => true;
 
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-            Texts.Add($"{formatter(state, exception)} {exception}");
+            Texts.Enqueue($"{formatter(state, exception)} {exception}");
     }
 
     private sealed class Failures : IServerObserver

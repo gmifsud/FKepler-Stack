@@ -6,6 +6,12 @@ namespace Kepler.Hessian;
 
 internal sealed class Hessian2Reader(ReadOnlyMemory<byte> payload, bool keepValues) : HessianReader(payload, keepValues)
 {
+    /// <summary>
+    /// Every object repeats the names of its class with a byte or two, and each time they are hashed, and written again if the
+    /// object ends up as a map of its fields.
+    /// </summary>
+    private const int MaxName = 256;
+
     private readonly List<(string TypeName, int FieldCount, string[] Fields)> _definitions = [];
     private readonly List<string> _types = [];
 
@@ -152,7 +158,7 @@ internal sealed class Hessian2Reader(ReadOnlyMemory<byte> payload, bool keepValu
     {
         var name = new StringBuilder();
         ReadText(ReadByte(), name);
-        return name.ToString();
+        return name.Length <= MaxName ? name.ToString() : throw new PayloadException($"A name of {name.Length} characters");
     }
 
     private int ReadInt() => ReadInt(ReadByte());

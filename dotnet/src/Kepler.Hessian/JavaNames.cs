@@ -31,6 +31,11 @@ internal static class JavaNames
     public const string MessageField = "detailMessage";
     public const string CodeField = "code";
     public const string StackTraceField = "stackTrace";
+
+    // Of KeplerGenericException
+    public const string ClassesField = "classes";
+    public const string FieldsField = "fields";
+
     public const string SignField = "signum";
     public const string MagnitudeField = "mag";
 

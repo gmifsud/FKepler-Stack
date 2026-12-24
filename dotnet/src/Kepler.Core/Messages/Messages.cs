@@ -26,6 +26,15 @@ public sealed record RemoteFailure(string JavaType, string? Message, string? Cod
 {
     /// <summary>The exception that carries a failure the operation does not declare.</summary>
     public const string KeplerRemoteException = "com.kepler.KeplerRemoteException";
+
+    /// <summary>
+    /// Carries any failure of a generic call, whose caller has no other classes. With a <see cref="Fault"/>, it also names the
+    /// types of that exception and holds its fields.
+    /// </summary>
+    public const string KeplerGenericException = "com.kepler.KeplerGenericException";
+
+    /// <summary>Whether an exception of this Java type can carry a <see cref="Code"/>. Others can have a field of that name with another meaning.</summary>
+    public static bool HasCode(string javaType) => javaType is KeplerRemoteException or KeplerGenericException;
 }
 
 /// <summary>

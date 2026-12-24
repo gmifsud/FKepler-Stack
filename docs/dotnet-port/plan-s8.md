@@ -1,7 +1,8 @@
 ---
 title: "Plan: S8 generic server, validation, JSON"
 type: plan
-status: proposed
+status: accepted (S8a, S8b)
+accepted: 2026-12-24
 date: 2026-12-23
 baseline: 6e274f2
 prd: dotnet-port/spec
@@ -11,7 +12,7 @@ tags: [kepler, dotnet-port, plan]
 
 # Plan: S8 generic server, validation, JSON
 
-**Status:** proposed. Nothing is built. It waits for your sign-off and the [decisions](#decisions).
+**Status:** S8a and S8b signed off by the user on 2026-12-24, with the [decisions](#decisions) as recommended. S8a is built, and S8b is not yet. S8c (JSON) is not built, unless a node turns out to use it. What differs from the plan is noted there.
 
 This refines the outline slice S8 of the [PRD](spec.md#build-plan). It covers three rows of the [parity matrix](parity-matrix.md). S6 and S9 stay as they are.
 
@@ -21,7 +22,7 @@ This refines the outline slice S8 of the [PRD](spec.md#build-plan). It covers th
 
 | Slice | Delivers | Row | Exit test |
 |---|---|---|---|
-| **S8a** Generic server | Callers without a contract can call a .NET provider | INV-10 | The two open rows of the expected-results table (`generic-array`, `generic-map`) pass from Java and from .NET |
+| **S8a** Generic server. **Built** | Callers without a contract can call a .NET provider | INV-10 | The two open rows of the expected-results table (`generic-array`, `generic-map`) pass from Java and from .NET |
 | **S8b** Validation | A validator port, and an adapter for DataAnnotations | INV-15 | Invalid arguments never leave a validating caller, and never reach a validating service |
 | **S8c** JSON, *only if D10 says so* | A .NET provider answers Java callers that send JSON | WIRE-04 | A Java client set to `jackson` matches the table, apart from the cases that Java itself cannot do |
 
@@ -114,6 +115,21 @@ Everything else fails with `INVALID_ARGUMENT`, and names the argument and the fi
 | S8a-6 | Every generic request gets exactly one reply, with queues, budgets and a stop at any moment | S5c's property test, extended |
 | S8a-7 | An undeclared exception of the service does not reach the caller, neither its type nor its text | Unit |
 | S8a-8 | Ordinary calls cost no more than before | `Kepler.Bench`, against `6e274f2` |
+
+**What differs from the plan**
+
+- **Without types, Java's choice really does depend on the JVM.** The same call ran the `String` overload on JDK 8 and the `Integer` one on JDK 17. A name that two overloads share gives the same lottery. .NET refuses both.
+- **A generic call always gets a reply, a one-way operation included.** Its caller has no contract that would tell it not to wait. So its time is limited, too.
+- **The refusals have codes of their own:** `PERMISSION_DENIED` for a closed operation, `NOT_FOUND` if no operation fits, and `INVALID_ARGUMENT` for the values.
+- **The converter has two limits of its own,** both as for reading: a depth of 128, and a million objects. A reference can lead deeper than the request itself nests, and one value can be wanted as several types.
+- **A `BigInteger` of more than 32 bytes does not become text.** Many can share their digits on the wire, but each would get its own copy as text.
+- **An explicit null leaves a field as it is,** as in Java. So S8a-4 does not hold for a null in a field with another default.
+- **Wrong types are ignored if there is only one operation to choose from,** as for ordinary calls. The values must fit all the same. Java refuses.
+- **Keys that a peer chooses the class of are compared by reference.** Any registered class can arrive in a generic call. A record that contains itself never finishes its own `GetHashCode`, which would end the process. This now also holds where a contract declares `object` as the key of a map or the item of a set.
+- **A class or field name has at most 256 characters** on Hessian 2. An object repeats it with two bytes, and it is hashed each time. That was open to ordinary calls, too.
+- **A reply is given up as soon as it is larger than a frame.** It used to be written to the end first, and a short request can ask for a very long one: a reference, or the name of a field, costs the request next to nothing. That was open to ordinary calls, too.
+- **S8a-8 holds.** With one caller, a call allocated 11,025 to 11,174 bytes before and 11,158 to 11,202 after. With 32, it was 10,897 to 11,035 and 10,894 to 11,034. The throughput differs by less than the runs among themselves.
+- **The measured table is a test now:** `dotnet/oracle/generic.tsv`, with a column for Java and one for .NET.
 
 ## S8b: Validation
 
@@ -224,6 +240,6 @@ Failures before the operation is looked up, such as a missing credential, stay `
 
 | Item | State |
 |---|---|
-| S8a, S8b | Waiting for your sign-off |
-| S8c | Waiting for D10 |
-| D11 to D13 | Waiting. Recommended as above |
+| S8a, S8b | Signed off, 2026-12-24 |
+| S8c | Not built (D10) |
+| D10 to D13 | Accepted as recommended, 2026-12-24 |

@@ -43,6 +43,12 @@ public sealed class Operation
 
     public bool IsOneWay { get; internal init; }
 
+    /// <summary>The Java names of <see cref="Parameters"/>. Only generic calls use them.</summary>
+    internal IReadOnlyList<string> ParameterNames { get; init; } = [];
+
+    /// <summary>What <see cref="KeplerGenericAttribute"/> says. Null without one.</summary>
+    internal bool? AcceptsGenericCalls { get; init; }
+
     internal IReadOnlyList<Type> ExpectedFailures { get; init; } = [];
 
     /// <summary>Whether a failure is marked as an ordinary outcome, with <see cref="KeplerExpectedAttribute"/>.</summary>
@@ -146,6 +152,12 @@ public sealed class ServiceCatalogue
         }
 
         var shapes = parameters.Select(parameter => types.Add(parameter.ParameterType, $"parameter {parameter.Name} of {place}")).ToList();
+        var names = parameters.Select(parameter => parameter.GetCustomAttribute<KeplerNameAttribute>()?.Name ?? parameter.Name!).ToList();
+        if (names.Distinct().Count() != names.Count)
+        {
+            problems.Add($"{place} has two parameters with the same Java name");
+        }
+
         var result = resultType is null ? null : types.Add(resultType, $"the result of {place}");
         var faults = new List<TypeShape?>();
         foreach (var fault in method.GetCustomAttributes<KeplerFaultAttribute>().Select(attribute => attribute.Fault))
@@ -177,6 +189,8 @@ public sealed class ServiceCatalogue
             {
                 IsIdempotent = method.IsDefined(typeof(KeplerIdempotentAttribute)),
                 IsOneWay = isOneWay,
+                ParameterNames = names,
+                AcceptsGenericCalls = method.GetCustomAttribute<KeplerGenericAttribute>()?.IsOpen,
                 ExpectedFailures = expected ?? [],
             };
     }

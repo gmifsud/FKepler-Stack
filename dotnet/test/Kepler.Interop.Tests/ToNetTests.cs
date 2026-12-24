@@ -22,6 +22,19 @@ public sealed class ToNetTests(Oracle oracle)
         ExpectedResults.Match("java-net", 2, results[1]);
     }
 
+    [Fact, Parity("KP-INV-10", "KP-SRV-02")]
+    public async Task Generic_calls_from_an_unmodified_Java_client_match_the_expected_results()
+    {
+        await using var provider = await ProviderAsync((JavaToJavaTests.Automatic, "true"));
+
+        var results = await Task.WhenAll(
+            oracle.ClientAsync(_root, [("com.kepler.serial.serialid.serial", "default")], "generics"),
+            oracle.ClientAsync(_root, [("com.kepler.serial.serialid.serial", "hessian2")], "generics"));
+
+        ExpectedResults.Match("java-net", 1, results[0], "generic.tsv");
+        ExpectedResults.Match("java-net", 2, results[1], "generic.tsv");
+    }
+
     [Theory, Parity("KP-SRV-01", "KP-SRV-02", "KP-INV-01")]
     [InlineData(1, "default")]
     [InlineData(2, "hessian2")]

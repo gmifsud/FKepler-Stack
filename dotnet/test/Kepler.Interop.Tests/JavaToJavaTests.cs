@@ -16,4 +16,22 @@ public class JavaToJavaTests(Oracle oracle)
         ExpectedResults.Match("java-java", 1, results[0]);
         ExpectedResults.Match("java-java", 2, results[1]);
     }
+
+    /// <summary>What Java makes of values without types. The .NET provider deliberately differs in some lines.</summary>
+    [Fact]
+    public async Task Java_matches_the_expected_results_of_generic_calls()
+    {
+        var root = $"/generic{Guid.NewGuid():N}";
+        await using var provider = await oracle.ProviderAsync(root, (Automatic, "true"));
+
+        var results = await Task.WhenAll(
+            oracle.ClientAsync(root, [("com.kepler.serial.serialid.serial", "default")], "generics"),
+            oracle.ClientAsync(root, [("com.kepler.serial.serialid.serial", "hessian2")], "generics"));
+
+        ExpectedResults.Match("java-java", 1, results[0], "generic.tsv");
+        ExpectedResults.Match("java-java", 2, results[1], "generic.tsv");
+    }
+
+    /// <summary>Opens every operation to generic calls.</summary>
+    internal const string Automatic = "com.kepler.generic.reflect.analyse.impl.defaultanalyser.automatic";
 }

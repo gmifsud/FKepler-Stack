@@ -10,8 +10,9 @@ namespace Kepler.Serving;
 
 /// <summary>Answers one request: checks the caller, finds the operation, creates the arguments, runs it, and writes the reply.</summary>
 /// <param name="codec">Finds the format of a frame, or throws <see cref="PayloadException"/>.</param>
+/// <param name="generic">Finds the operation of a call that comes without a contract.</param>
 /// <param name="sid">The name of this node in the registry.</param>
-public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue types, Func<byte, IPayloadCodec> codec, IServerObserver observer, TimeProvider time, NodeTelemetry telemetry, string sid)
+public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue types, Func<byte, IPayloadCodec> codec, GenericCalls generic, IServerObserver observer, TimeProvider time, NodeTelemetry telemetry, string sid)
 {
     internal const string ServiceFailed = "The service failed";
     internal const string TimeIsUp = "The time for the call is up";
@@ -21,16 +22,18 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
     private readonly GuardedObserver _observer = new(observer);
 
     /// <returns>The reply. Null if the request does not say which call it belongs to, so that no reply is possible.</returns>
+    /// <param name="maxReply">The most bytes that a reply can have.</param>
     /// <param name="takes">Whether there is room for a reply of so many bytes. Asked once at most, for a result or a declared exception.</param>
     /// <param name="ended">Nobody waits for the result any more. One-way calls go on all the same: nobody ever waits for them.</param>
     /// <param name="abandoned">The node cannot wait for any call any longer.</param>
-    public async Task<Frame?> DispatchAsync(Frame frame, string peer, Func<int, bool> takes, CancellationToken ended, CancellationToken abandoned)
+    public async Task<Frame?> DispatchAsync(Frame frame, string peer, int maxReply, Func<int, bool> takes, CancellationToken ended, CancellationToken abandoned)
     {
-        if (Scan(frame, peer) is not var (format, request))
+        if (Scan(frame, peer) is not var (scanned, request))
         {
             return null;
         }
 
+        IPayloadCodec format = scanned;
         var head = request.Head;
         var export = exports.Find(head.Service);
         using var observed = telemetry.Receive(head, export?.FullNameOf(head.Operation), time);
@@ -42,6 +45,12 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
         if (export.Access.Check(peer, head.Headers) is { } denied)
         {
             return Refuse(format, peer, head, denied, denied == FailureCode.Unauthenticated ? "A credential is missing or wrong" : "The caller is not allowed to use this service", observed);
+        }
+
+        var isGeneric = GenericCalls.Is(head);
+        if (isGeneric)
+        {
+            format = new GenericReplies(format);
         }
 
         var deadline = export.FollowsBudgets ? Budget.From(head.Headers, sid, time) : null;
@@ -58,8 +67,14 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
             return Refuse(format, peer, head, FailureCode.DeadlineExceeded, "The deadline of the call had passed when it arrived", observed);
         }
 
-        var found = Overloads.Find(export.Contract, types, head.Operation, request.ArgumentTypes);
-        if (found is not [var operation])
+        // Which operation a generic call wants is known only once its arguments are read
+        if (isGeneric && generic.Refuse(export.Contract, head) is { } refusal)
+        {
+            return Refuse(format, peer, head, refusal.Code, refusal.Message, observed);
+        }
+
+        var found = isGeneric ? [] : Overloads.Find(export.Contract, types, head.Operation, request.ArgumentTypes);
+        if (!isGeneric && found.Count != 1)
         {
             var signature = PeerText.Shown($"{head.Service}.{head.Operation}({string.Join(", ", request.ArgumentTypes)})");
             return found.Count == 0
@@ -67,14 +82,16 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
                 : Refuse(format, peer, head, FailureCode.InvalidArgument, $"{signature} fits more than one operation", observed);
         }
 
-        // Nobody waits for a one-way call, so its time is not limited
-        if (operation.IsOneWay)
+        // Nobody waits for a one-way call, so its time is not limited. A generic caller has no contract that tells it not to wait
+        var declared = isGeneric ? null : found[0];
+        var isOneWay = declared is { IsOneWay: true };
+        if (isOneWay)
         {
             deadline = null;
         }
 
         // One for each call: what a service does when it is cancelled must hold up neither whoever cancels nor other calls
-        using var ending = new IsolatedCancellation(_observer, operation.IsOneWay ? abandoned : ended, deadline);
+        using var ending = new IsolatedCancellation(_observer, isOneWay ? abandoned : ended, deadline);
         var cancelled = ending.Token;
         using var place = export.Limit?.TryJoin();
         if (export.Limit is not null && place is null)
@@ -89,7 +106,7 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
                 await place.TurnAsync(cancelled).ConfigureAwait(false);
                 // The turn can come from a call that heard of the end before this one
                 abandoned.ThrowIfCancellationRequested();
-                if (!operation.IsOneWay)
+                if (!isOneWay)
                 {
                     ended.ThrowIfCancellationRequested();
                 }
@@ -103,14 +120,19 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
         }
 
         // Not before its turn, so that a call that waits holds its arguments only as they were sent
+        Operation operation;
         object?[] arguments;
         try
         {
-            arguments = format.ReadArguments(frame.Payload, operation.Parameters);
+            (operation, arguments) = declared is null ? generic.Read(format, frame.Payload, export.Contract, head) : (declared, format.ReadArguments(frame.Payload, declared.Parameters));
         }
         catch (PayloadException failure)
         {
-            return Refuse(format, peer, head, FailureCode.InvalidArgument, $"The arguments of {operation} cannot be read", observed, failure);
+            return Refuse(format, peer, head, FailureCode.InvalidArgument, $"The arguments of {declared?.ToString() ?? PeerText.Shown($"{head.Service}.{head.Operation}")} cannot be read", observed, failure);
+        }
+        catch (RefusedCallException misfit)
+        {
+            return Refuse(format, peer, head, misfit.Code, misfit.Message, observed, misfit.InnerException);
         }
 
         object? result;
@@ -133,16 +155,16 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
             }
 
             // The service did as it was told. Of a one-way call that is lost, nobody else would hear
-            if (failure is OperationCanceledException && cancelled.IsCancellationRequested && !operation.IsOneWay)
+            if (failure is OperationCanceledException && cancelled.IsCancellationRequested && !isOneWay)
             {
                 observed?.Fail(FailureCode.Cancelled);
                 return Failure(format, head, FailureCode.Internal, ServiceFailed);
             }
 
-            return Fail(format, head, operation, failure, takes, observed);
+            return Fail(format, head, operation, failure, maxReply, takes, observed);
         }
 
-        return Encode(format, takes, output => format.WriteResult(output, head.Correlation, operation.Result, result), out var refused)
+        return Encode(format, maxReply, takes, output => format.WriteResult(output, head.Correlation, operation.Result, result), out var refused)
             ?? Report(format, head, operation, refused!, ResultNotSent, observed);
     }
 
@@ -187,12 +209,13 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
         return Failure(format, head, code, reason);
     }
 
-    private Frame Fail(IPayloadCodec format, RequestHead head, Operation operation, Exception failure, Func<int, bool> takes, ObservedCall? observed)
+    private Frame Fail(IPayloadCodec format, RequestHead head, Operation operation, Exception failure, int maxReply, Func<int, bool> takes, ObservedCall? observed)
     {
         if (operation.Faults.FirstOrDefault(fault => fault.Type.IsInstanceOfType(failure)) is { } fault)
         {
             observed?.Fail(failure, operation);
-            return Encode(format, takes, output => format.WriteFailure(output, head.Correlation, new RemoteFailure(fault.JavaName, failure.Message, Fault: failure)), out var refused)
+            var sent = new RemoteFailure((types.FindNearest(failure.GetType()) ?? fault).JavaName, failure.Message, Fault: failure);
+            return Encode(format, maxReply, takes, output => format.WriteFailure(output, head.Correlation, sent), out var refused)
                 ?? Report(format, head, operation, new AggregateException(failure, refused!), ServiceFailed, observed);
         }
 
@@ -215,9 +238,9 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
     }
 
     /// <returns>Null if it cannot be written or there is no room for it. What was written until then is dropped with its buffer.</returns>
-    private static Frame? Encode(IPayloadCodec format, Func<int, bool> takes, Action<IBufferWriter<byte>> write, out Exception? refused)
+    private static Frame? Encode(IPayloadCodec format, int maxReply, Func<int, bool> takes, Action<IBufferWriter<byte>> write, out Exception? refused)
     {
-        var output = new ArrayBufferWriter<byte>();
+        var output = new ReplyBuffer(maxReply);
         try
         {
             write(output);
@@ -230,5 +253,30 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
 
         refused = takes(output.WrittenCount) ? null : new PayloadException($"There is no room for a reply of {output.WrittenCount} bytes");
         return refused is null ? new Frame(format.SerialId, output.WrittenMemory) : null;
+    }
+
+    /// <summary>Ends early, because what takes a few bytes in a request can take many in the reply: a reference, or the name of a field.</summary>
+    private sealed class ReplyBuffer(int max) : IBufferWriter<byte>
+    {
+        private readonly ArrayBufferWriter<byte> _bytes = new();
+
+        public int WrittenCount => _bytes.WrittenCount;
+
+        public ReadOnlyMemory<byte> WrittenMemory => _bytes.WrittenMemory;
+
+        public void Advance(int count)
+        {
+            if (count > max - WrittenCount)
+            {
+                throw new PayloadException($"A reply cannot have more than {max} bytes");
+            }
+
+            _bytes.Advance(count);
+        }
+
+        // A size hint is the most that may follow, not what will
+        public Memory<byte> GetMemory(int sizeHint = 0) => _bytes.GetMemory(sizeHint);
+
+        public Span<byte> GetSpan(int sizeHint = 0) => _bytes.GetSpan(sizeHint);
     }
 }

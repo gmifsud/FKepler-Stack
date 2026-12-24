@@ -87,6 +87,12 @@ public interface IOracleService
     Task<string> DeclaredWithCauseAsync(string message);
 
     Task<string> SlowAsync(int milliseconds, CancellationToken cancellationToken = default);
+
+    [KeplerGeneric]
+    Task<string> GenericAsync(string a, int b);
+
+    [KeplerGeneric]
+    Task<Order> GenericSampleAsync();
 }
 
 [KeplerType("oracle.Order$State")]

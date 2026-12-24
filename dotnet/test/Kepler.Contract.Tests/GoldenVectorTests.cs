@@ -1,4 +1,5 @@
 using System.Buffers;
+using Kepler.Calls;
 using Kepler.Contracts;
 using Kepler.Hessian;
 using Kepler.Messages;
@@ -12,7 +13,7 @@ public class GoldenVectorTests
         .Where(line => !line.StartsWith('#') && line.Length > 0).Select(line => line.Split('\t'))
         .ToDictionary(cells => cells[0], cells => Convert.FromHexString(cells[2]));
 
-    private static readonly TypeCatalogue Types = new ServiceCatalogue([typeof(IOracleService)]).Types;
+    private static readonly TypeCatalogue Types = new ServiceCatalogue([typeof(IOracleService)], GenericClient.WireTypes).Types;
 
     private const string OrderText = "Order(Id=42:Int64, Total=19.90m, State=Paid:OrderState, When=1766448000000ms, Lines=[\"a\", \"b\"], Quantities={\"a\"=2:Int32})";
 
@@ -45,11 +46,11 @@ public class GoldenVectorTests
         Assert.Equal(4, scanned.Head.Correlation.Length);
     }
 
-    /// <summary>The generic calls have no .NET types until S8, but the scan must already pass over them.</summary>
+    /// <summary>Java declares the same type for both forms.</summary>
     [Theory, Parity("KP-WIRE-02", "KP-WIRE-03")]
     [InlineData("H1-REQ-GENERIC-ARRAY", "com.kepler.generic.reflect.impl.DelegateArgs")]
     [InlineData("H1-REQ-GENERIC-MAP", "com.kepler.generic.reflect.impl.DelegateArgs")]
-    public void Scans_a_generic_request(string id, string type)
+    public void Reads_a_generic_request(string id, string type)
     {
         var (codec, payload) = Open(id);
 
@@ -57,6 +58,7 @@ public class GoldenVectorTests
 
         Assert.Equal([type], scanned.ArgumentTypes);
         Assert.Equal("generic_reflect", scanned.Head.Headers["com.kepler.generic.reflect.impl.defaultdelegate.delegate"]);
+        Assert.Contains(Assert.Single(codec.ReadArguments(payload, [Types.Untyped]))!.GetType(), GenericClient.WireTypes);
     }
 
     [Fact, Parity("KP-WIRE-02")]

@@ -418,7 +418,7 @@ public abstract class HessianCodecTests(HessianVersion version)
         var output = new ArrayBufferWriter<byte>();
         new HessianCodec(version, other.Types).WriteResult(output, Head.Correlation, other.Types.Shape(typeof(object)), new Parcel { Label = "out", Content = new List<object?> { inner, new Dog { Name = "Rex" } } });
 
-        var fields = Assert.IsAssignableFrom<IDictionary<object, object?>>(Codec.ReadResult(output.WrittenMemory, Types.GenericResult));
+        var fields = Assert.IsAssignableFrom<IDictionary<object, object?>>(Codec.ReadResult(output.WrittenMemory, Types.Untyped));
 
         Assert.Equal("out", fields["label"]);
         var items = Assert.IsAssignableFrom<IEnumerable<object?>>(fields["content"]).ToList();
@@ -441,7 +441,7 @@ public abstract class HessianCodecTests(HessianVersion version)
         // The result comes last, and null is one byte
         byte[] payload = [.. output.WrittenSpan[..^1], .. map];
 
-        var result = Assert.IsAssignableFrom<IDictionary<object, object?>>(Codec.ReadResult(payload, Types.GenericResult));
+        var result = Assert.IsAssignableFrom<IDictionary<object, object?>>(Codec.ReadResult(payload, Types.Untyped));
 
         Assert.Equal((7, "a"), (Assert.Single(result).Key, Assert.Single(result).Value));
     }
@@ -652,6 +652,36 @@ public abstract class HessianCodecTests(HessianVersion version)
         Assert.Equal((1, 2, 3, 4, 5), (decimals[1.000m], decimals[-0.50m], doubles[-0.0], doubles[BitConverter.Int64BitsToDouble(0x7ff8000000000001)], decimals[decimal.Negate(0m)]));
     }
 
+    /// <summary>In a place for any key, a peer could choose a class whose own comparison never ends, such as this one.</summary>
+    [Fact, Parity("KP-WIRE-12")]
+    public void A_key_that_contains_itself_is_harmless()
+    {
+        var types = new ServiceCatalogue([], [typeof(Knot), typeof(Dictionary<object, object?>), typeof(HashSet<object>)]).Types;
+        var knot = new Knot();
+        knot.Next = knot;
+        foreach (var (shape, value) in new (Type, object)[]
+        {
+            (typeof(Dictionary<object, object?>), new Dictionary<object, object?>(ReferenceEqualityComparer.Instance) { [knot] = 1 }),
+            (typeof(HashSet<object>), new HashSet<object>(ReferenceEqualityComparer.Instance) { knot }),
+        })
+        {
+            var output = new ArrayBufferWriter<byte>();
+            var codec = new HessianCodec(version, types);
+            codec.WriteResult(output, Head.Correlation, types.Shape(shape), value);
+
+            var again = codec.ReadResult(output.WrittenMemory, types.Shape(shape))!;
+
+            var key = (Knot)types.Shape(shape).Collection!.Items(again).Select(entry => entry.Key ?? entry.Value).Single()!;
+            Assert.Same(key, key.Next);
+        }
+    }
+
+    [KeplerType("test.Knot")]
+    public sealed record Knot
+    {
+        public Knot? Next { get; set; }
+    }
+
     private sealed class HalfComparer : IEqualityComparer<long>
     {
         public bool Equals(long x, long y) => x == y;
@@ -806,6 +836,22 @@ public sealed class Hessian2CodecTests() : HessianCodecTests(HessianVersion.Hess
         .. Enumerable.Range(2, numbers - 1).SelectMany(index => (byte[])[0x60, (byte)(index == numbers ? 0x8f : 0x91), 0x51, 0x92]),
         (byte)'Z',
     ];
+
+    /// <summary>An object takes two bytes here, but each one becomes a map that hashes the name again.</summary>
+    [Fact, Parity("KP-WIRE-12")]
+    public void A_name_cannot_be_long()
+    {
+        byte[] Objects(int type, int field) =>
+        [
+            0x20, (byte)'T', 0x57, (byte)'C', .. LongText(type), 0x91, .. LongText(field), .. Enumerable.Repeat((byte[])[0x60, (byte)'N'], 100_000).SelectMany(item => item), (byte)'Z',
+        ];
+
+        Assert.Equal(100_000, ((List<object?>)Codec.ReadResult(Objects(256, 256), Types.Untyped)!).Count);
+        Assert.Throws<PayloadException>(() => Codec.ReadResult(Objects(257, 1), Types.Untyped));
+        Assert.Throws<PayloadException>(() => Codec.ReadResult(Objects(1, 257), Types.Untyped));
+    }
+
+    private static byte[] LongText(int length) => [(byte)'S', (byte)(length >> 8), (byte)length, .. Enumerable.Repeat((byte)'x', length)];
 
     private const string BigIntegerName = "java.math.BigInteger";
 

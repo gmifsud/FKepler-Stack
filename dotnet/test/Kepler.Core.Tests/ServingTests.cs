@@ -17,7 +17,7 @@ public sealed class ServingTests : IAsyncDisposable
 {
     private readonly MemoryTransport _transport = new();
     private readonly HessianCodec _codec;
-    private readonly ServiceCatalogue _catalogue = new([typeof(IDesk)]);
+    private readonly ServiceCatalogue _catalogue = new([typeof(IDesk)], GenericClient.WireTypes);
     private readonly Desk _desk = new();
     private readonly Observer _observer = new();
     private readonly ManualTime _time = new();
@@ -328,7 +328,7 @@ public sealed class ServingTests : IAsyncDisposable
         }
     }
 
-    private Frame AnyRequest(Random random, int id) => random.Next(9) switch
+    private Frame AnyRequest(Random random, int id) => random.Next(12) switch
     {
         0 => Request("echo", [new string('x', random.Next(500))], [typeof(string)], correlation: id),
         1 => Request("echo", [5], [typeof(int)], correlation: id),
@@ -338,8 +338,17 @@ public sealed class ServingTests : IAsyncDisposable
         5 => Request("wait", ["x"], [typeof(string)], correlation: id),
         // So that others have to wait
         6 or 7 => Request("pause", [random.Next(5)], [typeof(int)], new() { ["kepler.budget"] = $"{random.Next(8)};desk" }, correlation: id),
+        8 or 9 => Generic(random, id),
         _ => Request("nothing", [], [], correlation: id, service: new("a.Desk", $"{random.Next(3)}")),
     };
+
+    /// <summary>Some fit, some fit nothing, and the wait of some ends in the queue.</summary>
+    private Frame Generic(Random random, int id)
+    {
+        var (operation, value) = random.GetItems<(string, object?)>([("pause", random.Next(5)), ("pause", "x"), ("echo", "x"), ("echo", new List<object?>()), ("return", "unregistered"), ("fail", "declared"), ("note", "x"), ("pick", 1), ("wait", "x")], 1)[0];
+        object arguments = random.Next(2) == 0 ? new GenericClient.PositionalArguments { Values = [value] } : new GenericClient.NamedArguments { Values = new() { ["value"] = value } };
+        return Request(operation, [arguments], [arguments.GetType()], new() { [GenericClient.Marker] = GenericClient.MarkerValue, ["kepler.budget"] = $"{random.Next(8)};desk" }, correlation: id);
+    }
 
     /// <summary>Leaves about half of the requests alone.</summary>
     private static Frame Damage(Random random, Frame frame)
@@ -981,6 +990,7 @@ public sealed class ServingTests : IAsyncDisposable
         new ServiceExports((keys ?? [Key]).Select(key => Export(key, access, limit))),
         _catalogue.Types,
         serial => serial == _codec.SerialId ? _codec : throw new PayloadException($"No format {serial}"),
+        new GenericCalls(_catalogue.Types, isEnabled: true, isAutomatic: true, "yyyy-MM-dd HH:mm:ss", _time),
         _observer,
         _time,
         _telemetry,

@@ -78,7 +78,7 @@ internal sealed class ValueReader(HessianReader reader, TypeCatalogue types, boo
                     message = reader.ReadNullableString();
                     break;
                 // Other Java exceptions can have a field with this name and another type
-                case JavaNames.CodeField when token.TypeName == RemoteFailure.KeplerRemoteException:
+                case JavaNames.CodeField when RemoteFailure.HasCode(token.TypeName):
                     code = reader.ReadNullableString();
                     break;
                 default:
@@ -370,7 +370,7 @@ internal sealed class ValueReader(HessianReader reader, TypeCatalogue types, boo
             JavaNames.WellKnown.Single when number is { } value => (TypeKind.Single, (float)value),
             JavaNames.WellKnown.Instant when integer is { } value => (TypeKind.Instant, DateTimeOffset.FromUnixTimeMilliseconds(value)),
             JavaNames.WellKnown.LocalDateTime when integer is { } value => (TypeKind.LocalDateTime, Numbers.LocalDateTime(value)),
-            JavaNames.WellKnown.Decimal when text is not null => (TypeKind.Decimal, Numbers.ParseDecimal(text)),
+            JavaNames.WellKnown.Decimal when text is not null => (TypeKind.Decimal, JavaText.ParseDecimal(text)),
             JavaNames.WellKnown.BigInteger when integer is { } sign && magnitude is { } value =>
                 // Negation shares the digits
                 (TypeKind.BigInteger, sign < 0 ? -value : sign == 0 ? BigInteger.Zero : value),

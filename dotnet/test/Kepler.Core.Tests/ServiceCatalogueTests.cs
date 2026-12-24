@@ -47,6 +47,7 @@ public class ServiceCatalogueTests
     [InlineData(typeof(IUnnamedBean), "has no Java equivalent")]
     [InlineData(typeof(IBytes), "Use byte[]")]
     [InlineData(typeof(IOverloads), "more than one operation run(java.lang.Integer)")]
+    [InlineData(typeof(ISameNames), "has two parameters with the same Java name")]
     [InlineData(typeof(IWrongFault), "is not an exception")]
     [InlineData(typeof(IOneWayResult), "is one-way, so it can have neither a result nor a fault")]
     [InlineData(typeof(IOneWayFault), "is one-way, so it can have neither a result nor a fault")]
@@ -147,6 +148,12 @@ public class ServiceCatalogueTests
         Task RunAsync(int value);
 
         Task RunAsync(int? value);
+    }
+
+    [KeplerService("t.SameNames")]
+    private interface ISameNames
+    {
+        Task RunAsync(int value, [KeplerName("value")] int other);
     }
 
     [KeplerService("t.WrongFault")]

@@ -52,6 +52,9 @@ public class Main {
 		case "table":
 			Main.client((service, generic) -> new Table(service, generic).run());
 			break;
+		case "generics":
+			Main.client((service, generic) -> new Generics(generic).run());
+			break;
 		case "bench":
 			Main.client((service, generic) -> Bench.run(service, Integer.parseInt(args[1]), Integer.parseInt(args[2]), Integer.parseInt(args[3])));
 			break;

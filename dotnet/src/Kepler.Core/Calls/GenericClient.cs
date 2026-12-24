@@ -10,7 +10,7 @@ namespace Kepler.Calls;
 public sealed class GenericClient(ICallInvoker invoker, TypeCatalogue types)
 {
     internal const string Marker = "com.kepler.generic.reflect.impl.defaultdelegate.delegate";
-    private const string MarkerValue = "generic_reflect";
+    internal const string MarkerValue = "generic_reflect";
 
     /// <summary>What carries the arguments.</summary>
     public static IReadOnlyList<Type> WireTypes { get; } = [typeof(PositionalArguments), typeof(NamedArguments)];
@@ -24,7 +24,7 @@ public sealed class GenericClient(ICallInvoker invoker, TypeCatalogue types)
         InvokeAsync(service, operation, new NamedArguments { Values = new Dictionary<string, object?>(arguments) }, cancellationToken);
 
     private Task<object?> InvokeAsync<T>(ServiceKey service, string operation, T arguments, CancellationToken cancellationToken) where T : class => invoker.InvokeAsync(
-        new Invocation(new Operation(service, operation, null, [types.Shape(typeof(T))], types.GenericResult, []), [arguments], CallContext.Current.With(Marker, MarkerValue)),
+        new Invocation(new Operation(service, operation, null, [types.Shape(typeof(T))], types.Untyped, []), [arguments], CallContext.Current.With(Marker, MarkerValue)),
         cancellationToken);
 
     [KeplerType("com.kepler.generic.reflect.impl.DelegateArgs")]

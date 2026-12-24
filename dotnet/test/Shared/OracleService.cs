@@ -85,5 +85,9 @@ public sealed class OracleService : IOracleService
         return "slept";
     }
 
+    public Task<string> GenericAsync(string a, int b) => Task.FromResult($"{a}{b}");
+
+    public Task<Order> GenericSampleAsync() => Task.FromResult(Order.Sample());
+
     private sealed class CustomException(string message) : Exception(message);
 }

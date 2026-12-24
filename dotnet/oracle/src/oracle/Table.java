@@ -137,7 +137,7 @@ class Table {
 		return value.length() + ":" + value.hashCode();
 	}
 
-	private static String text(Object value) {
+	static String text(Object value) {
 		if (value == null) {
 			return "null";
 		}
@@ -160,7 +160,7 @@ class Table {
 		return ascii.toString();
 	}
 
-	private static String failure(Throwable e) {
+	static String failure(Throwable e) {
 		String type = e.getClass().getName();
 		return "THROW " + type + (!(e instanceof KeplerTimeoutException) && Table.MESSAGES.contains(type) ? ": " + String.valueOf(e.getMessage()).trim() : "");
 	}

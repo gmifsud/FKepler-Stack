@@ -102,7 +102,9 @@ public partial class SettingsTests
     }
 
     /// <summary>The value without the explanation that can follow it.</summary>
-    private static string DefaultOf(string documented) => documented.StartsWith("(empty)", StringComparison.Ordinal) ? "" : documented.Split(' ', ',')[0].Trim('`');
+    private static string DefaultOf(string documented) => documented.StartsWith("(empty)", StringComparison.Ordinal) ? ""
+        : documented.StartsWith('`') ? documented.Split('`')[1]
+        : documented.Split(' ', ',')[0];
 
     [Fact]
     public void A_key_name_must_be_lower_case() =>

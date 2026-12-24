@@ -1,6 +1,6 @@
 # Expected result of every case, for each client-server pairing. Compared by Kepler.Interop.Tests.
 # java-java was measured on JDK 8 and 17 (identical). The columns that involve .NET are targets set before any .NET code existed.
-# serial: 1, 2 or * (both). A dash means the pairing does not support the case yet: generic calls to a .NET server arrive in S8.
+# serial: 1, 2 or * (both).
 # Failures: THROW <Java type>[: message] for a remote exception, THROW <CODE> for a failure raised by the .NET stack.
 case	serial	java-java	net-java	java-net	net-net
 text	*	hi	hi	hi	hi
@@ -50,5 +50,5 @@ undeclared-jdk	*	THROW java.lang.IllegalStateException: bad	THROW java.lang.Ille
 undeclared-custom	*	THROW com.kepler.KeplerRemoteException: class oracle.OracleImpl$CustomException (cust)	THROW com.kepler.KeplerRemoteException: class oracle.OracleImpl$CustomException (cust)	THROW com.kepler.KeplerRemoteException: The service failed	THROW INTERNAL
 declared	*	THROW oracle.OrderException: no-stock	THROW oracle.OrderException: no-stock	THROW oracle.OrderException: no-stock	THROW oracle.OrderException: no-stock
 declared-with-cause	*	THROW java.sql.SQLException: db	THROW java.sql.SQLException: db	THROW oracle.OrderException: biz	THROW oracle.OrderException: biz
-generic-array	*	n5	n5	-	-
-generic-map	*	n6	n6	-	-
+generic-array	*	n5	n5	n5	n5
+generic-map	*	n6	n6	n6	n6

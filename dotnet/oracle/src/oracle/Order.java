@@ -43,6 +43,27 @@ public class Order implements Serializable {
 		return order;
 	}
 
+	// Java's generic calls fill a bean through its setters
+	public void setId(long id) {
+		this.id = id;
+	}
+
+	public void setTotal(BigDecimal total) {
+		this.total = total;
+	}
+
+	public void setState(State state) {
+		this.state = state;
+	}
+
+	public void setWhen(Date when) {
+		this.when = when;
+	}
+
+	public void setQty(Map<String, Integer> qty) {
+		this.qty = qty;
+	}
+
 	public void setLines(List<String> lines) {
 		this.lines = lines;
 	}

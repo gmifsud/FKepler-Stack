@@ -201,6 +201,15 @@ public static class KeplerKeys
     /// <summary>Whether no call leaves the node, and the local implementation answers all.</summary>
     public static SettingKey<bool> Demote { get; } = SettingKey.Flag("com.kepler.invoker.impl.demoteinvoker.demote", false);
 
+    /// <summary>Whether operations accept calls without a contract, if they have a <see cref="KeplerGenericAttribute"/>.</summary>
+    public static SettingKey<bool> GenericEnabled { get; } = SettingKey.Flag("com.kepler.generic.reflect.analyse.impl.defaultanalyser.enabled", true);
+
+    /// <summary>Whether the others accept them as well.</summary>
+    public static SettingKey<bool> GenericAutomatic { get; } = SettingKey.Flag("com.kepler.generic.reflect.analyse.impl.defaultanalyser.automatic", false);
+
+    /// <summary>The format of a date that such a call sends as text, in Java's notation.</summary>
+    public static SettingKey<string> GenericDateFormat { get; } = SettingKey.Text("com.kepler.generic.reflect.convert.impl.dateconvertor.format", "yyyy-MM-dd HH:mm:ss");
+
     public static IReadOnlyList<SettingKey> NotInJava { get; } = [Budget, DrainTimeout, FrameTimeout, MaxBuffered, MaxRequests, MaxFrame, PublishToken, ZooKeeperOpenAcl, ZooKeeperRestrictParents, ZooKeeperStartUnconnected];
 
     public static IReadOnlyList<SettingKey> All { get; } =
@@ -216,6 +225,7 @@ public static class KeplerKeys
         Binding, Port, PortRange, PortIsFixed, MaxConnections,
         RejectEnabled, RejectRule, RejectService, RejectAddress,
         QueueEnabled, QueueRunning, QueueWaiting,
+        GenericEnabled, GenericAutomatic, GenericDateFormat,
         AccessTokenEnabled, AccessTokenHeader, AccessToken, ConnectTokenEnabled, Trace,
         AliasVersion, AliasCatalog, LocalCalls, WithdrawalGrace,
         .. NotInJava,

@@ -63,10 +63,12 @@ public static class KeplerServices
         services.TryAddSingleton(provider => provider.GetRequiredService<Exports>().Create());
         services.TryAddSingleton<IServerObserver, ServerLog>();
         services.TryAddSingleton<IChannelListenerFactory>(provider => new SocketListenerFactory(ListenerOptionsFrom(provider.GetRequiredService<Settings>())));
+        services.TryAddSingleton(provider => GenericCalls.From(provider.GetRequiredService<Settings>(), provider.GetRequiredService<ServiceCatalogue>().Types, provider.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton(provider => new RequestDispatcher(
             provider.GetRequiredService<ServiceExports>(),
             provider.GetRequiredService<ServiceCatalogue>().Types,
             provider.GetRequiredService<PayloadFormats>().Find,
+            provider.GetRequiredService<GenericCalls>(),
             provider.GetRequiredService<IServerObserver>(),
             provider.GetRequiredService<TimeProvider>(),
             provider.GetRequiredService<NodeTelemetry>(),

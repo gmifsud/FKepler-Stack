@@ -2,7 +2,7 @@
 
 The .NET port of the Kepler RPC stack. It joins a Kepler estate without changes to the Java nodes. The requirements and the plan are in the [PRD](../docs/dotnet-port/spec.md).
 
-**State: slices S7 and S5, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
+**State: slices S7, S5 and S8a, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
 
 ## Build and test
 
@@ -31,7 +31,7 @@ Run it from this folder, because `global.json` here selects the test runner. It 
 
 - **Dependencies point inward** (`ArchitectureTests`). To add a project, add it to the rule there.
 - **A delivered parity row has a test** (`ParityCoverageTests`). Mark a test with `[Parity("KP-…")]`. When a slice is done, add it to `Delivered`.
-- **`oracle/expected.tsv` holds the result of every case for every client and server pairing.** Change a cell only with a reason: it is the definition of interoperability.
+- **`oracle/expected.tsv` holds the result of every case for every client and server pairing.** Change a cell only with a reason: it is the definition of interoperability. `oracle/generic.tsv` does the same for generic calls.
 
 ## Contracts
 
@@ -43,7 +43,7 @@ A contract is an interface that mirrors the Java one. `test/Shared/OracleContrac
 - `[KeplerFault]` is Java's `throws`.
 - `[KeplerExpected]` is Java's `@QuietThrowable` on an exception, and `@QuietMethod` on an operation, where it names the exceptions. See [Traces and metrics](#traces-and-metrics).
 - Every public property needs a public getter and setter, because it is a Java field. `[KeplerIgnore]` leaves one out.
-- Prefer simple types as map keys and set items. A class of yours there is compared by its own `Equals` and `GetHashCode`, so they must cope with keys that a peer chose to collide, and with an object that contains itself. A record copes with neither.
+- Prefer simple types as map keys and set items. A class of yours there is compared by its own `Equals` and `GetHashCode`, so they must cope with keys that a peer chose to collide, and with an object that contains itself. A record copes with neither. Where the key is an `object`, your classes are compared by reference.
 - The catalogue is built when the node starts, and reports every problem at once.
 
 ## Calling a service
@@ -71,7 +71,7 @@ builder.Services.AddKepler(kepler => kepler.UseZooKeeper().AddClient<IOrderServi
 
   A call with a tag prefers instances with that tag, then untagged ones. A tagged instance never gets a call that did not ask for it. The tag comes from `CallContext.Tag`, else the header `com.kepler.host.host.tag`, else the setting of that name. The setting needs no `headers.enabled` here. A Java client ignores it without that switch.
 - **To reach one instance,** set `CallContext.Instance` to its sid (`com.kepler.host.impl.serverhost.sid`). Tags and weights do not matter then. If it is not connected, the call fails with `UNAVAILABLE` and goes nowhere else. Such a call always takes the network, even to the node itself. The calls that the service makes are free again.
-- **Generic calls** need no contract. Register the service with `AddGenericClient(key)`, then use `GenericClient`. Results of unregistered types arrive as maps of their fields. The Java method needs `@Generic`. As arguments, use simple types, `object[]`, `string[]`, `List<object>` and `Dictionary<string, object>`. Register any other type with `AddType<T>()`, `List<string>` included.
+- **Generic calls** need no contract. Register the service with `AddGenericClient(key)`, then use `GenericClient`. Results of unregistered types arrive as maps of their fields. The operation must allow it: with `@Generic` in Java, and [here](#generic-calls) in .NET. As arguments, use simple types, `object[]`, `string[]`, `List<object>` and `Dictionary<string, object>`. Register any other type with `AddType<T>()`, `List<string>` included.
 
 ### Which instance gets a call
 
@@ -191,6 +191,27 @@ public sealed class ReportService : IReportService
 - **Connections are not shared out.** One caller can take all 10,000, and an idle one stays open.
 - **Neither are requests that are still arriving.** One caller can use up `max_buffered` with large ones that it does not finish, for as long as `frame_timeout`. Others then lose their connections.
 - **Every request that is refused is logged,** with a line of its own. Keep that in mind if you pay for logs.
+
+### Generic calls
+
+Callers without the contract, such as a gateway, can call operations that allow it:
+
+```csharp
+[KeplerGeneric]
+Task<Receipt> PayAsync(string account, [KeplerName("class")] int category);
+```
+
+- **Parameter names become part of the contract,** because callers can use them. To rename one breaks such callers, unless `[KeplerName]` keeps the old name. It must be the name in Java if you replace a Java provider.
+- **Values are converted** to the types that the operation declares, by [these rules](../docs/dotnet-port/wire-contract.md#6-generic-calls). A value that would have to be guessed is refused with `INVALID_ARGUMENT`. The message names the argument and the field, but not the value.
+- **Objects arrive as maps,** and become your classes. A field that is missing or null keeps the value from the constructor.
+- **A caller that does not know which overload it means** must send the types, also if only one of them accepts generic calls. Java picks one, and which one depends on the JVM.
+- **A failure is a `KeplerGenericException` in Java,** as from a Java provider, unless the node refuses the call before it looks for the operation. It describes an exception that the operation declares. Of any other, it says only that the service failed.
+
+| Setting | Effect |
+|---|---|
+| `com.kepler.generic.reflect.analyse.impl.defaultanalyser.automatic` | `true` opens all operations, apart from those with `[KeplerGeneric(false)]`. The node warns when it starts |
+| `com.kepler.generic.reflect.analyse.impl.defaultanalyser.enabled` | `false` closes all of them |
+| `com.kepler.generic.reflect.convert.impl.dateconvertor.format` | The format of a date that comes as text, in Java's notation: only `yyyy`, `MM`, `dd`, `HH`, `mm`, `ss`, `SSS`, the single letters `M`, `d`, `H`, `m` and `s`, and quoted text. The time zone is that of the node |
 
 ### Who may call
 

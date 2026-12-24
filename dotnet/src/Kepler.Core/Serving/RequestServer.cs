@@ -161,7 +161,7 @@ public sealed class RequestServer(IChannelListener listener, RequestDispatcher d
         var held = 0;
         try
         {
-            await ReplyAsync(channel, await dispatcher.DispatchAsync(frame, channel.Peer, Takes, ended, admission.Abandoned).ConfigureAwait(false)).ConfigureAwait(false);
+            await ReplyAsync(channel, await dispatcher.DispatchAsync(frame, channel.Peer, channel.MaxPayload, Takes, ended, admission.Abandoned).ConfigureAwait(false)).ConfigureAwait(false);
         }
 #pragma warning disable CA1031 // Nobody else would hear of it
         catch (Exception failure)
@@ -177,7 +177,7 @@ public sealed class RequestServer(IChannelListener listener, RequestDispatcher d
             admission.Leave(caller, frame.Payload.Length);
         }
 
-        bool Takes(int bytes) => bytes <= channel.MaxPayload && admission.TryHoldReply(caller, bytes, out held);
+        bool Takes(int bytes) => admission.TryHoldReply(caller, bytes, out held);
     }
 
     private async Task ReplyAsync(IChannel channel, Frame? reply)

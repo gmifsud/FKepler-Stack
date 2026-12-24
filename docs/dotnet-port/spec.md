@@ -1,7 +1,7 @@
 ---
 title: "PRD: Kepler for .NET"
 type: prd
-status: accepted (S0 to S5, S7)
+status: accepted (S0 to S5, S7, S8 without JSON)
 accepted: 2026-12-23
 date: 2026-12-23
 baseline: ddec6bf
@@ -11,7 +11,7 @@ tags: [kepler, dotnet-port, prd, spec]
 
 # PRD: Kepler for .NET
 
-**Status:** signed off for slices S0 to S4, and for [S7 and S5](plan-s7-s5.md), on 2026-12-23. S6, S8 and S9 need a new sign-off. See [Sign-off](#sign-off).
+**Status:** signed off for slices S0 to S4, and for [S7 and S5](plan-s7-s5.md), on 2026-12-23. [S8](plan-s8.md) followed on 2026-12-24, without JSON. S6 and S9 need a new sign-off. See [Sign-off](#sign-off).
 
 | Read | For |
 |---|---|
@@ -203,7 +203,7 @@ Ranked by value against cost. Each is a row in the matrix.
 
 ## Build plan
 
-Data layer first, as you prefer. **Sign-off covers S0 to S5 and S7.** S6, S8 and S9 are an outline. **M1 is interoperability, not parity.** Parity needs S5 to S9 as well, and dropping any row from them is your decision.
+Data layer first, as you prefer. **Sign-off covers S0 to S5, S7, S8a and S8b.** S6 and S9 are an outline. **M1 is interoperability, not parity.** Parity needs S5 to S9 as well, and dropping any row from them is your decision.
 
 | Slice | Delivers | Exit test |
 |---|---|---|
@@ -218,7 +218,9 @@ Data layer first, as you prefer. **Sign-off covers S0 to S5 and S7.** S6, S8 and
 | **S5c** Protecting the provider. **Done** | [Plan](plan-s7-s5.md#s5c-protecting-the-provider) | A saturated service and a greedy caller cost nobody else a call |
 | S6 Configuration | Push, status and configuration nodes | A bad push changes nothing |
 | **S7** Observability. **Done** | [Plan](plan-s7-s5.md#s7-observability). Came before S5 | One trace spans Java, .NET and Java |
-| S8 Formats. **Planned** | Generic server, validation, and JSON if a node uses it. [Plan](plan-s8.md), not signed off | The generic rows of the table pass for all pairings |
+| **S8a** Generic server. **Done** | [Plan](plan-s8.md#s8a-generic-server) | The generic rows of the table pass for all pairings |
+| **S8b** Validation | [Plan](plan-s8.md#s8b-validation) | Invalid arguments never leave a validating caller, and never reach a validating service |
+| S8c JSON. **Not built** | [Plan](plan-s8.md#s8c-json-only-if-needed). Only if a node uses it | — |
 | S9 Patterns | Fork/join, broadcast, compete, compensation | Crash-restart test never compensates a finished call |
 
 Each slice is test-first, reviewed independently and pushed separately.
@@ -248,7 +250,7 @@ Each slice is test-first, reviewed independently and pushed separately.
 
 ## Decisions needed
 
-D1 to D4 were accepted on 2026-12-23. D6 was built as recommended. D5 is open. D7 to D9 are in the [plan for S7 and S5](plan-s7-s5.md#decisions). D10 to D13 are open, in the [plan for S8](plan-s8.md#decisions).
+D1 to D4 were accepted on 2026-12-23. D6 was built as recommended. D5 is open. D7 to D9 are in the [plan for S7 and S5](plan-s7-s5.md#decisions). D10 to D13 were accepted on 2026-12-24. They are in the [plan for S8](plan-s8.md#decisions).
 
 | # | Question | Recommendation | Alternative |
 |---|---|---|---|

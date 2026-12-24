@@ -47,6 +47,7 @@ internal sealed partial class KeplerNode(
     Fallbacks fallbacks,
     IChannelListenerFactory listeners,
     RequestDispatcher dispatcher,
+    GenericCalls generic,
     Admission admission,
     IServerObserver observer,
     NodeTelemetry telemetry,
@@ -154,6 +155,11 @@ internal sealed partial class KeplerNode(
             LogTokenNotChecked(KeplerKeys.ConnectTokenEnabled.Name, KeplerKeys.PublishToken.Name);
         }
 
+        if (generic.OpensAll)
+        {
+            LogAllOpen(KeplerKeys.GenericAutomatic.Name);
+        }
+
         var listener = listeners.Listen();
         _node = new LocalNode(settings, host, listener.Port, exports.ConnectToken, exports.Sid);
         _server = new RequestServer(listener, dispatcher, admission, observer, exports.RefusesConnection());
@@ -193,4 +199,7 @@ internal sealed partial class KeplerNode(
 
     [LoggerMessage(5, LogLevel.Warning, "Calls to {Service} are switched off by '{Setting}', and {Outcome}")]
     private partial void LogSwitchedOff(ServiceKey service, string setting, string outcome);
+
+    [LoggerMessage(6, LogLevel.Warning, "Every operation accepts generic calls, because '{Setting}' is on")]
+    private partial void LogAllOpen(string setting);
 }

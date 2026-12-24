@@ -64,10 +64,10 @@ public sealed class TypeCatalogue
     public TypeShape UntypedMap { get; }
 
     /// <summary>
-    /// The result of a generic call, whose caller has no classes. An object of a type that is not registered becomes an
-    /// <see cref="UntypedMap"/> of its fields. Anywhere else it is an error.
+    /// The arguments or the result of a generic call, whose caller has no classes. An object of a type that is not registered
+    /// becomes an <see cref="UntypedMap"/> of its fields. Anywhere else it is an error.
     /// </summary>
-    public TypeShape GenericResult { get; } = new(typeof(object), TypeKind.Any, "java.lang.Object");
+    public TypeShape Untyped { get; } = new(typeof(object), TypeKind.Any, "java.lang.Object");
 
     /// <summary>The shape of a type the catalogue holds.</summary>
     /// <exception cref="KeyNotFoundException">No registered contract reaches the type.</exception>
@@ -75,6 +75,17 @@ public sealed class TypeCatalogue
         Find(type) ?? throw new KeyNotFoundException($"{type} is not part of a registered Kepler contract");
 
     public TypeShape? Find(Type type) => _byType.GetValueOrDefault(type);
+
+    /// <summary>The type itself, or the nearest one that it derives from.</summary>
+    public TypeShape? FindNearest(Type? type)
+    {
+        while (type is not null && Find(type) is null)
+        {
+            type = type.BaseType;
+        }
+
+        return type is null ? null : Find(type);
+    }
 
     /// <summary>Finds a bean, enum or fault by its Java name.</summary>
     public TypeShape? FindJavaType(string javaName) => _byJavaName.GetValueOrDefault(javaName);

@@ -131,6 +131,16 @@ Failures before the request is decoded, and rejected or expired requests, get no
 
 `code` is new. I checked that unmodified Java decoders ignore it, on Hessian 1 and 2: the caller gets a normal `KeplerRemoteException` with the message. A declared exception that has a registered Java name is sent under that name instead.
 
+**To a generic call,** send `com.kepler.KeplerGenericException` instead, once the service has been found and the credentials have been checked. Refusals before that, and those of a node that is full or stopping, stay a `KeplerRemoteException`. The fields are the same. For a declared exception, there is no `code` but these, as in Java:
+
+| Field | Value |
+|---|---|
+| `detailMessage` | `[exception=class oracle.OrderException][message=no-stock]` |
+| `classes` | List of Java names: the exception and the registered types that it derives from |
+| `fields` | Map of its fields |
+
+Unmodified Java readers understand all three on Hessian 1 and 2, on JDK 8 and 17 *(measured)*.
+
 ## 5. Headers
 
 A string-to-string map on requests only. Java sends headers only when `com.kepler.header.headers.enabled=true`, but it always reads them. Generic calls always send them.
@@ -157,6 +167,34 @@ A Java provider resolves named arguments from debug information (`method/impl/Ac
 
 A Java method accepts generic calls only if it has `@Generic`, or if `...defaultanalyser.automatic=true`. A client needs no DTO classes, so this is the cheapest first interop test.
 
+**What a provider makes of the values.** Both columns are tested, by [`generic.tsv`](../../dotnet/oracle/generic.tsv):
+
+| Sent | Java *(measured)* | .NET |
+|---|---|---|
+| Digits as text, or another integer type in range, for a number | Converted | Same |
+| A fraction for an integer, a number out of range, null for a primitive | Refused | Same |
+| Text other than `true` and `false` for a `boolean` | **`false`** | Refused |
+| A list for a `String` | **Its first item** | Refused |
+| A number for a `String` | Java's spelling: `1.0E300` | Same, except that a `BigDecimal` of `1E+3` becomes `1000` |
+| Epoch ms, digits, or `yyyy-MM-dd HH:mm:ss` for a `Date` | Converted. Text is read in the time zone of the node, in the format of `com.kepler.generic.reflect.convert.impl.dateconvertor.format` | Same, but the text must match the format exactly |
+| Text for a `LocalDateTime` | Refused | Same |
+| Text for an enum | Its member | Same |
+| A list of numbers for a `byte[]` | Item by item | Same |
+| A map for a bean | By field name. Unknown fields are ignored. Null leaves a field as it is *(source)* | Same |
+| `char` as a type name | Refused: `ClassNotFoundException` | Works |
+
+**Which operation it runs:**
+
+| Sent | Java *(measured)* | .NET |
+|---|---|---|
+| Types | The operation whose parameters fit them, subclasses included | As for ordinary calls: they decide only between overloads |
+| No types, one operation with so many parameters | That one | Same |
+| No types, several of them | **One of them. Which one depends on the JVM** | Refused |
+| Names | Those of all parameters, in any order | Same. Several matches are refused |
+| Names that fit no operation, but one takes a single `Map` or bean | They become the map or the bean. Several candidates are hardly told apart, not even by their fields *(source)* | Same, if there is only one, and a bean has at least one of the fields |
+
+A call to a one-way operation is answered, too, once the operation is done.
+
 ## 7. JSON (serial 2)
 
 One UTF-8 object per payload. *(vectors `JS-*`)*
@@ -166,6 +204,7 @@ One UTF-8 object per payload. *(vectors `JS-*`)*
 - `Map` results: `{"com.kepler.protocol.impl.JacksonInnerMap":{"clazz":…,"key":[…],"value":[…]}}`.
 - **`List` and `Set` results cannot be read by Java clients** *(measured)*. Java writes `elememnt` but its setter is `setElement` (`protocol/impl/JacksonInner.java:71-75`). The port reads both names, and writes `element`.
 - **Writing `element` helps only for elements that are strings, booleans, `int` or `double`.** Java's setter ignores type wrappers, so a wrapped `Long` or bean arrives as a map, and an unwrapped `Long` arrives as an `Integer` *(measured)*. No form works, so a .NET server fails such a result with a clear error. Use Hessian for them.
+- **`LocalDateTime` gets no reply,** and neither does a map argument whose class has no default constructor, such as `Collections.singletonMap` *(measured)*.
 - Old Java providers send a failure as a null result, so it cannot be told apart from success. See [testing.md](../testing.md#known-gaps).
 
 ## 8. Registry
