@@ -88,16 +88,23 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
         await registry.PublishAsync(Example("10.0.0.1"), Cancel);
         await registry.ObserveAsync(Orders, own.Add, Cancel);
         await consumer.ObserveAsync(Orders, others.Add, Cancel);
+        var expired = Assert.Single(await ChildrenAsync());
 
         await ExpireAsync(registry.Client!);
 
+        // Observers cannot tell: one that looks after the replacement sees the same instance as before, and reports nothing
         var started = Stopwatch.StartNew();
-        await others.UntilAsync(instances => instances.Count == 1 && others.All.Any(earlier => earlier.Count == 0));
-        // Java waits for three minutes
-        Assert.InRange(started.Elapsed.TotalSeconds, 0, 10);
+        while (await ChildrenAsync() is not [var name] || name == expired)
+        {
+            // Java waits for three minutes
+            Assert.InRange(started.Elapsed.TotalSeconds, 0, 10);
+            await Task.Delay(20, Cancel);
+        }
+
         // It still observes, too
         await consumer.PublishAsync(Example("10.0.0.2"), Cancel);
         await own.UntilAsync(instances => instances.Count == 2);
+        await others.UntilAsync(instances => instances.Count == 2);
         Assert.Equal(2, (await ChildrenAsync()).Count);
     }
 
