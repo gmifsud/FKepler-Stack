@@ -1,8 +1,9 @@
 ---
 title: "Plan: S9 fork/join, broadcast, compete and compensation"
 type: plan
-status: proposed
+status: accepted
 date: 2026-12-25
+accepted: 2026-12-25
 baseline: 46feb74
 prd: dotnet-port/spec
 slices: [S9a, S9b, S9c]
@@ -11,7 +12,7 @@ tags: [kepler, dotnet-port, plan]
 
 # Plan: S9 fork/join, broadcast, compete and compensation
 
-**Status:** proposed, waiting for [sign-off](#sign-off). Nothing is built.
+**Status:** [signed off](#sign-off) on 2026-12-25, with D18 to D21 as recommended. S9a is built.
 
 This refines the outline slice S9 of the [PRD](spec.md#build-plan). It covers the last five open rows of the [parity matrix](parity-matrix.md) that belong to a slice: INV-06, INV-07, INV-08, TXN-01 and TXN-02.
 
@@ -111,6 +112,17 @@ kepler.AddFork("by-region", (arguments, tag, index) => …)
 | S9a-5 | The whole is `UNAVAILABLE` only if no branch can have run. A fallback never answers a call that ran in part | Property test over all combinations of codes |
 | S9a-6 | No call outlasts its deadline or never returns, whatever the branches do | Property test with random ends |
 | S9a-7 | A call without these attributes allocates no more than before | `Kepler.Bench`, against `46feb74` |
+
+**What differs from the plan**
+
+- **More codes than `UNAVAILABLE` and `INTERNAL`.** If all failed instances of a broadcast have the same code, the whole has it, unless it promises that nothing has run and something may have. A broadcast that ran out of time says so. A fork/join has the code of the branch that failed first, with the same exception.
+- **Whether something ran is counted, not derived from codes.** When one branch of a fork/join is refused, the others are given up, and have no code. Each branch therefore notes when a request leaves and when it is refused.
+- **Without tags, or with `CallContext.Instance`, a fork/join is one ordinary call,** which may fall back to untagged instances.
+- **A broadcast to the node itself takes the network.** The local short cut would answer every branch.
+- **One target for each address, not for each entry of the registry.** A provider that crashed and is back is listed twice until its old session ends. Both entries lead to the same process, which would run the operation twice.
+- **A local branch notes that it begins before it looks for the last time whether the call is over.** The other way round, a call could report `UNAVAILABLE`, let a fallback answer, and run the operation all the same. The independent review found this, and a test now stops the branch just before it begins. The order of the two steps itself rests on an argument: each side writes before it reads, so at least one of them sees the other.
+- **S9a-7 needed a correction.** An ordinary call cost 24 bytes more at first, because of what an `async` method keeps. Now both builds need 11,145 bytes (one caller, three runs each, differences up to 5).
+- **The tags cannot be [pushed](plan-s6.md#s6b-push).** Java reads them for each call, so there they can.
 
 ## S9b: Compensation
 
@@ -273,6 +285,5 @@ Every row that belongs to a slice then has a test. **Two rows with "Keep" or "Fi
 
 | Item | State |
 |---|---|
-| S9a, S9b | Waiting |
-| S9c | Waiting (D21) |
-| D18 to D21 | Waiting |
+| S9a, S9b, S9c | Signed off by the user, 2026-12-25 |
+| D18 to D21 | Accepted as recommended, 2026-12-25 |

@@ -76,7 +76,7 @@ public partial class SettingsTests
     {
         SettingKey[] harmless =
         [
-            KeplerKeys.HostGroup, KeplerKeys.HostLocation, KeplerKeys.HostName, KeplerKeys.HostTag, KeplerKeys.HostSid, KeplerKeys.AddressPattern, KeplerKeys.AddressPolicy,
+            KeplerKeys.HostGroup, KeplerKeys.HostLocation, KeplerKeys.HostName, KeplerKeys.HostTag, KeplerKeys.ForkTags, KeplerKeys.HostSid, KeplerKeys.AddressPattern, KeplerKeys.AddressPolicy,
             KeplerKeys.RegistryRoot, KeplerKeys.StatusPath, KeplerKeys.ConfigPath, KeplerKeys.ZooKeeperHosts, KeplerKeys.ZooKeeperScheme, KeplerKeys.Routing, KeplerKeys.BlockedHosts,
             KeplerKeys.Serial, KeplerKeys.Binding, KeplerKeys.RejectRule, KeplerKeys.RejectAddress, KeplerKeys.AliasVersion, KeplerKeys.AliasCatalog, KeplerKeys.GenericDateFormat,
             // The name of the header, not what is in it
@@ -135,6 +135,8 @@ public partial class SettingsTests
             [KeplerKeys.MaxConnections] = ("2147483647", "10000"),
             // The same meaning: a setting here is never null
             [KeplerKeys.AccessToken] = ("null", ""),
+            // The same meaning: empty is the tag of any other call
+            [KeplerKeys.ForkTags] = ("value", ""),
             // The same formula: it depends on the processors
             [KeplerKeys.QueueRunning] = ("core", $"{2 * Math.Max(2 * Environment.ProcessorCount, 16)}"),
         };

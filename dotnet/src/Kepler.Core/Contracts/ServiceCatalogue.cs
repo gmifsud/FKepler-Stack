@@ -43,6 +43,11 @@ public sealed class Operation
 
     public bool IsOneWay { get; internal init; }
 
+    /// <summary>Null for an operation that goes to one instance or to all.</summary>
+    internal KeplerForkJoinAttribute? ForkJoin { get; init; }
+
+    internal bool IsBroadcast { get; init; }
+
     /// <summary>The Java names of <see cref="Parameters"/>. Only generic calls and messages use them. Empty without a contract.</summary>
     public IReadOnlyList<string> ParameterNames { get; internal init; } = [];
 
@@ -178,6 +183,25 @@ public sealed class ServiceCatalogue
             problems.Add($"{place} is one-way, so it can have neither a result nor a fault");
         }
 
+        var forkJoin = method.GetCustomAttribute<KeplerForkJoinAttribute>();
+        var isBroadcast = method.IsDefined(typeof(KeplerBroadcastAttribute));
+        if (forkJoin is not null && isBroadcast)
+        {
+            problems.Add($"{place} cannot be both a fork/join and a broadcast");
+        }
+        else if (forkJoin is not null && resultType is null)
+        {
+            problems.Add($"{place} is a fork/join, so it must return something to join");
+        }
+        else if (forkJoin is { Join: KeplerForkJoinAttribute.Collections } && result is { Collection: null })
+        {
+            problems.Add($"{place} returns {resultType}, but '{KeplerForkJoinAttribute.Collections}' joins only arrays, lists, sets and maps");
+        }
+        else if (isBroadcast && resultType is not null)
+        {
+            problems.Add($"{place} is a broadcast, so it must not return anything");
+        }
+
         var expected = method.GetCustomAttribute<KeplerExpectedAttribute>()?.Failures;
         if (expected is { Count: 0 } || expected?.Any(failure => !typeof(Exception).IsAssignableFrom(failure)) == true)
         {
@@ -189,6 +213,8 @@ public sealed class ServiceCatalogue
             {
                 IsIdempotent = method.IsDefined(typeof(KeplerIdempotentAttribute)),
                 IsOneWay = isOneWay,
+                ForkJoin = forkJoin,
+                IsBroadcast = isBroadcast,
                 ParameterNames = names,
                 AcceptsGenericCalls = method.GetCustomAttribute<KeplerGenericAttribute>()?.IsOpen,
                 ExpectedFailures = expected ?? [],

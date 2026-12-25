@@ -9,9 +9,14 @@ namespace Kepler.Calls;
 /// <param name="settings">What everything else follows from.</param>
 public sealed record CallRules(Settings Settings, CallPolicy Policy, Protection Protection, Balancer Balancer)
 {
+    internal Branching Branching { get; private init; } = Branching.None;
+
+    /// <summary>Null for a call by itself.</summary>
+    internal Branch? Branch { get; init; }
+
     /// <exception cref="InvalidSettingException">A setting cannot work.</exception>
     public static CallRules From(Settings settings, string? profile, Random random) =>
-        new(settings, CallPolicy.From(settings, profile), Protection.From(settings, profile), Balancer.From(settings, profile, random));
+        new(settings, CallPolicy.From(settings, profile), Protection.From(settings, profile), Balancer.From(settings, profile, random)) { Branching = Branching.From(settings, profile) };
 }
 
 /// <summary>The rules for every service that is called.</summary>

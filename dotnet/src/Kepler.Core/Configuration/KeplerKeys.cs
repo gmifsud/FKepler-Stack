@@ -208,6 +208,15 @@ public static class KeplerKeys
     /// <summary>Whether no call leaves the node, and the local implementation answers all.</summary>
     public static SettingKey<bool> Demote { get; } = SettingKey.Flag("com.kepler.invoker.impl.demoteinvoker.demote", false);
 
+    /// <summary>Whether operations with a <see cref="KeplerForkJoinAttribute"/> can be called. They fail otherwise. Java calls one instance then.</summary>
+    public static SettingKey<bool> ForkJoinEnabled { get; } = SettingKey.Flag("com.kepler.invoker.forkjoin.impl.forkjoininvoker.actived", false);
+
+    /// <summary>The tags of each branch, separated by semicolons. Empty for one branch, with the tag of any other call.</summary>
+    public static SettingKey<string> ForkTags { get; } = SettingKey.Text("com.kepler.invoker.forkjoin.impl.forkjoininvoker.tags", "");
+
+    /// <summary>The same as <see cref="ForkJoinEnabled"/>, for a <see cref="KeplerBroadcastAttribute"/>.</summary>
+    public static SettingKey<bool> BroadcastEnabled { get; } = SettingKey.Flag("com.kepler.invoker.impl.broadcastinvoker.actived", false);
+
     /// <summary>Whether operations accept calls without a contract, if they have a <see cref="KeplerGenericAttribute"/>.</summary>
     public static SettingKey<bool> GenericEnabled { get; } = SettingKey.Flag("com.kepler.generic.reflect.analyse.impl.defaultanalyser.enabled", true);
 
@@ -245,6 +254,7 @@ public static class KeplerKeys
         DeadlineForJava, Routing, LocationEnabled, LocationWeight, BlockedHosts,
         Binding, Port, PortRange, PortIsFixed, MaxConnections,
         RejectEnabled, RejectRule, RejectService, RejectAddress,
+        ForkJoinEnabled, ForkTags, BroadcastEnabled,
         QueueEnabled, QueueRunning, QueueWaiting,
         GenericEnabled, GenericAutomatic, GenericDateFormat,
         AccessTokenEnabled, AccessTokenHeader, AccessToken, ConnectTokenEnabled, Trace,

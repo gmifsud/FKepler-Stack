@@ -60,6 +60,33 @@ public sealed class KeplerIdempotentAttribute : Attribute;
 public sealed class KeplerOneWayAttribute : Attribute;
 
 /// <summary>
+/// Sends a call to one instance for each entry of <c>com.kepler.invoker.forkjoin.impl.forkjoininvoker.tags</c>, and makes one result
+/// of theirs. If one of them fails, so does the call. Needs <c>com.kepler.invoker.forkjoin.impl.forkjoininvoker.actived</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class KeplerForkJoinAttribute : Attribute
+{
+    /// <summary>The same arguments for all.</summary>
+    public const string EqualArguments = "equals";
+
+    /// <summary>Appends arrays, lists and sets, and merges maps, in the order of the tags. The last one wins in a map.</summary>
+    public const string Collections = "complex";
+
+    /// <summary>What makes the arguments of each instance: <see cref="EqualArguments"/>, or a name that the application registers.</summary>
+    public string Fork { get; init; } = EqualArguments;
+
+    /// <summary>What makes one result out of all: <see cref="Collections"/>, or a name that the application registers.</summary>
+    public string Join { get; init; } = Collections;
+}
+
+/// <summary>
+/// Sends a call to every instance that the registry lists when it begins. If one of them fails, the others still get it, and then the
+/// call fails. Needs <c>com.kepler.invoker.impl.broadcastinvoker.actived</c>.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class KeplerBroadcastAttribute : Attribute;
+
+/// <summary>
 /// Lets callers without the contract call the operation. They can find it by the names of its parameters, so to rename one
 /// breaks them.
 /// </summary>

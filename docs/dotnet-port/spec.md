@@ -1,7 +1,7 @@
 ---
 title: "PRD: Kepler for .NET"
 type: prd
-status: accepted (S0 to S5, S7, S8 without JSON)
+status: accepted (S0 to S9, S8 without JSON)
 accepted: 2026-12-23
 date: 2026-12-23
 baseline: ddec6bf
@@ -11,7 +11,7 @@ tags: [kepler, dotnet-port, prd, spec]
 
 # PRD: Kepler for .NET
 
-**Status:** signed off for slices S0 to S4, and for [S7 and S5](plan-s7-s5.md), on 2026-12-23. [S8](plan-s8.md) followed on 2026-12-24, without JSON. [S6](plan-s6.md) followed on 2026-12-25. [S9](plan-s9.md) is planned and waits for sign-off. See [Sign-off](#sign-off).
+**Status:** signed off for slices S0 to S4, and for [S7 and S5](plan-s7-s5.md), on 2026-12-23. [S8](plan-s8.md) followed on 2026-12-24, without JSON. [S6](plan-s6.md) followed on 2026-12-25. [S9](plan-s9.md) followed on the same day. See [Sign-off](#sign-off).
 
 | Read | For |
 |---|---|
@@ -203,7 +203,7 @@ Ranked by value against cost. Each is a row in the matrix.
 
 ## Build plan
 
-Data layer first, as you prefer. **Sign-off covers S0 to S7, S8a and S8b.** S9 is [planned](plan-s9.md). **M1 is interoperability, not parity.** Parity needs S5 to S9 as well, and dropping any row from them is your decision.
+Data layer first, as you prefer. **Sign-off covers S0 to S9, apart from S8c.** **M1 is interoperability, not parity.** Parity needs S5 to S9 as well, and dropping any row from them is your decision.
 
 | Slice | Delivers | Exit test |
 |---|---|---|
@@ -223,7 +223,9 @@ Data layer first, as you prefer. **Sign-off covers S0 to S7, S8a and S8b.** S9 i
 | **S8a** Generic server. **Done** | [Plan](plan-s8.md#s8a-generic-server) | The generic rows of the table pass for all pairings |
 | **S8b** Validation. **Done** | [Plan](plan-s8.md#s8b-validation) | Invalid arguments never leave a validating caller, and never reach a validating service |
 | S8c JSON. **Not built** | [Plan](plan-s8.md#s8c-json-only-if-needed). Only if a node uses it | — |
-| S9 Patterns | Fork/join, broadcast, compete, compensation | Crash-restart test never compensates a finished call |
+| **S9a** Fork/join and broadcast. **Done** | [Plan](plan-s9.md#s9a-all-of-them) | A missing tag or instance is a failure, never a result with a gap |
+| **S9b** Compensation | [Plan](plan-s9.md#s9b-compensation) | After `kill -9` at any point: a call whose success the application has seen is never undone, and any other that began is undone at least once |
+| **S9c** Compete | [Plan](plan-s9.md#s9c-the-fastest) | One slow instance does not slow down the call |
 
 Each slice is test-first, reviewed independently and pushed separately.
 
@@ -252,7 +254,7 @@ Each slice is test-first, reviewed independently and pushed separately.
 
 ## Decisions needed
 
-D1 to D4 were accepted on 2026-12-23. D6 was built as recommended. D5 is open. D7 to D9 are in the [plan for S7 and S5](plan-s7-s5.md#decisions). D10 to D13 were accepted on 2026-12-24. They are in the [plan for S8](plan-s8.md#decisions). D14 to D17 were accepted on 2026-12-25. They are in the [plan for S6](plan-s6.md#decisions). D18 to D21 are open, in the [plan for S9](plan-s9.md#decisions).
+D1 to D4 were accepted on 2026-12-23. D6 was built as recommended. D5 is open. D7 to D9 are in the [plan for S7 and S5](plan-s7-s5.md#decisions). D10 to D13 were accepted on 2026-12-24. They are in the [plan for S8](plan-s8.md#decisions). D14 to D17 were accepted on 2026-12-25. They are in the [plan for S6](plan-s6.md#decisions). D18 to D21 were accepted on the same day. They are in the [plan for S9](plan-s9.md#decisions).
 
 | # | Question | Recommendation | Alternative |
 |---|---|---|---|
@@ -276,4 +278,4 @@ The sign-off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisi
 | [S7, then S5](plan-s7-s5.md) | Signed off by the user, 2026-12-23 |
 | [S8](plan-s8.md) | S8a and S8b signed off by the user, 2026-12-24. S8c is not built |
 | [S6](plan-s6.md) | Signed off by the user, 2026-12-25 |
-| [S9](plan-s9.md) | Planned, waiting for sign-off |
+| [S9](plan-s9.md) | Signed off by the user, 2026-12-25 |

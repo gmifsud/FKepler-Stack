@@ -24,13 +24,13 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
         telemetry.CallAsync(invocation, ActivityKind.Client, connections.Time, observed => RunAsync(invocation, rules, observed, cancellationToken));
 
     private Task<object?> RunAsync(Invocation invocation, CallRules rules, ObservedCall? observed, CancellationToken cancellationToken) =>
-        CallDeadline.RunAsync(invocation, rules.Policy, connections.Time, (deadline, either) => RepeatAsync(invocation, rules, observed, deadline, either, cancellationToken), cancellationToken);
+        CallDeadline.RunAsync(invocation, rules.Policy, connections.Time, (deadline, either) => RepeatAsync(invocation, rules, observed, deadline, either, cancellationToken), rules.Branch, cancellationToken);
 
     /// <param name="cancellationToken">Ends the call, also when its time is over.</param>
     /// <param name="given">Only what the caller has passed.</param>
     private async Task<object?> RepeatAsync(Invocation invocation, CallRules rules, ObservedCall? observed, Deadline? deadline, CancellationToken cancellationToken, CancellationToken given)
     {
-        var (policy, balancer) = (rules.Policy, rules.Balancer);
+        var policy = rules.Policy;
         var service = invocation.Operation.Service;
         // An attempt that may have reached the operation is repeated once at most: the request may be what broke the provider
         var mayRunAgain = invocation.Operation.IsIdempotent;
@@ -47,7 +47,7 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
         while (true)
         {
             var changed = table.Changed;
-            var candidates = table.Active(service) ?? throw new InvalidOperationException($"This node does not follow {service}: it has no client for it, has not started, or '{KeplerKeys.Import.Name}' is off");
+            var candidates = table.Active(service) ?? throw InstanceTable.NotFollowed(service);
             Candidate? chosen;
             Breaker? breaker;
             Breaker.Pass? pass;
@@ -57,8 +57,8 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
                 breaker = chosen is null ? null : BreakerOf(chosen);
                 pass = breaker?.TryEnter();
             }
-            // Another call was faster, and tries the instance now
-            while (breaker is not null && pass is null);
+            // Another call was faster, and tries the instance now. If it must be this one, it is tried twice
+            while (breaker is not null && pass is null && rules.Branch?.Target is null);
 
             KeplerException? failure = null;
             // Another instance can be tried at once, unless the provider is overloaded: its peers will not be better off
@@ -73,9 +73,8 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
                 try
                 {
                     // Without a breaker, a call must cost no more than it did before there were any
-                    return trial is null
-                        ? await ExchangeAsync(chosen.Link, invocation, Prepare(chosen, last), null, cancellationToken).ConfigureAwait(false)
-                        : await TryAsync(chosen, trial).ConfigureAwait(false);
+                    var attempt = trial is null ? ExchangeAsync(chosen.Link, invocation, Prepare(chosen, last), null, cancellationToken) : TryAsync(chosen, trial);
+                    return await (rules.Branch?.FollowAsync(attempt) ?? attempt).ConfigureAwait(false);
                 }
                 catch (KeplerException again) when (!again.IsFinal && (again.Code.ProvesNothingRan() || (mayRunAgain && again.Code.LeavesItOpen())))
                 {
@@ -118,15 +117,20 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
             }
 
             // What the first attempt left open outlasts whatever the second says about itself
-            KeplerException GiveUp() => mayHaveRun ?? failure ?? NoInstance(service, tag, pinned, candidates.Count(candidate => BreakerOf(candidate) is { IsOpen: true }));
+            KeplerException GiveUp() => mayHaveRun ?? failure ?? NoInstance(service, tag, pinned, rules.Branch?.Target, candidates.Count(candidate => BreakerOf(candidate) is { IsOpen: true }));
 
             Candidate? Choose(bool evenTried = false)
             {
+                if (rules.Branch?.Target is { } target)
+                {
+                    return !evenTried && tried.Contains(target) ? null : candidates.FirstOrDefault(candidate => candidate.Instance.Id == target);
+                }
+
                 Func<Candidate, bool>? leavesOut = (evenTried || tried.Count == 0) && policy.FailureLimit == int.MaxValue
                     ? null
                     : candidate => (!evenTried && tried.Contains(candidate.Instance.Id)) || BreakerOf(candidate) is { IsOpen: true };
                 return pinned is null
-                    ? Router.Choose(candidates, candidate => candidate.Instance, tag, balancer, leavesOut, isRepeated: tried.Count > 0)
+                    ? Router.Choose(candidates, candidate => candidate.Instance, tag, rules.Balancer, leavesOut, isRepeated: tried.Count > 0, needsTag: rules.Branch is { NeedsTag: true })
                     : candidates.FirstOrDefault(candidate => candidate.Instance.Id.Sid == pinned && leavesOut?.Invoke(candidate) != true);
             }
         }
@@ -166,10 +170,11 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
             : candidate.Breakers.GetOrAdd(service, _ => new Breaker(_suspensions, connections.Time, connections.Random));
     }
 
-    private KeplerException NoInstance(ServiceKey service, string tag, string? pinned, int suspended) => new(
+    private KeplerException NoInstance(ServiceKey service, string tag, string? pinned, InstanceId? target, int suspended) => new(
         FailureCode.Unavailable,
+        target is not null ? $"{PeerText.Shown(target.Host)}:{target.Port}, an instance of {service}, is not connected" :
         $"No instance of {service} is connected{(pinned is not null ? $" with the sid '{pinned}'" : tag.Length > 0 ? $" that serves the tag '{PeerText.Shown(tag)}'" : "")}{(suspended > 0 ? $", apart from {suspended} that did not answer and get no calls for now" : "")}",
-        table.FailureOf(service));
+        table.FailureOf(service, target));
 
     private void Report(Change change, ServiceKey service, InstanceId instance)
     {

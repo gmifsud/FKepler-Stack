@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Kepler.Configuration;
 using Kepler.Registry;
 
 namespace Kepler.Routing;
@@ -44,9 +45,10 @@ public sealed class InstanceTable(ConnectionSettings settings) : IAsyncDisposabl
                 _retiring.Add(gone!);
                 _ = RetireAsync(gone!);
             }
-        }
 
-        Refresh();
+            // Under the same lock, so that a service is never known without its instances
+            Refresh();
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -77,6 +79,18 @@ public sealed class InstanceTable(ConnectionSettings settings) : IAsyncDisposabl
     /// <summary>The instances of a service that are connected. Null if this node does not follow the service.</summary>
     internal IReadOnlyList<Candidate>? Active(ServiceKey service) => _active.GetValueOrDefault(service);
 
+    /// <summary>All instances of a service, connected or not. Null if this node does not follow the service.</summary>
+    internal IReadOnlyList<Instance>? Registered(ServiceKey service)
+    {
+        lock (_gate)
+        {
+            return _services.GetValueOrDefault(service);
+        }
+    }
+
+    internal static InvalidOperationException NotFollowed(ServiceKey service) =>
+        new($"This node does not follow {service}: it has no client for it, has not started, or '{KeplerKeys.Import.Name}' is off");
+
     /// <summary>Calls that wait for a reply, from any instance.</summary>
     internal int PendingCalls
     {
@@ -102,11 +116,12 @@ public sealed class InstanceTable(ConnectionSettings settings) : IAsyncDisposabl
     }
 
     /// <summary>Why an instance of a service is not connected, if any is not.</summary>
-    internal Exception? FailureOf(ServiceKey service)
+    /// <param name="only">The only instance of interest. Null for any.</param>
+    internal Exception? FailureOf(ServiceKey service, InstanceId? only = null)
     {
         lock (_gate)
         {
-            return _services.GetValueOrDefault(service, []).Select(instance => _connections.GetValueOrDefault(instance.Id))
+            return _services.GetValueOrDefault(service, []).Where(instance => only is null || instance.Id == only).Select(instance => _connections.GetValueOrDefault(instance.Id))
                 .FirstOrDefault(connection => connection is { Link: null, Failure: not null })?.Failure;
         }
     }

@@ -61,6 +61,7 @@ public static class KeplerServices
         services.TryAddSingleton<IConnectionObserver, ConnectionLog>();
         services.TryAddSingleton<InstanceTable>();
         services.TryAddSingleton<Fallbacks>();
+        services.TryAddSingleton<ForkJoinStrategies>();
         services.TryAddSingleton<ICallInvoker>(CreateInvoker);
         services.TryAddSingleton<Validations>();
         services.TryAddSingleton<Exports>();
@@ -99,7 +100,8 @@ public static class KeplerServices
         RuledInvoker nearest = settings.Get(KeplerKeys.LocalCalls)
             ? new LocalInvoker(remote, provider.GetRequiredService<ServiceExports>(), rules, provider.GetRequiredService<Admission>(), provider.GetRequiredService<IServerObserver>(), time, telemetry)
             : remote;
-        var guarded = new GuardedInvoker(nearest, provider.GetRequiredService<Fallbacks>().Services, rules, time, telemetry);
+        var branching = new BranchingInvoker(nearest, provider.GetRequiredService<InstanceTable>(), provider.GetRequiredService<ForkJoinStrategies>(), rules, time, telemetry);
+        var guarded = new GuardedInvoker(branching, provider.GetRequiredService<Fallbacks>().Services, rules, time, telemetry);
         return provider.GetRequiredService<Validations>().For(ValidatedCalls.Made) is { } validation ? new ValidatingInvoker(guarded, validation, time, telemetry) : guarded;
     }
 
@@ -191,6 +193,22 @@ public sealed class KeplerBuilder
         _ = KeyOf<TService>();
         Services.TryAddScoped<TImplementation>();
         Services.AddSingleton(new Fallback(typeof(TService), typeof(TImplementation)));
+        return this;
+    }
+
+    /// <summary>Registers a way to make the arguments for each branch of a call, for <see cref="KeplerForkJoinAttribute.Fork"/>.</summary>
+    /// <param name="split">Gets the arguments of the call, the tags of the branch, and its number from zero. Must return as many arguments.</param>
+    public KeplerBuilder AddFork(string name, Func<IReadOnlyList<object?>, string, int, IReadOnlyList<object?>> split)
+    {
+        Services.AddSingleton(new ForkStrategy(name, split));
+        return this;
+    }
+
+    /// <summary>Registers a way to make one result out of two, for <see cref="KeplerForkJoinAttribute.Join"/>.</summary>
+    /// <param name="combine">Gets what the tags so far have given, and the result for the next one. Never null: a branch without a result is left out.</param>
+    public KeplerBuilder AddJoin(string name, Func<object, object, object?> combine)
+    {
+        Services.AddSingleton(new JoinStrategy(name, combine));
         return this;
     }
 

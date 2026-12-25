@@ -1,5 +1,6 @@
 using Kepler.Calls;
 using Kepler.Configuration;
+using Kepler.Contracts;
 using Kepler.Messages;
 using Kepler.Registry;
 using Kepler.Routing;
@@ -50,6 +51,8 @@ internal sealed partial class KeplerNode(
     Exports exports,
     ServiceExports services,
     Fallbacks fallbacks,
+    ForkJoinStrategies strategies,
+    ServiceCatalogue catalogue,
     IChannelListenerFactory listeners,
     RequestDispatcher dispatcher,
     GenericCalls generic,
@@ -80,6 +83,7 @@ internal sealed partial class KeplerNode(
     {
         // Otherwise the first call would find out what is wrong with them
         Check(settings);
+        strategies.Check(references.Keys.SelectMany(service => catalogue.Find(service)?.Operations ?? []));
         LogSwitchedOff();
         if (references.Keys.Any())
         {

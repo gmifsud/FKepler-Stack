@@ -21,11 +21,12 @@ public sealed class LocalInvoker(RuledInvoker remote, ServiceExports exports, Ca
     internal override Task<object?> InvokeAsync(Invocation invocation, CallRules rules, CancellationToken cancellationToken)
     {
         var operation = invocation.Operation;
-        var (settings, policy) = (rules.Settings, rules.Policy);
+        var settings = rules.Settings;
         if (invocation.Context.Instance is not null
+            || rules.Branch?.Target is not null
             || exports.Find(operation.Service) is not { } export
             || !export.Has(operation)
-            || export.RulesFor(settings) is var provided && !Router.IsFirstChoice(provided.Tag, policy.TagOf(invocation.Context)))
+            || export.RulesFor(settings) is var provided && !Router.IsFirstChoice(provided.Tag, rules.Policy.TagOf(invocation.Context)))
         {
             return remote.InvokeAsync(invocation, rules, cancellationToken);
         }
@@ -67,8 +68,8 @@ public sealed class LocalInvoker(RuledInvoker remote, ServiceExports exports, Ca
 
         Task<object?> StartAsync()
         {
-            var context = CallContext.Received(policy.HeadersOf(invocation.Context, time), provided.Access.Withholds);
-            return !operation.IsOneWay ? CallDeadline.RunAsync(invocation, policy, time, (deadline, either) => RunAsync(context with { Deadline = provided.FollowsBudgets ? deadline : null }, either).WaitAsync(either), cancellationToken)
+            var context = CallContext.Received(rules.Policy.HeadersOf(invocation.Context, time), provided.Access.Withholds);
+            return !operation.IsOneWay ? CallDeadline.RunAsync(invocation, rules.Policy, time, (deadline, either) => RunAsync(context with { Deadline = provided.FollowsBudgets ? deadline : null }, either).WaitAsync(either), rules.Branch, cancellationToken)
                 : refused ?? RunAsync(context, admission.Abandoned);
         }
 
@@ -148,6 +149,13 @@ public sealed class LocalInvoker(RuledInvoker remote, ServiceExports exports, Ca
                 // Its caller does not wait to hear of it, or is not told
                 _observer.OperationFailed(operation, (refusal as KeplerException)?.Withheld ?? refusal);
                 throw;
+            }
+
+            if (rules.Branch is { } branch)
+            {
+                // In this order: whoever gives up the call then either sees that this may have run, or keeps it from running
+                branch.Sent();
+                either.ThrowIfCancellationRequested();
             }
 
             var run = Task.Run(

@@ -47,6 +47,9 @@ public class Main {
 			// first or last
 			Main.provider("oracle-hop-" + args[1] + ".xml");
 			break;
+		case "cluster":
+			Main.provider("oracle-cluster.xml");
+			break;
 		case "chain":
 			Main.chain();
 			break;

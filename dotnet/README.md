@@ -73,6 +73,51 @@ builder.Services.AddKepler(kepler => kepler.UseZooKeeper().AddClient<IOrderServi
 - **To reach one instance,** set `CallContext.Instance` to its sid (`com.kepler.host.impl.serverhost.sid`). Tags and weights do not matter then. If it is not connected, the call fails with `UNAVAILABLE` and goes nowhere else. Such a call always takes the network, even to the node itself. The calls that the service makes are free again.
 - **Generic calls** need no contract. Register the service with `AddGenericClient(key)`, then use `GenericClient`. Results of unregistered types arrive as maps of their fields. The operation must allow it: with `@Generic` in Java, and [here](#generic-calls) in .NET. As arguments, use simple types, `object[]`, `string[]`, `List<object>` and `Dictionary<string, object>`. Register any other type with `AddType<T>()`, `List<string>` included.
 
+### Calls to several instances
+
+Two attributes on an operation of the contract. The provider needs neither, and can be a Java node.
+
+```csharp
+[KeplerForkJoin]                       // one instance for each tag, and one result out of all
+Task<IReadOnlyList<Order>> FindAsync(string customer);
+
+[KeplerBroadcast]                      // every instance
+Task EvictAsync(string key);
+```
+
+**Both need a switch,** as in Java. Without it, the call fails and names the setting, because one instance instead of all would look like a success.
+
+| Setting | Effect |
+|---|---|
+| `com.kepler.invoker.forkjoin.impl.forkjoininvoker.actived` | Allows fork/join |
+| `com.kepler.invoker.forkjoin.impl.forkjoininvoker.tags` | One branch for each entry, separated by `;`. It can have a value per profile. An entry can be a list with commas, like any tag. An empty one is for the instances without a tag, but not at the end. Without this setting, it is an ordinary call |
+| `com.kepler.invoker.impl.broadcastinvoker.actived` | Allows broadcast |
+
+| | Fork/join | Broadcast |
+|---|---|---|
+| Who gets it | One instance **with the tag,** for each entry. Java takes an untagged one if there is none | Every instance that the registry lists when the call begins: those with the first tag of the call that anyone has, or else those without a tag. Also with the priority `0`, or while [suspended](#when-a-provider-fails) |
+| One of them fails | The call fails at once, and gives up the others | The others still get it. Then the call fails, and names every instance that did, unless it was for one only |
+| Result | Joined in the order of the tags. A branch that returns null is left out | None. The operation must not have one |
+
+- **For everything around it, it is one call:** one deadline, one place in the client limit, one answer of a fallback. Each branch has its own attempts, and shows as a call of its own in [traces and metrics](#traces-and-metrics).
+- **`UNAVAILABLE` still promises that nothing has run,** in no branch. If it ran in part, the code is `INTERNAL`, unless a failure says more. An exception that the operation declares arrives as itself, but only inside if several instances of a broadcast fail.
+- **An instance that is listed but not connected** gets a broadcast if the connection comes up within `actualinvoker.timeout` (3 s). Otherwise it counts as failed. So a node that has just died can make a broadcast fail until ZooKeeper notices.
+- **A broadcast is not a queue.** An instance that registers a moment later misses it, and if the caller dies halfway, some have it and others do not.
+- **An operation for a broadcast should stand repetition.** A node that crashed and is back gets it once, although the registry lists it twice for a while. But whoever repeats a broadcast that failed sends it to everybody again.
+- **With `CallContext.Instance`,** only that instance gets the call.
+
+**Joining.** Lists, sets and arrays are appended, and maps are merged: if two tags have the same key, the last one wins. Any other type needs a join of yours, or the node does not start. Arguments are the same for all, unless a fork of yours changes them. It must not change the lists or objects that it gets, because all branches share them. If a node [validates](#validation) the calls that it makes, it checks what the caller has passed, and not what a fork makes of it.
+
+**The entries must not overlap.** If one instance has two of the tags, it can answer for both, and its data comes twice.
+
+```csharp
+kepler.AddFork("by-region", (arguments, tag, index) => [arguments[0], tag])
+      .AddJoin("sum", (left, right) => (int)left + (int)right);
+
+[KeplerForkJoin(Fork = "by-region", Join = "sum")]
+Task<int> CountAsync(string customer, string region);
+```
+
 ### Which instance gets a call
 
 Chance decides, in proportion to the weight that each instance publishes (`com.kepler.host.host.priority`). These settings change that, under Java's names:
