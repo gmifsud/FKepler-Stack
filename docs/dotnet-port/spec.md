@@ -11,7 +11,7 @@ tags: [kepler, dotnet-port, prd, spec]
 
 # PRD: Kepler for .NET
 
-**Status:** signed off for slices S0 to S4, and for [S7 and S5](plan-s7-s5.md), on 2026-12-23. [S8](plan-s8.md) followed on 2026-12-24, without JSON. [S6](plan-s6.md) followed on 2026-12-25. S9 needs a new sign-off. See [Sign-off](#sign-off).
+**Status:** signed off for slices S0 to S4, and for [S7 and S5](plan-s7-s5.md), on 2026-12-23. [S8](plan-s8.md) followed on 2026-12-24, without JSON. [S6](plan-s6.md) followed on 2026-12-25. [S9](plan-s9.md) is planned and waits for sign-off. See [Sign-off](#sign-off).
 
 | Read | For |
 |---|---|
@@ -203,7 +203,7 @@ Ranked by value against cost. Each is a row in the matrix.
 
 ## Build plan
 
-Data layer first, as you prefer. **Sign-off covers S0 to S7, S8a and S8b.** S9 is an outline. **M1 is interoperability, not parity.** Parity needs S5 to S9 as well, and dropping any row from them is your decision.
+Data layer first, as you prefer. **Sign-off covers S0 to S7, S8a and S8b.** S9 is [planned](plan-s9.md). **M1 is interoperability, not parity.** Parity needs S5 to S9 as well, and dropping any row from them is your decision.
 
 | Slice | Delivers | Exit test |
 |---|---|---|
@@ -252,7 +252,7 @@ Each slice is test-first, reviewed independently and pushed separately.
 
 ## Decisions needed
 
-D1 to D4 were accepted on 2026-12-23. D6 was built as recommended. D5 is open. D7 to D9 are in the [plan for S7 and S5](plan-s7-s5.md#decisions). D10 to D13 were accepted on 2026-12-24. They are in the [plan for S8](plan-s8.md#decisions). D14 to D17 were accepted on 2026-12-25. They are in the [plan for S6](plan-s6.md#decisions).
+D1 to D4 were accepted on 2026-12-23. D6 was built as recommended. D5 is open. D7 to D9 are in the [plan for S7 and S5](plan-s7-s5.md#decisions). D10 to D13 were accepted on 2026-12-24. They are in the [plan for S8](plan-s8.md#decisions). D14 to D17 were accepted on 2026-12-25. They are in the [plan for S6](plan-s6.md#decisions). D18 to D21 are open, in the [plan for S9](plan-s9.md#decisions).
 
 | # | Question | Recommendation | Alternative |
 |---|---|---|---|
@@ -276,4 +276,4 @@ The sign-off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisi
 | [S7, then S5](plan-s7-s5.md) | Signed off by the user, 2026-12-23 |
 | [S8](plan-s8.md) | S8a and S8b signed off by the user, 2026-12-24. S8c is not built |
 | [S6](plan-s6.md) | Signed off by the user, 2026-12-25 |
-| S9 | Not signed off. Not planned yet |
+| [S9](plan-s9.md) | Planned, waiting for sign-off |
