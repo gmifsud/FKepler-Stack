@@ -76,6 +76,9 @@ public class Main {
 		case "entries":
 			Entries.run(args[1], args[2], args[3]);
 			break;
+		case "push":
+			Entries.push(args[1], args[2], args[3], args[4], args[5], args[6]);
+			break;
 		case "codec":
 			Codec.run(Byte.parseByte(args[1]), args[2]);
 			break;

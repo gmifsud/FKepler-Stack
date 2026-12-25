@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Net;
 using System.Net.Sockets;
+using System.Text;
 
 namespace Kepler.Interop.Tests;
 
@@ -11,6 +12,7 @@ internal sealed class BreakableProxy : IAsyncDisposable
     private const int UpdateRequest = 5;
     private const int ListRequest = 8;
     private const int ListWithStateRequest = 12;
+    private const int Ephemeral = 1;
     private const int EphemeralSequential = 3;
     private const int WatchEvent = -1;
 
@@ -19,6 +21,7 @@ internal sealed class BreakableProxy : IAsyncDisposable
     private readonly int _port;
     private readonly Task _loop;
     private Func<byte[], bool>? _lose;
+    private Func<byte[], bool>? _drop;
 
     public BreakableProxy(string server)
     {
@@ -44,8 +47,16 @@ internal sealed class BreakableProxy : IAsyncDisposable
     /// <summary>Breaks the connection after ZooKeeper has created the next ephemeral node, and before the client learns of it.</summary>
     public void LoseNextCreation() => _lose = request => Int32(request, 4) == CreateRequest && Int32(request, request.Length - 4) == EphemeralSequential;
 
+    /// <summary>Breaks the connection for good after ZooKeeper has created the next entry of a node, which is not numbered, and before the client learns of it.</summary>
+    /// <param name="tree">What the path contains.</param>
+    public void LoseNextEntry(string tree) => _lose = request =>
+        Int32(request, 4) == CreateRequest && Int32(request, request.Length - 4) == Ephemeral && request.AsSpan().IndexOf(Encoding.UTF8.GetBytes(tree)) >= 0 && (Down = true);
+
     /// <summary>Breaks the connection for good after ZooKeeper has changed a node, and before the client learns of it.</summary>
     public void LoseNextUpdate() => _lose = request => Int32(request, 4) == UpdateRequest && (Down = true);
+
+    /// <summary>Breaks the connection for good before ZooKeeper learns that the client wants to change a node.</summary>
+    public void DropNextUpdate() => _drop = request => Int32(request, 4) == UpdateRequest && (Down = true);
 
     /// <summary>Breaks the connection when the client next asks for the children of a node.</summary>
     public void LoseNextListing() => _lose = request => Int32(request, 4) is ListRequest or ListWithStateRequest;
@@ -93,6 +104,13 @@ internal sealed class BreakableProxy : IAsyncDisposable
                 var up = CopyAsync(client.GetStream(), server.GetStream(), frame =>
                 {
                     // A request is its number, its type and its content. The last content of a creation is the kind of node
+                    if (frame.Length > 8 && _drop is { } drop && drop(frame))
+                    {
+                        _drop = null;
+                        broken.Cancel();
+                        return false;
+                    }
+
                     if (frame.Length > 8 && _lose is { } lose && lose(frame))
                     {
                         _lose = null;

@@ -42,7 +42,8 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
             return Refuse(format, peer, head, FailureCode.NotFound, $"{PeerText.Shown($"{head.Service}")} is not provided here", observed);
         }
 
-        if (export.Access.Check(peer, head.Headers) is { } denied)
+        var rules = export.Rules;
+        if (rules.Access.Check(peer, head.Headers) is { } denied)
         {
             return Refuse(format, peer, head, denied, denied == FailureCode.Unauthenticated ? "A credential is missing or wrong" : "The caller is not allowed to use this service", observed);
         }
@@ -53,7 +54,7 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
             format = new GenericReplies(format);
         }
 
-        var deadline = export.FollowsBudgets ? Budget.From(head.Headers, sid, time) : null;
+        var deadline = rules.FollowsBudgets ? Budget.From(head.Headers, sid, time) : null;
         if (deadline?.Left == TimeSpan.Zero)
         {
             return Refuse(format, peer, head, FailureCode.DeadlineExceeded, TimeIsUp, observed);
@@ -161,7 +162,7 @@ public sealed class RequestDispatcher(ServiceExports exports, TypeCatalogue type
         object? result;
         try
         {
-            using ((CallContext.Received(head.Headers, export.Access.Withholds) with { Deadline = deadline }).Replace())
+            using ((CallContext.Received(head.Headers, rules.Access.Withholds) with { Deadline = deadline }).Replace())
             {
                 result = await export.RunAsync(operation, arguments, cancelled).ConfigureAwait(false);
             }

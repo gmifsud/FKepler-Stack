@@ -14,7 +14,7 @@ public class NodeTests
     {
         var settings = Of(("com.kepler.host.impl.serverhost.sid", "node1"));
 
-        var (before, after) = (new LocalNode(settings, "10.0.0.1", 9876).Id, new LocalNode(settings, "10.0.0.1", 9876).Id);
+        var (before, after) = (new LocalNode(new CurrentSettings(settings), "10.0.0.1", 9876).Id, new LocalNode(new CurrentSettings(settings), "10.0.0.1", 9876).Id);
 
         Assert.Equal(("node1", "node1"), (before.Sid, after.Sid));
         // Java clients compare host, port and process id only
@@ -29,7 +29,7 @@ public class NodeTests
             ("com.kepler.config.profile.enabled", "true"), ("com.kepler.host.host.location", "Rack1"), ("com.kepler.host.host.name", "shop"),
             ("com.kepler.host.host.group", "team"), ("com.kepler.host.host.token", "t"), ("com.kepler.host.host.token_publish", "true"), ("com.kepler.host.host.tag", "blue"),
             ("orders.com.kepler.host.host.tag", "canary"), ("orders.com.kepler.host.host.priority", "9"));
-        var node = new LocalNode(settings, "10.0.0.1", 9876);
+        var node = new LocalNode(new CurrentSettings(settings), "10.0.0.1", 9876);
 
         Assert.Equal(
             new Instance(Orders, node.Id) { Tag = "canary", Weight = 9, Location = "rack1", Token = "t", Application = "shop", Group = "team" },
@@ -39,13 +39,13 @@ public class NodeTests
 
     [Fact]
     public void A_node_without_a_port_provides_nothing() =>
-        Assert.Throws<InvalidOperationException>(() => new LocalNode(Of(), "h", 0).Provide(Orders));
+        Assert.Throws<InvalidOperationException>(() => new LocalNode(new CurrentSettings(Of()), "h", 0).Provide(Orders));
 
     [Fact]
     public void Sid_and_token_are_random_by_default()
     {
         var settings = Of(("com.kepler.host.host.token_publish", "true"));
-        var (one, two) = (new LocalNode(settings, "h", 1), new LocalNode(settings, "h", 1));
+        var (one, two) = (new LocalNode(new CurrentSettings(settings), "h", 1), new LocalNode(new CurrentSettings(settings), "h", 1));
 
         Assert.NotEqual(one.Id.Sid, two.Id.Sid);
         Assert.NotEqual(one.Provide(Orders).Token, two.Provide(Orders).Token);
@@ -55,7 +55,7 @@ public class NodeTests
     /// <summary>Everyone who reaches the registry can read it there.</summary>
     [Fact]
     public void The_token_is_published_only_if_asked() =>
-        Assert.Empty(new LocalNode(Of(("com.kepler.host.host.token", "t")), "h", 1).Provide(Orders).Token);
+        Assert.Empty(new LocalNode(new CurrentSettings(Of(("com.kepler.host.host.token", "t"))), "h", 1).Provide(Orders).Token);
 
     [Fact, Parity("KP-REG-11")]
     public async Task A_profile_can_switch_publishing_and_observing_off()
@@ -65,7 +65,7 @@ public class NodeTests
             ("quiet.com.kepler.zookeeper.zkcontext.export", "false"), ("quiet.com.kepler.zookeeper.zkcontext.import", "false"));
         await using var registry = new InMemoryRegistry(new InMemoryRegistry.Store());
         var membership = new Membership(settings, registry);
-        var node = new LocalNode(settings, "10.0.0.1", 9876);
+        var node = new LocalNode(new CurrentSettings(settings), "10.0.0.1", 9876);
         var (quiet, orders) = (new Reports(), new Reports());
 
         Assert.False(await membership.PublishAsync(node, Orders, "quiet", TestContext.Current.CancellationToken));

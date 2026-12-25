@@ -55,7 +55,7 @@ public abstract class ServiceRegistryContract
     {
         // A registry need not be one
         Assert.SkipUnless(node is INodeBoard, "Nodes are not shown here");
-        ((INodeBoard)node).Show(new NodeStatus("s", "1", host, 1, "g", "a", new Dictionary<string, object>()), new Dictionary<string, string>());
+        ((INodeBoard)node).Show(new NodeStatus("s", "1", host, 1, "g", "a", new Dictionary<string, object>()), new Dictionary<string, string>(), pushed => pushed);
     }
 
     protected static async Task UntilAsync(Func<Task<bool>> condition)

@@ -1240,10 +1240,10 @@ public sealed class CallTests : IAsyncDisposable
 
     private IShop Client(TimeProvider time, params (string Key, string Value)[] settings) => (IShop)ServiceProxy.Create(
         _catalogue.Contracts.Single(),
-        new CallInvoker(_table, _codec, _connections with { Time = time }, new Settings(((string Key, string Value)[])
+        new CallInvoker(_table, _codec, _connections with { Time = time }, new CallRulesOfServices(new CurrentSettings(new Settings(((string Key, string Value)[])
         [
             ("com.kepler.invoker.impl.actualinvoker.interval", $"{RetryInterval}"), ("com.kepler.invoker.impl.actualinvoker.timeout", $"{RetryTime}"), .. settings,
-        ] is var all ? all.Select(entry => KeyValuePair.Create(entry.Key, entry.Value)) : []), _ => null, new NodeTelemetry(_meter)));
+        ] is var all ? all.Select(entry => KeyValuePair.Create(entry.Key, entry.Value)) : [])), _ => null, _connections.Random), new NodeTelemetry(_meter)));
 
     private sealed class Observer(CallTests test) : IConnectionObserver
     {

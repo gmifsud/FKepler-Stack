@@ -34,7 +34,7 @@ public sealed class InMemoryRegistry(InMemoryRegistry.Store store) : IServiceReg
         return Task.CompletedTask;
     }
 
-    public void Show(NodeStatus status, IReadOnlyDictionary<string, string> settings) => store.Show(this, status, settings);
+    public void Show(NodeStatus status, IReadOnlyDictionary<string, string> settings, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>> onPush) => store.Show(this, status, settings, onPush);
 
     public ValueTask DisposeAsync()
     {
@@ -57,7 +57,28 @@ public sealed class InMemoryRegistry(InMemoryRegistry.Store store) : IServiceReg
             }
         }
 
-        internal void Show(InMemoryRegistry owner, NodeStatus status, IReadOnlyDictionary<string, string> settings)
+        /// <summary>Writes to the settings that a node shows, as an operator would.</summary>
+        public void Push(string sid, IReadOnlyDictionary<string, string> pushed)
+        {
+            Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>> onPush;
+            lock (_gate)
+            {
+                onPush = _onPush[Entries[sid].Owner];
+            }
+
+            // One at a time
+            lock (_pushing)
+            {
+                var settings = onPush(pushed);
+                lock (_gate)
+                {
+                    var index = _shown.FindIndex(entry => entry.Status.Sid == sid);
+                    _shown[index] = _shown[index] with { Settings = settings };
+                }
+            }
+        }
+
+        internal void Show(InMemoryRegistry owner, NodeStatus status, IReadOnlyDictionary<string, string> settings, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>> onPush)
         {
             lock (_gate)
             {
@@ -70,10 +91,14 @@ public sealed class InMemoryRegistry(InMemoryRegistry.Store store) : IServiceReg
                 {
                     _shown[index] = (owner, status, settings);
                 }
+
+                _onPush[owner] = onPush;
             }
         }
 
         private readonly Lock _gate = new();
+        private readonly Lock _pushing = new();
+        private readonly Dictionary<InMemoryRegistry, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>>> _onPush = [];
         private readonly List<(InMemoryRegistry Owner, NodeStatus Status, IReadOnlyDictionary<string, string> Settings)> _shown = [];
         private readonly List<(InMemoryRegistry Owner, Instance Instance)> _instances = [];
         private readonly List<Observation> _observations = [];

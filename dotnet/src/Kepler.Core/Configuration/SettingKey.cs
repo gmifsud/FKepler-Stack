@@ -26,6 +26,9 @@ public abstract class SettingKey
 
     public abstract string DefaultText { get; }
 
+    /// <exception cref="InvalidSettingException">The value does not have the key's format.</exception>
+    internal abstract void Check(string name, string value);
+
     public static SettingKey<string> Text(string name, string defaultValue) =>
         new(name, defaultValue, "text", emptyIsUnset: false, value => (true, value));
 
@@ -61,6 +64,8 @@ public sealed class SettingKey<T> : SettingKey where T : notnull
 
     public override string DefaultText =>
         Default is bool flag ? (flag ? "true" : "false") : string.Create(CultureInfo.InvariantCulture, $"{Default}");
+
+    internal override void Check(string name, string value) => TryRead(new Dictionary<string, string> { [name] = value }, name, out _);
 
     /// <summary>Reads the value under <paramref name="name"/>, which is this key or this key with a profile.</summary>
     internal bool TryRead(IReadOnlyDictionary<string, string> values, string name, out T value)

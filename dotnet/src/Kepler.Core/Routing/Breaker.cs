@@ -28,8 +28,7 @@ internal enum Change
 /// Keeps the calls to one service away from an instance that does not answer them. After some failures in a row it opens. After a
 /// pause one call at a time may try the instance, and decides: it closes, or stays open for a longer pause.
 /// </summary>
-/// <param name="limit">So many failures in a row open it.</param>
-internal sealed class Breaker(int limit, Backoff pauses, TimeProvider time, Random random)
+internal sealed class Breaker(Backoff pauses, TimeProvider time, Random random)
 {
     private readonly Lock _gate = new();
     // Closed if zero
@@ -71,7 +70,8 @@ internal sealed class Breaker(int limit, Backoff pauses, TimeProvider time, Rand
     }
 
     /// <summary>Must be called once for every pass, or the instance may get no calls ever again.</summary>
-    public Change Leave(Pass pass, Verdict verdict)
+    /// <param name="limit">So many failures in a row open it. The caller says so, because a push can change it.</param>
+    public Change Leave(Pass pass, Verdict verdict, int limit)
     {
         lock (_gate)
         {

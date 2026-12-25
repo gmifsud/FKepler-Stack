@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using Kepler.Configuration;
 using Kepler.Contracts;
@@ -13,31 +12,25 @@ namespace Kepler.Calls;
 
 /// <summary>Calls the instances in an <see cref="InstanceTable"/>. One deadline covers everything, further attempts included.</summary>
 /// <param name="codec">The format of requests. Replies say which format they have.</param>
-/// <param name="profileOf">The configuration profile of a service.</param>
-public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, ConnectionSettings connections, Settings settings, Func<ServiceKey, string?> profileOf, NodeTelemetry telemetry) : ICallInvoker
+public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, ConnectionSettings connections, CallRulesOfServices rules, NodeTelemetry telemetry) : RuledInvoker(rules)
 {
     /// <summary>Java, too, tries an instance again after the delay for connections.</summary>
     private readonly Backoff _suspensions = new(connections.Reconnect.Longest, 12 * connections.Reconnect.Longest);
-    private readonly ConcurrentDictionary<ServiceKey, Callee> _callees = new();
 
-    public Task<object?> InvokeAsync(Invocation invocation, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(invocation);
-        var callee = _callees.GetOrAdd(invocation.Operation.Service, service => new Callee(CallPolicy.From(settings, profileOf(service)), Balancer.From(settings, profileOf(service), connections.Random)));
-        return telemetry.ObservesCalls ? ObserveAsync(invocation, callee, cancellationToken) : RunAsync(invocation, callee, null, cancellationToken);
-    }
+    internal override Task<object?> InvokeAsync(Invocation invocation, CallRules rules, CancellationToken cancellationToken) =>
+        telemetry.ObservesCalls ? ObserveAsync(invocation, rules, cancellationToken) : RunAsync(invocation, rules, null, cancellationToken);
 
-    private Task<object?> ObserveAsync(Invocation invocation, Callee callee, CancellationToken cancellationToken) =>
-        telemetry.CallAsync(invocation, ActivityKind.Client, connections.Time, observed => RunAsync(invocation, callee, observed, cancellationToken));
+    private Task<object?> ObserveAsync(Invocation invocation, CallRules rules, CancellationToken cancellationToken) =>
+        telemetry.CallAsync(invocation, ActivityKind.Client, connections.Time, observed => RunAsync(invocation, rules, observed, cancellationToken));
 
-    private Task<object?> RunAsync(Invocation invocation, Callee callee, ObservedCall? observed, CancellationToken cancellationToken) =>
-        CallDeadline.RunAsync(invocation, callee.Policy, connections.Time, (deadline, either) => RepeatAsync(invocation, callee, observed, deadline, either, cancellationToken), cancellationToken);
+    private Task<object?> RunAsync(Invocation invocation, CallRules rules, ObservedCall? observed, CancellationToken cancellationToken) =>
+        CallDeadline.RunAsync(invocation, rules.Policy, connections.Time, (deadline, either) => RepeatAsync(invocation, rules, observed, deadline, either, cancellationToken), cancellationToken);
 
     /// <param name="cancellationToken">Ends the call, also when its time is over.</param>
     /// <param name="given">Only what the caller has passed.</param>
-    private async Task<object?> RepeatAsync(Invocation invocation, Callee callee, ObservedCall? observed, Deadline? deadline, CancellationToken cancellationToken, CancellationToken given)
+    private async Task<object?> RepeatAsync(Invocation invocation, CallRules rules, ObservedCall? observed, Deadline? deadline, CancellationToken cancellationToken, CancellationToken given)
     {
-        var (policy, balancer) = callee;
+        var (policy, balancer) = (rules.Policy, rules.Balancer);
         var service = invocation.Operation.Service;
         // An attempt that may have reached the operation is repeated once at most: the request may be what broke the provider
         var mayRunAgain = invocation.Operation.IsIdempotent;
@@ -76,7 +69,7 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
             }
             else
             {
-                var trial = pass is { } entered ? new Trial(breaker!, entered, deadline, enough, connections.Time.GetTimestamp()) : null;
+                var trial = pass is { } entered ? new Trial(breaker!, entered, policy.FailureLimit, deadline, enough, connections.Time.GetTimestamp()) : null;
                 try
                 {
                     // Without a breaker, a call must cost no more than it did before there were any
@@ -170,7 +163,7 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
 
         Breaker? BreakerOf(Candidate candidate) => policy.FailureLimit == int.MaxValue
             ? null
-            : candidate.Breakers.GetOrAdd(service, _ => new Breaker(policy.FailureLimit, _suspensions, connections.Time, connections.Random));
+            : candidate.Breakers.GetOrAdd(service, _ => new Breaker(_suspensions, connections.Time, connections.Random));
     }
 
     private KeplerException NoInstance(ServiceKey service, string tag, string? pinned, int suspended) => new(
@@ -268,13 +261,11 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
         throw failure.Fault ?? new KeplerException(FailureCodes.FromWire(failure.Code), failure.Message) { RemoteType = failure.JavaType };
     }
 
-    /// <summary>A service that is called: what the settings say about it, and what is known from earlier calls.</summary>
-    private sealed record Callee(CallPolicy Policy, Balancer Balancer);
-
     /// <summary>What one attempt tells the breaker of its instance.</summary>
+    /// <param name="limit">So many failures in a row open the breaker.</param>
     /// <param name="ends">When the call must have ended. Null for never.</param>
     /// <param name="enough">The time that an instance should need at most.</param>
-    private sealed class Trial(Breaker breaker, Breaker.Pass pass, Deadline? ends, TimeSpan enough, long started)
+    private sealed class Trial(Breaker breaker, Breaker.Pass pass, int limit, Deadline? ends, TimeSpan enough, long started)
     {
         private Verdict _verdict = Verdict.None;
 
@@ -291,6 +282,6 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
             _ => _verdict,
         };
 
-        public Change End() => breaker.Leave(pass, _verdict);
+        public Change End() => breaker.Leave(pass, _verdict, limit);
     }
 }

@@ -117,7 +117,7 @@ public sealed class NodeBoardTests
         await using var registry = new InMemoryRegistry(_store);
         await using (var node = new ServiceCollection().AddLogging().AddSingleton<IServiceRegistry>(registry).AddSingleton<IConfiguration>(new ConfigurationBuilder().Build()).AddKepler(_ => { }).BuildServiceProvider())
         {
-            node.GetRequiredService<INodeBoard>().Show(new NodeStatus("s", "1", "h", 0, "g", "a", new Dictionary<string, object>()), new Dictionary<string, string>());
+            node.GetRequiredService<INodeBoard>().Show(new NodeStatus("s", "1", "h", 0, "g", "a", new Dictionary<string, object>()), new Dictionary<string, string>(), pushed => pushed);
         }
 
         Assert.Single(_store.Entries);
@@ -150,6 +150,6 @@ public sealed class NodeBoardTests
 
     private sealed class Broken : INodeBoard
     {
-        public void Show(NodeStatus status, IReadOnlyDictionary<string, string> settings) => throw new InvalidOperationException("no board");
+        public void Show(NodeStatus status, IReadOnlyDictionary<string, string> settings, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>> onPush) => throw new InvalidOperationException("no board");
     }
 }

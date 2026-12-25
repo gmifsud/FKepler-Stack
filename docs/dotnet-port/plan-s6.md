@@ -183,6 +183,18 @@ These are the 18. All others need a restart, as in Java, where a push for most o
 | S6b-8 | An entry that another session has put in the node's place changes nothing | Real ZooKeeper |
 | S6b-9 | A call allocates no more than before | `Kepler.Bench`, against `630586c` |
 
+**What differs from the plan**
+
+- **A setting whose switch is off is refused as well,** such as `demoteinvoker.demote` without `demoteinvoker.actived`. It would be shown, and do nothing. The switches themselves are read at the start only.
+- **So is a profile that nothing on the node has.** That is a typing error, or meant for another node.
+- **Calls that began without any limit are not counted** when a limit is pushed. Counting them would cost every call of every node something.
+- **S6b-5 also holds when a reply is lost.** The node then cannot know whether ZooKeeper has carried out its own request, so it compares contents as well as versions. If it cannot tell whether a push was lost, the log says that one may have been.
+- **S6b-5 does not cover the end of a session.** If a push arrives after a node has lost its connection, and the session then expires, the entry is gone with the push. The log only says that the session was lost.
+- **The node answers every push,** also one that already looks like the answer. Otherwise a sender could not tell the two apart.
+- **A push is refused if it and what is there exceed 512 KiB** together. The node could not show the result.
+- **S6b-9: 11,105 bytes for each call, and 11,107 before** (mean of three interleaved runs, one caller). The [table](performance.md#with-settings-that-can-change) has the rest.
+- **A failed registration is tried again until it succeeds.** The node has the new priority or tag by then, so it cannot take the push back.
+
 ## S6c: Sender, if you have none
 
 ```csharp

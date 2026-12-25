@@ -36,7 +36,7 @@ public sealed class GuardedInvokerTests : IDisposable
     }
 
     /// <summary>All other nodes.</summary>
-    private sealed class Remote : ICallInvoker
+    private sealed class Remote() : RuledInvoker(new CallRulesOfServices(new CurrentSettings(new Settings([])), _ => null, new Random(1)))
     {
         private int _running;
 
@@ -46,7 +46,7 @@ public sealed class GuardedInvokerTests : IDisposable
 
         public Func<CancellationToken, Task<object?>> Answer { get; set; } = _ => Task.FromResult<object?>("remote");
 
-        public async Task<object?> InvokeAsync(Invocation invocation, CancellationToken cancellationToken = default)
+        internal override async Task<object?> InvokeAsync(Invocation invocation, CallRules rules, CancellationToken cancellationToken)
         {
             Interlocked.Increment(ref Calls);
             var running = Interlocked.Increment(ref _running);
@@ -282,8 +282,7 @@ public sealed class GuardedInvokerTests : IDisposable
     private GuardedInvoker Invoker(bool hasFallback, params (string Key, string Value)[] settings) => new(
         _remote,
         new ServiceExports(hasFallback ? [new ServiceExport(new ServiceKey("a.Stock", "1"), _catalogue.Contracts.Single(), call => call(new LocalStock(this)))] : []),
-        new Settings(settings.Select(entry => KeyValuePair.Create(entry.Key, entry.Value))),
-        _ => "orders",
+        new CallRulesOfServices(new CurrentSettings(new Settings(settings.Select(entry => KeyValuePair.Create(entry.Key, entry.Value)))), _ => "orders", new Random(1)),
         TimeProvider.System,
         new NodeTelemetry(_recorder.Create(new(NodeTelemetry.Name))));
 

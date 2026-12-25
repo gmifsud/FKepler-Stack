@@ -36,6 +36,7 @@ public static class KeplerServices
         ArgumentNullException.ThrowIfNull(configure);
         services.TryAddSingleton(provider =>
             provider.GetRequiredService<IConfiguration>().ToKeplerSettings(provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(Settings).FullName!)));
+        services.TryAddSingleton<CurrentSettings>();
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<Membership>();
         services.TryAddSingleton<INodeBoard, RegistryBoard>();
@@ -87,19 +88,18 @@ public static class KeplerServices
     {
         var settings = provider.GetRequiredService<Settings>();
         var telemetry = provider.GetRequiredService<NodeTelemetry>();
-        Func<ServiceKey, string?> profileOf = provider.GetRequiredService<References>().ProfileOf;
+        var rules = new CallRulesOfServices(provider.GetRequiredService<CurrentSettings>(), provider.GetRequiredService<References>().ProfileOf, provider.GetRequiredService<ConnectionSettings>().Random);
         var remote = new CallInvoker(
             provider.GetRequiredService<InstanceTable>(),
             provider.GetRequiredService<PayloadFormats>().ForRequests,
             provider.GetRequiredService<ConnectionSettings>(),
-            settings,
-            profileOf,
+            rules,
             telemetry);
         var time = provider.GetRequiredService<TimeProvider>();
-        ICallInvoker nearest = settings.Get(KeplerKeys.LocalCalls)
-            ? new LocalInvoker(remote, provider.GetRequiredService<ServiceExports>(), settings, profileOf, provider.GetRequiredService<Admission>(), provider.GetRequiredService<IServerObserver>(), time, telemetry)
+        RuledInvoker nearest = settings.Get(KeplerKeys.LocalCalls)
+            ? new LocalInvoker(remote, provider.GetRequiredService<ServiceExports>(), rules, provider.GetRequiredService<Admission>(), provider.GetRequiredService<IServerObserver>(), time, telemetry)
             : remote;
-        var guarded = new GuardedInvoker(nearest, provider.GetRequiredService<Fallbacks>().Services, settings, profileOf, time, telemetry);
+        var guarded = new GuardedInvoker(nearest, provider.GetRequiredService<Fallbacks>().Services, rules, time, telemetry);
         return provider.GetRequiredService<Validations>().For(ValidatedCalls.Made) is { } validation ? new ValidatingInvoker(guarded, validation, time, telemetry) : guarded;
     }
 
@@ -247,7 +247,8 @@ internal sealed record KnownType(Type Type);
 /// </summary>
 internal sealed class RegistryBoard(IServiceRegistry registry) : INodeBoard
 {
-    public void Show(NodeStatus status, IReadOnlyDictionary<string, string> settings) => (registry as INodeBoard)?.Show(status, settings);
+    public void Show(NodeStatus status, IReadOnlyDictionary<string, string> settings, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>> onPush) =>
+        (registry as INodeBoard)?.Show(status, settings, onPush);
 }
 
 /// <summary>A service that this node calls: an interface, or only a key.</summary>

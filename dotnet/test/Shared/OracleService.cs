@@ -3,9 +3,9 @@ using System.Numerics;
 namespace Kepler.Testing;
 
 /// <summary>Does what OracleImpl.java does.</summary>
-public sealed class OracleService : IOracleService
+public class OracleService : IOracleService
 {
-    public Task<string?> TextAsync(string? value, CancellationToken cancellationToken = default) => Task.FromResult(value);
+    public virtual Task<string?> TextAsync(string? value, CancellationToken cancellationToken = default) => Task.FromResult(value);
 
     public Task<int> AddAsync(int a, int b) => Task.FromResult(unchecked(a + b));
 

@@ -44,6 +44,24 @@ public sealed partial class ZooKeeperRegistry
     [LoggerMessage(14, LogLevel.Warning, "{Path} is not from a Kepler node, because it is permanent. Whoever reads it is misled until somebody deletes it")]
     private static partial void LogPermanent(ILogger logger, string path);
 
+    [LoggerMessage(15, LogLevel.Warning, "{Count} pushes to {Path} were overwritten before this node could read them, and have changed nothing")]
+    private static partial void LogOverwritten(ILogger logger, int count, string path);
+
+    [LoggerMessage(16, LogLevel.Warning, "Somebody has written to {Path}, and it changes nothing. Pushes need '{Key}', because anyone could send them otherwise")]
+    private static partial void LogOpenToAll(ILogger logger, string path, string key);
+
+    [LoggerMessage(17, LogLevel.Warning, "What somebody has written to {Path} changes nothing, because it is not a map from texts to texts")]
+    private static partial void LogUnreadable(ILogger logger, Exception failure, string path);
+
+    [LoggerMessage(19, LogLevel.Warning, "A push to {Path} may have been overwritten before this node could read it. The connection was lost at the time, so this node cannot know")]
+    private static partial void LogPerhapsOverwritten(ILogger logger, string path);
+
+    [LoggerMessage(20, LogLevel.Warning, "A push to {Path} changes nothing, because {Size} bytes are too large together with what is there already")]
+    private static partial void LogPushTooLarge(ILogger logger, int size, string path);
+
+    [LoggerMessage(18, LogLevel.Error, "A push to {Path} has failed")]
+    private static partial void LogPushFailed(ILogger logger, Exception failure, string path);
+
     [LoggerMessage(13, LogLevel.Warning, "{Path} could not be written. Nobody needs it to call a service")]
     private static partial void LogNotShown(ILogger logger, Exception failure, string path);
 }

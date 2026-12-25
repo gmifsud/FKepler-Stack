@@ -16,7 +16,7 @@ public class BreakerTests
         public override double NextDouble() => 1;
     }
 
-    private Breaker New(int limit) => new(limit, new Backoff(First, Longest), _time, new Largest());
+    private Breaker New() => new(new Backoff(First, Longest), _time, new Largest());
 
     [Theory, Parity("KP-RES-09")]
     [InlineData(1)]
@@ -29,7 +29,7 @@ public class BreakerTests
         for (var round = 0; round < 200; round++)
         {
             var limit = random.Next(1, 5);
-            var breaker = New(limit);
+            var breaker = New();
             var running = new List<(Breaker.Pass Pass, int Phase)>();
             // The model: a phase lasts from one change to the next, and only what began in it counts in it
             var (phase, isOpen, inARow, pause) = (0, false, 0, TimeSpan.Zero);
@@ -57,7 +57,7 @@ public class BreakerTests
                         var ended = running[random.Next(running.Count)];
                         running.Remove(ended);
                         var verdict = (Verdict)random.Next(3);
-                        var change = breaker.Leave(ended.Pass, verdict);
+                        var change = breaker.Leave(ended.Pass, verdict, limit);
                         var expected = Change.None;
                         if (ended.Phase == phase && verdict == Verdict.Good)
                         {
@@ -84,10 +84,10 @@ public class BreakerTests
     [Fact, Parity("KP-RES-09")]
     public async Task Of_many_calls_at_the_same_moment_one_tries()
     {
-        var breaker = New(limit: 1);
+        var breaker = New();
         for (var round = 0; round < 200; round++)
         {
-            Assert.Equal(round == 0 ? Change.Opened : Change.None, breaker.Leave(breaker.TryEnter()!.Value, Verdict.Bad));
+            Assert.Equal(round == 0 ? Change.Opened : Change.None, breaker.Leave(breaker.TryEnter()!.Value, Verdict.Bad, limit: 1));
             _time.Advance(Longest);
             using var together = new Barrier(4);
 
@@ -101,7 +101,7 @@ public class BreakerTests
                 TaskCreationOptions.LongRunning,
                 TaskScheduler.Default)));
 
-            breaker.Leave(Assert.Single(passes.OfType<Breaker.Pass>()), Verdict.None);
+            breaker.Leave(Assert.Single(passes.OfType<Breaker.Pass>()), Verdict.None, limit: 1);
         }
     }
 }

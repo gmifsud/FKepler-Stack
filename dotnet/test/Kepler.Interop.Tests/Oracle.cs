@@ -91,6 +91,13 @@ public sealed class Oracle : IAsyncLifetime
         return await reader.CompletedAsync(StartLimit);
     }
 
+    /// <summary>Changes one setting of a node, with Kepler's own classes, and writes all others back as they were.</summary>
+    public async Task PushAsync(string root, string sid, string credential, string name, string value)
+    {
+        await using var pusher = OracleProcess.Start(Script, ["run", "push", ZooKeeper, root, sid, credential, name, value]);
+        await pusher.CompletedAsync(StartLimit);
+    }
+
     // Each node needs its own port. Java probes for a free one, but two nodes that start together can pick the same (KP-SRV-06)
     private OracleProcess Kepler(string[] properties, string[] command) => OracleProcess.Start(Script,
         [

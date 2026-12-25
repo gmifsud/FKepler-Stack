@@ -242,7 +242,17 @@ com.kepler.zookeeper.ZkSerial        { version, catalog, service, host }
 - **Java publishes secrets in both:** the ZooKeeper credential and the access token among the settings, and the whole command line as `app_arguments`. Everyone can read them *(measured)*. .NET sends neither.
 - **A Java node that restarts with a fixed `sid` stays without both,** because those of its old session still exist when it tries. Nor do they come back once somebody has deleted them *(measured)*.
 
-A configuration push is a `setData` on the target's own configuration node with a Hessian 1 string map; the node merges it, then recreates the node with the result.
+**A configuration push** is a `setData` on the target's own configuration node with a Hessian 1 string map. The node merges it, and then shows the result.
+
+| | Java | .NET |
+|---|---|---|
+| Who may push | Everyone | Whoever has the node's credential. Nobody if it has none |
+| Answer | Deletes the entry and creates it again, open to everyone | Writes in place, even if nothing changes. If the version has moved on since it read, it reads again |
+| Several pushes at once | Within a few milliseconds one is lost, or the second finds no entry *(measured)* | Those overwritten before the node could read them are counted by the version, and logged |
+| Unknown or unusable | Merged and shown, mostly without effect | The whole push is refused, and the entry shows what it did before |
+| No map of texts | Logged, and the entry shows what it did before | The same |
+
+A sender must therefore wait until the version has moved on from its own, or the entry has been created again, and only then compare what is there with what it has sent. If somebody writes without the version, what is there can also be their push.
 
 ## 9. Not known
 

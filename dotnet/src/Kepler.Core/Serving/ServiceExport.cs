@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Reflection;
+using Kepler.Configuration;
 using Kepler.Contracts;
 using Kepler.Validation;
 
@@ -8,6 +9,14 @@ namespace Kepler.Serving;
 /// <summary>Runs a call with an instance of the service, and releases the instance afterwards.</summary>
 public delegate Task<object?> ServiceActivation(Func<object, Task<object?>> call);
 
+/// <summary>What the settings say about calls to one service that this node provides.</summary>
+/// <param name="FollowsBudgets">Whether a call ends when its caller has no time left.</param>
+/// <param name="Tag">What this node is preferred for.</param>
+public sealed record ExportRules(AccessPolicy Access, bool FollowsBudgets = true, string Tag = "")
+{
+    public static ExportRules Open { get; } = new(AccessPolicy.Open);
+}
+
 /// <summary>A service that this node provides under one key.</summary>
 public sealed class ServiceExport
 {
@@ -15,16 +24,19 @@ public sealed class ServiceExport
 
     private readonly FrozenDictionary<string, string> _names;
 
+    private readonly Derived<ExportRules>? _rules;
+
     private delegate Task<object?> Body(object service, IReadOnlyList<object?> arguments, CancellationToken cancellationToken);
 
     /// <param name="key">Need not be the contract's own key: a service can have aliases and several versions.</param>
-    public ServiceExport(ServiceKey key, ServiceContract contract, ServiceActivation activation, AccessPolicy? access = null)
+    /// <param name="rules">Null if everyone may call the service, whatever the settings say.</param>
+    public ServiceExport(ServiceKey key, ServiceContract contract, ServiceActivation activation, Derived<ExportRules>? rules = null)
     {
         ArgumentNullException.ThrowIfNull(contract);
         Key = key;
         Contract = contract;
         Activation = activation;
-        Access = access ?? AccessPolicy.Open;
+        _rules = rules;
         _names = contract.Operations.Select(operation => operation.Name).Distinct().ToFrozenDictionary(name => name, name => $"{key.Name}/{name}");
         _bodies = contract.Operations.ToFrozenDictionary(operation => operation, CreateBody);
     }
@@ -33,13 +45,11 @@ public sealed class ServiceExport
 
     public ServiceContract Contract { get; }
 
-    public AccessPolicy Access { get; }
+    /// <summary>To be read once for each call, because a push can change them.</summary>
+    public ExportRules Rules => _rules?.Now ?? ExportRules.Open;
 
     /// <summary>The configuration profile of the service.</summary>
     public string? Profile { get; init; }
-
-    /// <summary>Whether a call ends when its caller has no time left.</summary>
-    public bool FollowsBudgets { get; init; } = true;
 
     /// <summary>How many calls may run and wait. Null for as many as the node allows.</summary>
     public ServiceLimit? Limit { get; init; }
@@ -48,6 +58,9 @@ public sealed class ServiceExport
     public RequestValidation? Validation { get; init; }
 
     private ServiceActivation Activation { get; }
+
+    /// <param name="read">What the caller has read already.</param>
+    internal ExportRules RulesFor(Settings read) => _rules?.For(read) ?? ExportRules.Open;
 
     /// <summary>False for a call without a contract, and for one with a contract that only resembles this one.</summary>
     internal bool Has(Operation operation) => _bodies.ContainsKey(operation);

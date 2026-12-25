@@ -1,5 +1,6 @@
 using Kepler.Calls;
 using Kepler.Configuration;
+using Kepler.Messages;
 using Kepler.Registry;
 using Kepler.Routing;
 using Kepler.Serving;
@@ -18,6 +19,8 @@ internal sealed class References(IEnumerable<Reference> references)
     public IEnumerable<ServiceKey> Keys => _profiles.Keys;
 
     public IEnumerable<Type> Interfaces => references.Select(reference => reference.Interface).OfType<Type>().Distinct();
+
+    public IEnumerable<string> Profiles => _profiles.Values.OfType<string>();
 
     public string? ProfileOf(ServiceKey service) => _profiles.GetValueOrDefault(service);
 
@@ -43,6 +46,7 @@ internal sealed partial class KeplerNode(
     InstanceTable table,
     ConnectionSettings connections,
     Settings settings,
+    CurrentSettings current,
     Exports exports,
     ServiceExports services,
     Fallbacks fallbacks,
@@ -61,24 +65,22 @@ internal sealed partial class KeplerNode(
     /// <summary>For the calls of a node that has to end without having been stopped.</summary>
     private static readonly TimeSpan LastChance = TimeSpan.FromSeconds(5);
 
+    /// <summary>Names of settings in one line.</summary>
+    private const int MaxLogged = 20;
+
+    private readonly Lock _publishing = new();
     private RequestServer? _server;
+    // Guarded by the lock
+    private bool _isLeaving;
     private LocalNode? _node;
 
     public Task StartingAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        foreach (var service in references.Keys)
-        {
-            // Otherwise the first call would find out what is wrong with them
-            _ = CallPolicy.From(settings, references.ProfileOf(service));
-            _ = Balancer.From(settings, references.ProfileOf(service), Random.Shared);
-            if (Protection.From(settings, references.ProfileOf(service)).IsSwitchedOff)
-            {
-                LogSwitchedOff(service, KeplerKeys.Demote.Name, fallbacks.Services.Find(service) is null ? "fail" : "get the fallback");
-            }
-        }
-
+        // Otherwise the first call would find out what is wrong with them
+        Check(settings);
+        LogSwitchedOff();
         if (references.Keys.Any())
         {
             if (connections.Blocked.Count > 0)
@@ -157,11 +159,100 @@ internal sealed partial class KeplerNode(
 
         try
         {
-            board.Show((_node ?? new LocalNode(settings, OwnAddress(), port: 0, token: "", exports.Sid)).Describe(), settings.Shown());
+            board.Show((_node ?? new LocalNode(current, OwnAddress(), port: 0, token: "", exports.Sid)).Describe(), current.Now.Shown(), OnPush);
         }
         catch (Exception failure)
         {
             LogNotShown(failure);
+        }
+    }
+
+    /// <exception cref="InvalidSettingException">This node cannot work with these settings.</exception>
+    private void Check(Settings candidate)
+    {
+        foreach (var service in references.Keys)
+        {
+            _ = CallRules.From(candidate, references.ProfileOf(service), connections.Random);
+        }
+
+        exports.Check(candidate);
+    }
+
+    /// <summary>Changes the settings of this node while it runs, all of them or none.</summary>
+    /// <returns>What is in force now.</returns>
+    private IReadOnlyDictionary<string, string> OnPush(IReadOnlyDictionary<string, string> pushed)
+    {
+        try
+        {
+            var changed = current.Push(pushed, [.. references.Profiles, .. exports.Profiles], Check);
+            if (changed.Count > 0)
+            {
+                LogPushed(string.Join(", ", changed.Take(MaxLogged).Select(PeerText.Shown)) + (changed.Count > MaxLogged ? $" and {changed.Count - MaxLogged} more" : ""));
+                LogSwitchedOff();
+            }
+
+            if (changed.Any(name => name.EndsWith(KeplerKeys.HostPriority.Name, StringComparison.Ordinal) || name.EndsWith(KeplerKeys.HostTag.Name, StringComparison.Ordinal)))
+            {
+                Republish();
+            }
+        }
+        catch (InvalidSettingException refused)
+        {
+            LogRefused(refused.Message);
+        }
+
+        return current.Now.Shown();
+    }
+
+    private void Republish()
+    {
+        if (_node is { } node)
+        {
+            foreach (var export in services.All)
+            {
+                _ = RepublishAsync(node, export);
+            }
+        }
+    }
+
+    /// <summary>Tries until the registry has what is in force. Of two pushes in a row, both may do so: each publishes the latest settings.</summary>
+    private async Task RepublishAsync(LocalNode node, ServiceExport export)
+    {
+        while (true)
+        {
+            Task published;
+            lock (_publishing)
+            {
+                if (_isLeaving)
+                {
+                    return;
+                }
+
+                // Asks for it at once, so whatever is asked for later comes after it
+                published = membership.PublishAsync(node, export.Key, export.Profile);
+            }
+
+            try
+            {
+                await published.ConfigureAwait(false);
+                return;
+            }
+#pragma warning disable CA1031 // Nobody waits for this, and there is a next attempt
+            catch (Exception failure)
+#pragma warning restore CA1031
+            {
+                LogNotRepublished(failure, export.Key);
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(settings.Get(KeplerKeys.RegistryRefresh)), time).ConfigureAwait(false);
+        }
+    }
+
+    private void LogSwitchedOff()
+    {
+        foreach (var service in references.Keys.Where(service => Protection.From(current.Now, references.ProfileOf(service)).IsSwitchedOff))
+        {
+            LogSwitchedOff(service, KeplerKeys.Demote.Name, fallbacks.Services.Find(service) is null ? "fail" : "get the fallback");
         }
     }
 
@@ -195,7 +286,7 @@ internal sealed partial class KeplerNode(
         }
 
         var listener = listeners.Listen();
-        _node = new LocalNode(settings, host, listener.Port, exports.ConnectToken, exports.Sid);
+        _node = new LocalNode(current, host, listener.Port, exports.ConnectToken, exports.Sid);
         _server = new RequestServer(listener, dispatcher, admission, observer, exports.RefusesConnection());
         telemetry.Watch(_server, services);
         _server.Start();
@@ -205,6 +296,11 @@ internal sealed partial class KeplerNode(
 
     private async Task WithdrawAsync(CancellationToken cancellationToken)
     {
+        lock (_publishing)
+        {
+            _isLeaving = true;
+        }
+
         using var enough = new CancellationTokenSource(WithdrawalTimeout, time);
         using var either = CancellationTokenSource.CreateLinkedTokenSource(enough.Token, cancellationToken);
         try
@@ -239,4 +335,13 @@ internal sealed partial class KeplerNode(
 
     [LoggerMessage(7, LogLevel.Warning, "Others cannot see what this node is and how it is configured")]
     private partial void LogNotShown(Exception failure);
+
+    [LoggerMessage(8, LogLevel.Information, "A push has changed {Settings}")]
+    private partial void LogPushed(string settings);
+
+    [LoggerMessage(9, LogLevel.Warning, "A push has been refused, and everything stays as it was. {Reason}")]
+    private partial void LogRefused(string reason);
+
+    [LoggerMessage(10, LogLevel.Warning, "The registry does not know yet what a push has changed for {Service}. Trying again")]
+    private partial void LogNotRepublished(Exception failure, ServiceKey service);
 }

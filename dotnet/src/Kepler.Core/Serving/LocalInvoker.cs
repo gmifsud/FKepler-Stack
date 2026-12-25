@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using Kepler.Calls;
 using Kepler.Configuration;
@@ -14,29 +13,28 @@ namespace Kepler.Serving;
 /// Caller and service share the arguments and the result, though, as in Java: neither is copied.
 /// </summary>
 /// <param name="remote">For everything else: also for a call that wants a certain instance, or a tag which this node does not have.</param>
-public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Settings settings, Func<ServiceKey, string?> profileOf, Admission admission, IServerObserver observer, TimeProvider time, NodeTelemetry telemetry) : ICallInvoker
+public sealed class LocalInvoker(RuledInvoker remote, ServiceExports exports, CallRulesOfServices rules, Admission admission, IServerObserver observer, TimeProvider time, NodeTelemetry telemetry) : RuledInvoker(rules)
 {
-    private readonly ConcurrentDictionary<ServiceKey, CallPolicy> _policies = new();
+    private readonly CallRulesOfServices _rules = rules;
     private readonly GuardedObserver _observer = new(observer);
 
-    public Task<object?> InvokeAsync(Invocation invocation, CancellationToken cancellationToken = default)
+    internal override Task<object?> InvokeAsync(Invocation invocation, CallRules rules, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(invocation);
         var operation = invocation.Operation;
-        var policy = _policies.GetOrAdd(operation.Service, service => CallPolicy.From(settings, profileOf(service)));
+        var (settings, policy) = (rules.Settings, rules.Policy);
         if (invocation.Context.Instance is not null
             || exports.Find(operation.Service) is not { } export
             || !export.Has(operation)
-            || !Router.IsFirstChoice(settings.Get(KeplerKeys.HostTag, export.Profile), policy.TagOf(invocation.Context)))
+            || export.RulesFor(settings) is var provided && !Router.IsFirstChoice(provided.Tag, policy.TagOf(invocation.Context)))
         {
-            return remote.InvokeAsync(invocation, cancellationToken);
+            return remote.InvokeAsync(invocation, rules, cancellationToken);
         }
 
         // Tried again later, or elsewhere, as if it came from another node
         var place = export.Limit?.TryJoin();
-        if (export.Limit is not null && place is null && settings.Get(KeplerKeys.Import, profileOf(operation.Service)))
+        if (export.Limit is not null && place is null && settings.Get(KeplerKeys.Import, _rules.ProfileOf(operation.Service)))
         {
-            return remote.InvokeAsync(invocation, cancellationToken);
+            return remote.InvokeAsync(invocation, rules, cancellationToken);
         }
 
         // Its caller does not wait for it, so the node must do so when it stops
@@ -44,7 +42,7 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
         {
             place?.Dispose();
             admission.LeaveRefused();
-            return remote.InvokeAsync(invocation, cancellationToken);
+            return remote.InvokeAsync(invocation, rules, cancellationToken);
         }
 
         // A remote one would not be sent then
@@ -69,8 +67,8 @@ public sealed class LocalInvoker(ICallInvoker remote, ServiceExports exports, Se
 
         Task<object?> StartAsync()
         {
-            var context = CallContext.Received(policy.HeadersOf(invocation.Context, time), export.Access.Withholds);
-            return !operation.IsOneWay ? CallDeadline.RunAsync(invocation, policy, time, (deadline, either) => RunAsync(context with { Deadline = export.FollowsBudgets ? deadline : null }, either).WaitAsync(either), cancellationToken)
+            var context = CallContext.Received(policy.HeadersOf(invocation.Context, time), provided.Access.Withholds);
+            return !operation.IsOneWay ? CallDeadline.RunAsync(invocation, policy, time, (deadline, either) => RunAsync(context with { Deadline = provided.FollowsBudgets ? deadline : null }, either).WaitAsync(either), cancellationToken)
                 : refused ?? RunAsync(context, admission.Abandoned);
         }
 

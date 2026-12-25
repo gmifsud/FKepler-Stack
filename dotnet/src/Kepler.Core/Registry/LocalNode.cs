@@ -9,7 +9,7 @@ public sealed class LocalNode
 {
     private const string UnknownGroup = "unknow";
 
-    private readonly Settings _settings;
+    private readonly CurrentSettings _settings;
     private readonly string _token;
     private readonly string _group;
 
@@ -17,16 +17,17 @@ public sealed class LocalNode
     /// <param name="port">Zero for a node that provides nothing.</param>
     /// <param name="token">What to publish as the connect token. Null for what the settings say.</param>
     /// <param name="sid">Null for what the settings say.</param>
-    public LocalNode(Settings settings, string host, int port, string? token = null, string? sid = null)
+    public LocalNode(CurrentSettings settings, string host, int port, string? token = null, string? sid = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentException.ThrowIfNullOrWhiteSpace(host);
         ArgumentOutOfRangeException.ThrowIfNegative(port);
         _settings = settings;
-        _token = token ?? TokenFrom(settings);
-        _group = settings.Get(KeplerKeys.HostGroup) is { Length: > 0 } group ? group : Environment.GetEnvironmentVariable("USER") ?? UnknownGroup;
+        var start = settings.Now;
+        _token = token ?? TokenFrom(start);
+        _group = start.Get(KeplerKeys.HostGroup) is { Length: > 0 } group ? group : Environment.GetEnvironmentVariable("USER") ?? UnknownGroup;
         // Java clients ignore the sid. If a restart kept the process id, they would drop the new instance when the old one expires
-        Id = new InstanceId(host, port, $"{Environment.ProcessId}-{Guid.NewGuid():N}", sid ?? SidFrom(settings));
+        Id = new InstanceId(host, port, $"{Environment.ProcessId}-{Guid.NewGuid():N}", sid ?? SidFrom(start));
     }
 
     public InstanceId Id { get; }
@@ -49,7 +50,7 @@ public sealed class LocalNode
     /// What everyone may know about this node. The names are Java's. Java also has the command line, which can contain secrets,
     /// paths, and memory at the start, for which there are meters.
     /// </summary>
-    public NodeStatus Describe() => new(Id.Sid, Id.ProcessId, Id.Host, Id.Port, _group, _settings.Get(KeplerKeys.HostName), new Dictionary<string, object>
+    public NodeStatus Describe() => new(Id.Sid, Id.ProcessId, Id.Host, Id.Port, _group, _settings.Now.Get(KeplerKeys.HostName), new Dictionary<string, object>
     {
         ["app_uptime"] = (long)(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds,
         ["env_name"] = $"{Environment.ProcessId}@{Environment.MachineName}",
@@ -61,6 +62,7 @@ public sealed class LocalNode
         ["system_version"] = Environment.OSVersion.VersionString,
     });
 
+    /// <summary>The instance as the settings describe it now.</summary>
     public Instance Provide(ServiceKey service, string? profile = null)
     {
         if (Id.Port == 0)
@@ -68,16 +70,23 @@ public sealed class LocalNode
             throw new InvalidOperationException("This node has no port, so it cannot provide anything");
         }
 
-        var weight = _settings.Get(KeplerKeys.HostPriority, profile);
+        var settings = _settings.Now;
         return new Instance(service, Id)
         {
-            Tag = _settings.Get(KeplerKeys.HostTag, profile),
-            Weight = weight >= 0 ? weight : throw new InvalidSettingException(KeplerKeys.HostPriority.Name, "zero or more"),
-            Location = _settings.Get(KeplerKeys.HostLocation).ToLowerInvariant(),
+            Tag = settings.Get(KeplerKeys.HostTag, profile),
+            Weight = WeightFrom(settings, profile),
+            Location = settings.Get(KeplerKeys.HostLocation).ToLowerInvariant(),
             Token = _token,
-            Application = _settings.Get(KeplerKeys.HostName),
+            Application = settings.Get(KeplerKeys.HostName),
             Group = _group,
         };
+    }
+
+    /// <exception cref="InvalidSettingException">It is negative.</exception>
+    public static int WeightFrom(Settings settings, string? profile)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        return settings.Get(KeplerKeys.HostPriority, profile) is >= 0 and var weight ? weight : throw new InvalidSettingException(KeplerKeys.HostPriority.Name, "zero or more");
     }
 
     private static string ValueOrRandom(string configured) => configured.Length > 0 ? configured : Guid.NewGuid().ToString();

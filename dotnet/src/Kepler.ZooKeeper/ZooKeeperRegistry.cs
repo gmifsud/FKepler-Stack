@@ -368,6 +368,15 @@ public sealed partial class ZooKeeperRegistry : IServiceRegistry, INodeBoard
                 {
                     observation.MarkStale(path);
                 }
+
+                foreach (var entry in _entries)
+                {
+                    // Not "|=", which would read first, and could undo what the loop writes in between
+                    if (entry.Path == path)
+                    {
+                        entry.IsUnfinished = true;
+                    }
+                }
             }
         }
         else

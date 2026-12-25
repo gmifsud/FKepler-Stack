@@ -13,7 +13,7 @@ using Client = org.apache.zookeeper.ZooKeeper;
 namespace Kepler.Interop.Tests;
 
 /// <summary>The registry against a real ZooKeeper, the version that the Java stack uses.</summary>
-public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContract
+public sealed partial class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContract
 {
     private const string Credential = "dotnet:secret";
 
@@ -472,7 +472,7 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
     public async Task A_Java_reader_decodes_what_a_node_shows()
     {
         await using var registry = Registry();
-        registry.Show(Status, new Dictionary<string, string> { ["com.kepler.host.host.name"] = "shop é \U0001F600", ["orders.com.kepler.host.host.tag"] = "" });
+        registry.Show(Status, new Dictionary<string, string> { ["com.kepler.host.host.name"] = "shop é \U0001F600", ["orders.com.kepler.host.host.tag"] = "" }, pushed => pushed);
         await ShownAsync();
 
         Assert.Equal(
@@ -498,7 +498,7 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
     public async Task What_a_node_shows_returns_with_a_new_session()
     {
         await using var registry = Registry();
-        registry.Show(Status, new Dictionary<string, string>());
+        registry.Show(Status, new Dictionary<string, string>(), pushed => pushed);
         await ShownAsync();
         var expired = await OwnerAsync(ConfigPath);
 
@@ -512,7 +512,7 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
     public async Task What_a_node_shows_returns_after_somebody_has_deleted_it()
     {
         await using var registry = Registry(refresh: 200);
-        registry.Show(Status, new Dictionary<string, string>());
+        registry.Show(Status, new Dictionary<string, string>(), pushed => pushed);
         await ShownAsync();
 
         await using var peer = await RawAsync();
@@ -532,11 +532,11 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
         long? old;
         await using (var before = Registry())
         {
-            before.Show(Status, new Dictionary<string, string>());
+            before.Show(Status, new Dictionary<string, string>(), pushed => pushed);
             await ShownAsync();
             old = await OwnerAsync(ConfigPath);
 
-            registry.Show(Status, new Dictionary<string, string>());
+            registry.Show(Status, new Dictionary<string, string>(), pushed => pushed);
             await registry.PublishAsync(Example("10.0.0.1"), Cancel);
             await Task.Delay(500, Cancel);
 
@@ -558,7 +558,7 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
         var log = new WarningLog();
         await using var registry = new ZooKeeperRegistry(Options(oracle.ZooKeeper, refresh: 100), log);
 
-        registry.Show(Status, new Dictionary<string, string>());
+        registry.Show(Status, new Dictionary<string, string>(), pushed => pushed);
         await UntilAsync(async () => await OwnerAsync(ConfigPath) is not null);
 
         await UntilAsync(() => Task.FromResult(log.Warnings.Any(warning => warning.Contains("permanent", StringComparison.Ordinal))));
@@ -574,13 +574,13 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
         await using (var other = Registry(("zkfactory.auth", "someone:else"), ("zkfactory.restrict_parents", "true")))
         {
             // Another name, because ZooKeeper can keep an entry until its session expires
-            other.Show(Status with { Sid = "other" }, new Dictionary<string, string>());
+            other.Show(Status with { Sid = "other" }, new Dictionary<string, string>(), pushed => pushed);
             await ShownAsync("other");
         }
 
         var log = new WarningLog();
         await using var registry = new ZooKeeperRegistry(Options(oracle.ZooKeeper, refresh: 100), log);
-        registry.Show(Status, new Dictionary<string, string>());
+        registry.Show(Status, new Dictionary<string, string>(), pushed => pushed);
         await registry.PublishAsync(Example("10.0.0.1"), Cancel);
         await Task.Delay(500, Cancel);
 
@@ -605,7 +605,7 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
         await registry.PublishAsync(Example("10.0.0.1"), Cancel);
         var session = registry.Client;
 
-        registry.Show(Status with { Sid = sid }, new Dictionary<string, string> { ["x"] = new('x', size) });
+        registry.Show(Status with { Sid = sid }, new Dictionary<string, string> { ["x"] = new('x', size) }, pushed => pushed);
         await registry.PublishAsync(Example("10.0.0.1") with { Weight = 1 }, Cancel);
         await UntilAsync(() => Task.FromResult(log.Warnings.Any(warning => warning.Contains($"{_root}_configs/", StringComparison.Ordinal))));
         // Would it be tried again at once?
@@ -619,7 +619,7 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
     public async Task Only_the_owner_can_change_what_a_node_shows_and_Java_nodes_can_still_join()
     {
         await using var registry = Registry();
-        registry.Show(Status, new Dictionary<string, string>());
+        registry.Show(Status, new Dictionary<string, string>(), pushed => pushed);
         await ShownAsync();
 
         await using var peer = await RawAsync();
@@ -634,7 +634,7 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
     public async Task Without_a_credential_a_node_shows_nothing()
     {
         await using var registry = Registry(("zkfactory.auth", ""));
-        registry.Show(Status, new Dictionary<string, string>());
+        registry.Show(Status, new Dictionary<string, string>(), pushed => pushed);
         await registry.ObserveAsync(Orders, _ => { }, Cancel);
         // Entries come last in each pass of the registry, and this takes another
         await registry.ObserveAsync(new ServiceKey("a.Other", "1"), _ => { }, Cancel);
@@ -644,7 +644,7 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
         Assert.Null(await peer.Client.existsAsync($"{_root}_configs"));
 
         await using var open = Registry(("zkfactory.auth", ""), ("zkfactory.open_acl", "true"));
-        open.Show(Status, new Dictionary<string, string>());
+        open.Show(Status, new Dictionary<string, string>(), pushed => pushed);
         await ShownAsync();
     }
 
@@ -652,7 +652,7 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
     public async Task The_paths_are_those_that_Java_is_configured_with()
     {
         await using var registry = Registry(("zkcontext.status", "/s"), ("zkcontext.config", "_c"));
-        registry.Show(Status, new Dictionary<string, string>());
+        registry.Show(Status, new Dictionary<string, string>(), pushed => pushed);
 
         await UntilAsync(async () => await OwnerAsync($"{_root}/s/sid-1") is not null && await OwnerAsync($"{_root}_c/sid-1") is not null);
     }
@@ -663,11 +663,11 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
 
     private string ConfigPath => $"{_root}_configs/sid-1";
 
-    /// <summary>One is allowed, because the client can lose its connection on a busy machine. What cannot succeed would fail again and again.</summary>
+    /// <summary>One is allowed, because ZooKeeperNetEx sometimes drops a healthy connection. See docs/dotnet-port/spec.md § Risks. What cannot succeed would fail again and again.</summary>
     private static void AssertNoRetries(WarningLog log) =>
         Assert.InRange(log.Warnings.Count(warning => warning.Contains("Trying again in", StringComparison.Ordinal)), 0, 1);
 
-    /// <summary>Waits for both entries. Either can come first, because the client can lose its connection in between.</summary>
+    /// <summary>Waits for both entries. Either can come first, because the client can drop its connection in between.</summary>
     private Task ShownAsync(string sid = "sid-1") => UntilAsync(async () => await EntriesAsync(sid) is not null);
 
     /// <summary>The session that an entry belongs to. Null if there is no entry.</summary>

@@ -110,6 +110,19 @@ dotnet/oracle/baseline.sh java net observed
 
 What S5 costs compared with S7 is in its [plan](plan-s7-s5.md#s5c-protecting-the-provider).
 
+## With settings that can change
+
+Since S6b, every call reads the current settings once, instead of what was fixed at the start. Measured with `Kepler.Bench` between `630586c` and S6b, in turns, one caller, 5 s warm-up and 5 s measured, on the machine above. Each value is the mean of three runs.
+
+| | Before | After |
+|---|---|---|
+| Bytes per call | 11,107 | 11,105 |
+| Calls per second | 10,965 | 10,926 |
+| p50 | 88 µs | 88 µs |
+| p99 | 164 µs | 170 µs |
+
+The runs differ from each other by up to 5%, so only the bytes say something. They are for calls to another node. Calls within the node were not measured.
+
 ## What this does not show
 
 - **Latency at a fixed arrival rate.** In a closed loop, a pause delays calls that are then never counted (coordinated omission). The p99 is the service time at a fixed number of callers.

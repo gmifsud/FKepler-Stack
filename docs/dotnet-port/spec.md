@@ -97,7 +97,7 @@ Names are in domain vocabulary, and no adapter type appears in a signature.
 | `IChannelListenerFactory`, `IChannelListener` | Driven | Take an address; accept channels | Sockets |
 | `IPayloadCodec` | Driven | Scan an envelope, materialise arguments, write a message. Chosen by serial ID | Hessian |
 | `IConnectionObserver`, `IServerObserver` | Driven | Told about connections to providers, and about what goes wrong while serving | Log |
-| `INodeBoard` | Driven | Show what this node is and how it is configured. From S6b on, also take changes | ZooKeeper |
+| `INodeBoard` | Driven | Show what this node is and how it is configured, and take changes | ZooKeeper |
 | `IRequestValidator` | Driven | Say which rules the arguments of a call break | DataAnnotations |
 | `ICompensationStore` (S9) | Driven | Durable compensation records | File |
 
@@ -217,7 +217,7 @@ Data layer first, as you prefer. **Sign-off covers S0 to S7, S8a and S8b.** S9 i
 | **S5b** Protecting the caller. **Done** | [Plan](plan-s7-s5.md#s5b-protecting-the-caller) | A hung provider stops getting calls, and recovers |
 | **S5c** Protecting the provider. **Done** | [Plan](plan-s7-s5.md#s5c-protecting-the-provider) | A saturated service and a greedy caller cost nobody else a call |
 | **S6a** Status and configuration nodes. **Done** | [Plan](plan-s6.md#s6a-status-and-configuration-nodes) | A Java reader decodes both, and neither has a secret |
-| S6b Push | [Plan](plan-s6.md#s6b-push) | A bad push changes nothing |
+| **S6b** Push. **Done** | [Plan](plan-s6.md#s6b-push) | A bad push changes nothing |
 | S6c Sender | [Plan](plan-s6.md#s6c-sender-if-you-have-none) | It says whether a push was applied or refused |
 | **S7** Observability. **Done** | [Plan](plan-s7-s5.md#s7-observability). Came before S5 | One trace spans Java, .NET and Java |
 | **S8a** Generic server. **Done** | [Plan](plan-s8.md#s8a-generic-server) | The generic rows of the table pass for all pairings |
@@ -242,7 +242,7 @@ Each slice is test-first, reviewed independently and pushed separately.
 |---|---|---|---|
 | Deployed Java nodes differ from this revision | Medium | High | Compare class names with a live registry before the first shared deployment |
 | A bad .NET node stops discovery in Java consumers | Low | **High** | A Java reader decodes every payload in S2. Trial on a separate root path first |
-| `ZooKeeperNetEx` was last released in 2019 | High | Medium | It works on .NET 10 against ZooKeeper 3.4.6 (probed). It sits behind `IServiceRegistry`, so it can be replaced alone |
+| `ZooKeeperNetEx` was last released in 2019 | High | Medium | It works on .NET 10 against ZooKeeper 3.4.6 (probed). **It sometimes drops a healthy connection,** above all when two messages arrive at once: `SocketContext.GetResult` takes a completed receive without data for a reset. The session survives and the registry tries again after 0.1 s, so the log has a warning and nothing is lost. It sits behind `IServiceRegistry`, so it can be replaced alone |
 | No maintained .NET Hessian library was found | Certain | Medium | Purpose-built codec, tested against Java in both directions |
 | Licence is unclear: this repository has no `LICENSE` file | Certain | High if published | Fine for internal work. Settle it before publishing packages ([D5](#decisions-needed)) |
 | Users rely on a Java defect | Low | Medium | Every deviation is a **Fix** row, and the [M1 notes](m1.md) list the ones that matter |

@@ -2,7 +2,7 @@
 
 The .NET port of the Kepler RPC stack. It joins a Kepler estate without changes to the Java nodes. The requirements and the plan are in the [PRD](../docs/dotnet-port/spec.md).
 
-**State: slices S7, S5, S8a, S8b and S6a, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
+**State: slices S7, S5, S8a, S8b, S6a and S6b, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
 
 ## Build and test
 
@@ -303,6 +303,25 @@ Keys, defaults and profiles are those of the [Java configuration reference](../d
 
 One default differs: a node accepts 10,000 connections (`resourcehandler.resources`), and Java any number. The port ignores `defaultserver.fragment`, because `max_frame` limits both directions, and the `idle_*` keys, because an idle connection is a healthy one (Java closes it after nine hours, and TCP keep-alive finds the dead ones). It ignores `zkfactory.retry_interval` and `retry_times`. It retries for as long as it runs, after 100 ms at first and at most every 10 s.
 
+### Changing settings while a node runs
+
+Whoever has the credential of a node can write to its settings, `/kepler_configs/<sid>`, as with Java nodes. The value is a Hessian 1 map from text to text. Send only what changes: what is missing from it stays as it is. A node also accepts everything that it has shown with one line changed, but then you vouch for all of it, and without `restrict_parents` somebody else may have written what you have read.
+
+| Area | What can change | When |
+|---|---|---|
+| Calls | `ackfuture.timeout`, `.timeout_propagate`, `.budget`, `actualinvoker.interval`, `.timeout`, `trace.enabled` | Next call |
+| Choice of an instance | `defaulthostcontext.routing`, `loadbalance.location_priority.<location>` | Next call |
+| Protection of the caller | `acktimeoutimpl.demotion`, `maininvoker.threshold_enabled`, `.threshold`, `defaultmockercontext.mock`, `demoteinvoker.demote` | Next call |
+| Protection of the provider | `defaultrejectcontext.reject`, `servicereject.reject`, `addressreject.address` | Next request, and the next connection |
+| Registration | `host.priority`, `host.tag` | At once, also in the registry. The priority `0` takes a provider out of service, as long as another one has more |
+
+- **All or nothing.** If one setting is unknown, needs a restart, is no valid value, names a profile that nothing here has, or has no effect because its switch (such as `demoteinvoker.actived`) is off, nothing changes. The log says which one and why, without its value. What only waits for another live setting is accepted, such as a limit while `threshold_enabled` is off.
+- **The node answers in the same place, always:** the next version of the entry is what is in force, unless somebody else has written without a version. If that is not what you have written, look at its log. A push of more than 512 KiB, together with what is there, is refused.
+- **Calls under way end by the rules that they began with.** A breaker stays open, and running calls still count for a new limit. Only those that began without any limit do not.
+- **Write with the version that you have read.** If two write without, the later one wins. The node logs how many it could not read, but not what was in them.
+- **It lasts as long as the process,** also in a new session. What must last longer belongs in the configuration.
+- **With `open_acl` and no credential, a node accepts nothing,** because anyone could switch off its access rules. It puts back what was there within 10 s.
+
 ## Registry
 
 ```csharp
@@ -311,6 +330,6 @@ services.AddKepler(kepler => kepler.UseZooKeeper());
 
 - **Publishing needs a credential**, unless `open_acl` is set. For the default `digest` scheme, set `com.kepler.zookeeper.zkfactory.auth` to `user:password`, from an environment variable or a secret store. **Do not use one that a Java node has:** Java publishes its own in `/kepler_configs`, where everyone can read it. With `restrict_parents`, every provider needs the same one. A consumer needs none.
 - **A node publishes a private address that is not loopback, or fails to start.** Java falls back to `localhost`. For a public address or a test on one machine, set `com.kepler.host.impl.serverhost.check` to `false`. Loopback is then the last choice, unless `serverhost.pattern` selects it.
-- **Every node shows what it is and how it is configured,** in `/kepler_status/<sid>` and `/kepler_configs/<sid>`, as Java nodes do. Everyone can read both, so the settings are only those that this port knows and that are no secret, and the command line is left out. They do include the address rules of a provider, and the status has the host, the process, the group (by default the user) and the operating system. A node that only calls others shows itself, too, if it has a credential or `open_acl`. Changing an entry does not change the node. If a node cannot write them, there is a warning, and the node works all the same.
+- **Every node shows what it is and how it is configured,** in `/kepler_status/<sid>` and `/kepler_configs/<sid>`, as Java nodes do. Everyone can read both, so the settings are only those that this port knows and that are no secret, and the command line is left out. They do include the address rules of a provider, and the status has the host, the process, the group (by default the user) and the operating system. A node that only calls others shows itself, too, if it has a credential or `open_acl`. If a node cannot write them, there is a warning, and the node works all the same.
 - **A node that cannot be read is skipped.** The counter `kepler.registry.invalid_nodes` of the meter `Kepler.ZooKeeper` counts it once, and a warning names its path.
 - **To use another registry**, register your own `IServiceRegistry`. `test/Shared/ServiceRegistryContract.cs` tests what it must do. `IChannelFactory`, `IChannelListenerFactory` and `IPayloadCodec` can be replaced in the same way, and `ChannelContract.cs` tests the first two. A codec replaces the built-in one with the same serial.

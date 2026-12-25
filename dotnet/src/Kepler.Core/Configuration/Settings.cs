@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using Kepler.Messages;
 
 namespace Kepler.Configuration;
 
@@ -75,6 +76,52 @@ public sealed class Settings
         }
 
         return shown;
+    }
+
+    /// <summary>These settings with those that differ from what is <see cref="Shown"/>.</summary>
+    /// <param name="names">Which ones do.</param>
+    /// <exception cref="InvalidSettingException">One of them has no effect while the node runs, or not that value.</exception>
+    internal Settings With(IReadOnlyDictionary<string, string> pushed, IReadOnlyCollection<string> profiles, out IReadOnlyList<string> names)
+    {
+        var shown = Shown();
+        var changes = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (given, untrimmed) in pushed)
+        {
+            var (name, value) = (given.Trim(JavaBlanks).ToLowerInvariant(), untrimmed.Trim(JavaBlanks));
+            if (shown.GetValueOrDefault(name) == value)
+            {
+                continue;
+            }
+
+            var plain = PlainName(name);
+            var readable = PeerText.Shown(name);
+            if (plain is null || KeplerKeys.Find(plain) is not { } key || !KeplerKeys.Live.TryGetValue(key, out var needed))
+            {
+                throw new InvalidSettingException(readable, "left out of a push, because it cannot change while the node runs");
+            }
+
+            if (needed is not null && !Get(needed))
+            {
+                throw new InvalidSettingException(readable, $"left out of a push, because it has no effect without '{needed.Name}', which cannot change while the node runs");
+            }
+
+            if (plain.Length < name.Length && !(_profiles && profiles.Contains(name[..^(plain.Length + 1)], StringComparer.OrdinalIgnoreCase)))
+            {
+                throw new InvalidSettingException(readable, "left out of a push, because nothing here has this profile");
+            }
+
+            // The key itself is about all other members, and nobody asks a profile for that
+            if (key.HasMembers && plain.Length == key.Name.Length && plain.Length < name.Length)
+            {
+                throw new InvalidSettingException(readable, "left out of a push, because it has no effect with a profile");
+            }
+
+            key.Check(readable, value);
+            changes[name] = value;
+        }
+
+        names = [.. changes.Keys];
+        return changes.Count == 0 ? this : new Settings(_values.Concat(changes));
     }
 
     /// <summary>Kepler keys that are set but not in <paramref name="used"/>: typing errors, and Java settings the port does not have.</summary>

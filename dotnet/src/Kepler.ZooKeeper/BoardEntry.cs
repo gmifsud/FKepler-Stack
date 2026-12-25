@@ -2,14 +2,18 @@ using System.Buffers;
 using System.Globalization;
 using Kepler.Contracts;
 using Kepler.Hessian;
+using Kepler.Messages;
 using Kepler.Registry;
 
 namespace Kepler.ZooKeeper;
 
 /// <summary>Something that this node shows of itself. See docs/dotnet-port/wire-contract.md § Registry.</summary>
-internal sealed class BoardEntry(string parent, string sid, byte[] content)
+/// <param name="onPush">Null if nobody may change it.</param>
+internal sealed class BoardEntry(string parent, string sid, byte[] content, Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>>? onPush = null)
 {
     private static readonly TypeCatalogue Types = new ServiceCatalogue([], [typeof(DefaultHostStatus), typeof(Dictionary<string, string>)]).Types;
+
+    private volatile bool _isUnfinished = true;
 
     // Java always uses its default format here, whatever format its calls use
     private static readonly HessianCodec Codec = new(HessianVersion.Hessian1, Types);
@@ -29,15 +33,27 @@ internal sealed class BoardEntry(string parent, string sid, byte[] content)
 
     public string Path { get; } = $"{parent}/{sid}";
 
-    /// <summary>What it should contain.</summary>
-    public byte[] Content => content;
+    public Func<IReadOnlyDictionary<string, string>, IReadOnlyDictionary<string, string>>? OnPush => onPush;
+
+    /// <summary>Whether the next pass must look at it, even if it is not time for everything. A watch can say so at any time.</summary>
+    public bool IsUnfinished
+    {
+        get => _isUnfinished;
+        set => _isUnfinished = value;
+    }
 
     // The rest belongs to the registry's loop
 
-    /// <summary>Whether the next pass must look at it, even if it is not time for everything.</summary>
-    public bool IsUnfinished { get; set; } = true;
+    /// <summary>What it should contain.</summary>
+    public byte[] Content { get; set; } = content;
 
-    /// <summary>Whether this node has written it. Otherwise it can be from an earlier call of <see cref="INodeBoard.Show"/>.</summary>
+    /// <summary>The last version that this node knows of. ZooKeeper counts every change from zero.</summary>
+    public int Version { get; set; }
+
+    /// <summary>Whether this node may have written the version after that one.</summary>
+    public bool IsUnconfirmed { get; set; }
+
+    /// <summary>Whether this node has tried to write it. Otherwise it can be from an earlier call of <see cref="INodeBoard.Show"/>.</summary>
     public bool IsWritten { get; set; }
 
     /// <summary>What has been logged.</summary>
@@ -55,6 +71,12 @@ internal sealed class BoardEntry(string parent, string sid, byte[] content)
     });
 
     public static byte[] Write(IReadOnlyDictionary<string, string> settings) => Write(settings.ToDictionary());
+
+    /// <exception cref="PayloadException">It is anything else than a map from texts to texts. No object is created then.</exception>
+    public static IReadOnlyDictionary<string, string> Read(ReadOnlyMemory<byte> pushed) =>
+        Codec.ReadValue(pushed, Types.Shape(typeof(Dictionary<string, string>))) is Dictionary<string, string> settings && !settings.ContainsValue(null!)
+            ? settings
+            : throw new PayloadException("There is no text for a name, or nothing at all");
 
     private static byte[] Write<T>(T value)
     {

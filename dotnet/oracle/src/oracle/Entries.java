@@ -12,10 +12,28 @@ import org.apache.zookeeper.ZooKeeper;
 import com.kepler.host.HostStatus;
 import com.kepler.serial.hessian.Hessian1Serial;
 
-/** Reads what a node shows of itself, as another Java program would: "STATUS sid|pid|...", "FACT key=value" and "CONFIG key=value". */
+/** Reads what a node shows of itself, or changes its settings, as another Java program would. It prints "STATUS sid|pid|...", "FACT key=value" and "CONFIG key=value". */
 class Entries {
 
-	static void run(String hosts, String root, String sid) throws Exception {
+	/** Changes one setting of a node, as a tool would that reads all of them, changes a line, and writes all of them back. */
+	static void push(String hosts, String root, String sid, String credential, String name, String value) throws Exception {
+		ZooKeeper zoo = Entries.connect(hosts);
+		zoo.addAuthInfo("digest", credential.getBytes("UTF-8"));
+		Hessian1Serial serial = new Hessian1Serial(null, null);
+		String path = root + "_configs/" + sid;
+		// The node may have just started
+		for (long end = System.currentTimeMillis() + 20000; zoo.exists(path, false) == null && System.currentTimeMillis() < end;) {
+			Thread.sleep(50);
+		}
+		@SuppressWarnings("unchecked")
+		Map<String, String> settings = serial.input(zoo.getData(path, false, null), Map.class);
+		settings.put(name, value);
+		zoo.setData(path, serial.output(settings, Map.class), -1);
+		zoo.close();
+		System.exit(0);
+	}
+
+	private static ZooKeeper connect(String hosts) throws Exception {
 		CountDownLatch connected = new CountDownLatch(1);
 		ZooKeeper zoo = new ZooKeeper(hosts, 30000, event -> {
 			if (event.getState() == KeeperState.SyncConnected) {
@@ -25,6 +43,11 @@ class Entries {
 		if (!connected.await(20, TimeUnit.SECONDS)) {
 			throw new IllegalStateException("No ZooKeeper at " + hosts);
 		}
+		return zoo;
+	}
+
+	static void run(String hosts, String root, String sid) throws Exception {
+		ZooKeeper zoo = Entries.connect(hosts);
 		PrintStream output = new PrintStream(System.out, true, "UTF-8");
 		Hessian1Serial serial = new Hessian1Serial(null, null);
 		HostStatus status = serial.input(zoo.getData(root + "_status/" + sid, false, null), HostStatus.class);

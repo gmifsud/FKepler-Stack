@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Kepler.Calls;
+using Kepler.Configuration;
 using Kepler.Contracts;
 using Kepler.Hessian;
 using Kepler.Messages;
@@ -976,7 +977,7 @@ public sealed class ServingTests : IAsyncDisposable
     public void One_key_cannot_have_two_implementations() =>
         Assert.Contains("a.Desk/1", Assert.Throws<ContractException>(() => new ServiceExports([Export(Key), Export(Key)])).Message, StringComparison.Ordinal);
 
-    private ServiceExport Export(ServiceKey key, AccessPolicy? access = null, ServiceLimit? limit = null) => new(key, _catalogue.Contracts.Single(), call => call(_desk), access) { Limit = limit };
+    private ServiceExport Export(ServiceKey key, AccessPolicy? access = null, ServiceLimit? limit = null) => new(key, _catalogue.Contracts.Single(), call => call(_desk), access is null ? null : new Derived<ExportRules>(new CurrentSettings(new Settings([])), _ => new ExportRules(access))) { Limit = limit };
 
     private RequestServer Serve(string host = "h1", AccessPolicy? access = null, ServerLimits? limits = null, Func<string, bool>? refuses = null, ServiceKey[]? keys = null, ServiceLimit? limit = null)
     {

@@ -1,4 +1,5 @@
 using System.Text;
+using Kepler.Messages;
 using Kepler.Registry;
 using Kepler.ZooKeeper;
 
@@ -15,4 +16,27 @@ public class BoardEntryTests
         Assert.StartsWith("Mt\0&com.kepler.host.impl.DefaultHostStatus", text, StringComparison.Ordinal);
         Assert.All(["sid", "sid-1", "pid", "42", "host", "10.0.0.1", "port", "9876", "group", "team", "application", "shop", "status", "app_uptime"], part => Assert.Contains($"S\0{(char)part.Length}{part}", text, StringComparison.Ordinal));
     }
+
+    [Fact, Parity("KP-CFG-04")]
+    public void Pushed_settings_are_texts_by_name()
+    {
+        Assert.Equal(new Dictionary<string, string> { ["a"] = "é", [""] = "" }, BoardEntry.Read(BoardEntry.Write(new Dictionary<string, string> { ["a"] = "é", [""] = "" })));
+        Assert.Empty(BoardEntry.Read("Mt\0\0z"u8.ToArray()));
+        // The class that Java writes for some maps
+        Assert.Equal(new Dictionary<string, string> { ["a"] = "b" }, BoardEntry.Read("Mt\0\u0011java.util.TreeMapS\0\u0001aS\0\u0001bz"u8.ToArray()));
+    }
+
+    [Theory, Parity("KP-CFG-04")]
+    [InlineData("")]
+    [InlineData("N")]
+    [InlineData("S\0\u0001a")]
+    [InlineData("Mt\0\0S\0\u0001aNz")]
+    [InlineData("Mt\0\0NS\0\u0001az")]
+    [InlineData("Mt\0\0S\0\u0001aI\0\0\0\u0001z")]
+    [InlineData("Mt\0\0S\0\u0001aMt\0\0zz")]
+    // Cut off
+    [InlineData("Mt\0\0S\0\u0001aS\0\u0001b")]
+    [InlineData("Mt\0\0S\0\u0001aS\0\u0005bz")]
+    [InlineData("com.kepler.x=1")]
+    public void Anything_else_is_refused(string pushed) => Assert.Throws<PayloadException>(() => BoardEntry.Read(Encoding.Latin1.GetBytes(pushed)));
 }

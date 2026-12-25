@@ -223,6 +223,16 @@ public static class KeplerKeys
 
     public static IReadOnlyList<SettingKey> NotInJava { get; } = [Budget, DrainTimeout, FrameTimeout, MaxBuffered, MaxRequests, MaxFrame, PublishToken, ZooKeeperOpenAcl, ZooKeeperRestrictParents, ZooKeeperStartUnconnected];
 
+    /// <summary>What can change while a node runs, and the switch without which it has no effect. The switch itself is read at the start.</summary>
+    public static IReadOnlyDictionary<SettingKey, SettingKey<bool>?> Live { get; } = new Dictionary<SettingKey, SettingKey<bool>?>
+    {
+        [CallTimeout] = null, [DeadlineForJava] = null, [Budget] = null, [RetryInterval] = null, [RetryTime] = null, [Trace] = null,
+        [Routing] = null, [LocationWeight] = LocationEnabled,
+        [FailureLimit] = null, [ClientLimitEnabled] = null, [ClientLimit] = null, [FallbackEnabled] = null, [Demote] = DemoteEnabled,
+        [RejectRule] = RejectEnabled, [RejectService] = RejectEnabled, [RejectAddress] = RejectEnabled,
+        [HostPriority] = null, [HostTag] = null,
+    };
+
     public static IReadOnlyList<SettingKey> All { get; } =
     [
         ProfilesEnabled,

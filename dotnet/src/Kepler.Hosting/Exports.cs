@@ -15,7 +15,7 @@ namespace Kepler.Hosting;
 internal sealed record Export(Type Interface, Type Implementation, string? Profile, IReadOnlyList<string>? Versions, IReadOnlyList<string> Aliases);
 
 /// <summary>Turns what the application has registered, and the settings, into what the core serves.</summary>
-internal sealed class Exports(IEnumerable<Export> exports, ServiceCatalogue catalogue, Settings settings, IServiceScopeFactory scopes, Validations validations)
+internal sealed class Exports(IEnumerable<Export> exports, ServiceCatalogue catalogue, Settings settings, CurrentSettings current, IServiceScopeFactory scopes, Validations validations)
 {
     private const string NoRule = "default";
     private const string ByService = "service";
@@ -28,21 +28,41 @@ internal sealed class Exports(IEnumerable<Export> exports, ServiceCatalogue cata
     /// <summary>The name of this node in the registry. Fixed here, because callers address what they send to it.</summary>
     public string Sid { get; } = LocalNode.SidFrom(settings);
 
+    /// <summary>The profiles of the services.</summary>
+    public IEnumerable<string> Profiles => exports.Select(export => export.Profile).OfType<string>();
+
     /// <summary>
     /// Whether a connection can be refused by its address alone. That takes a rule for every service: otherwise the peer may
     /// call the others.
     /// </summary>
-    public Func<string, bool>? RefusesConnection()
+    public Func<string, bool> RefusesConnection()
     {
-        var rules = exports.Select(export => AddressRule(export.Profile)).ToList();
-        return rules.Count == 0 || rules.Contains(null) ? null : peer => rules.TrueForAll(refuses => refuses!(peer));
+        var refuses = new Derived<Func<string, bool>>(current, now =>
+        {
+            var rules = exports.Select(export => AddressRule(now, export.Profile)).ToList();
+            return rules.Count == 0 || rules.Contains(null) ? _ => false : peer => rules.TrueForAll(refuses => refuses!(peer));
+        });
+        return peer => refuses.Now(peer);
+    }
+
+    /// <exception cref="InvalidSettingException">This node cannot serve with these settings.</exception>
+    public void Check(Settings candidate)
+    {
+        foreach (var export in exports)
+        {
+            _ = RulesFrom(candidate, export.Profile);
+            if (candidate.Get(KeplerKeys.Export, export.Profile))
+            {
+                _ = LocalNode.WeightFrom(candidate, export.Profile);
+            }
+        }
     }
 
     public ServiceExports Create() => new(exports.SelectMany(export =>
     {
         var contract = catalogue.Find(ServiceCatalogue.KeyOf(export.Interface)!)!;
-        var access = Access(export.Profile);
-        return KeysOf(export, contract.Key).Select(key => new ServiceExport(key, contract, ActivationOf(export.Implementation, scopes), access) { Profile = export.Profile, FollowsBudgets = settings.Get(KeplerKeys.Budget, export.Profile), Limit = LimitOf(export), Validation = validations.For(ValidatedCalls.Served) });
+        var rules = new Derived<ExportRules>(current, now => RulesFrom(now, export.Profile));
+        return KeysOf(export, contract.Key).Select(key => new ServiceExport(key, contract, ActivationOf(export.Implementation, scopes), rules) { Profile = export.Profile, Limit = LimitOf(export), Validation = validations.For(ValidatedCalls.Served) });
     }));
 
     /// <summary>One for each name and version, as in Java.</summary>
@@ -75,7 +95,9 @@ internal sealed class Exports(IEnumerable<Export> exports, ServiceCatalogue cata
         }
     };
 
-    private AccessPolicy Access(string? profile)
+    private ExportRules RulesFrom(Settings now, string? profile) => new(Access(now, profile), now.Get(KeplerKeys.Budget, profile), now.Get(KeplerKeys.HostTag, profile));
+
+    private AccessPolicy Access(Settings settings, string? profile)
     {
         var credentials = new Dictionary<string, string>();
         if (AccessToken.From(settings, profile) is { } access)
@@ -93,26 +115,26 @@ internal sealed class Exports(IEnumerable<Export> exports, ServiceCatalogue cata
             Credentials = credentials,
             // Callers may be ahead of this node, and send it already
             Secrets = [settings.Get(KeplerKeys.AccessTokenHeader)],
-            Refuses = Rule(profile),
+            Refuses = Rule(settings, profile),
         };
     }
 
-    private Func<string, bool>? Rule(string? profile) => RuleName(profile) switch
+    private static Func<string, bool>? Rule(Settings settings, string? profile) => RuleName(settings, profile) switch
     {
         NoRule => null,
         ByService => settings.Get(KeplerKeys.RejectService, profile) ? _ => true : null,
-        _ => AddressRule(profile),
+        _ => AddressRule(settings, profile),
     };
 
     /// <summary>Null if the address alone does not decide.</summary>
-    private Func<string, bool>? AddressRule(string? profile) => RuleName(profile) switch
+    private static Func<string, bool>? AddressRule(Settings settings, string? profile) => RuleName(settings, profile) switch
     {
         ByAddress => AddressRules.Parse(KeplerKeys.RejectAddress, settings.Get(KeplerKeys.RejectAddress, profile)),
         ByBoth when settings.Get(KeplerKeys.RejectService, profile) => AddressRules.Parse(KeplerKeys.RejectAddress, settings.Get(KeplerKeys.RejectAddress, profile)),
         _ => null,
     };
 
-    private string RuleName(string? profile)
+    private static string RuleName(Settings settings, string? profile)
     {
         var rule = settings.Get(KeplerKeys.RejectEnabled) ? settings.Get(KeplerKeys.RejectRule, profile) : NoRule;
         return rule is NoRule or ByService or ByAddress or ByBoth
