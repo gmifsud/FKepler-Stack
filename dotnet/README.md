@@ -309,7 +309,7 @@ One default differs: a node accepts 10,000 connections (`resourcehandler.resourc
 services.AddKepler(kepler => kepler.UseZooKeeper());
 ```
 
-- **Publishing needs a credential**, unless `open_acl` is set. For the default `digest` scheme, set `com.kepler.zookeeper.zkfactory.auth` to `user:password`, from an environment variable or a secret store. With `restrict_parents`, every provider needs the same one. A consumer needs none.
+- **Publishing needs a credential**, unless `open_acl` is set. For the default `digest` scheme, set `com.kepler.zookeeper.zkfactory.auth` to `user:password`, from an environment variable or a secret store. **Do not use one that a Java node has:** Java publishes its own in `/kepler_configs`, where everyone can read it. With `restrict_parents`, every provider needs the same one. A consumer needs none.
 - **A node publishes a private address that is not loopback, or fails to start.** Java falls back to `localhost`. For a public address or a test on one machine, set `com.kepler.host.impl.serverhost.check` to `false`. Loopback is then the last choice, unless `serverhost.pattern` selects it.
 - **A node that cannot be read is skipped.** The counter `kepler.registry.invalid_nodes` of the meter `Kepler.ZooKeeper` counts it once, and a warning names its path.
 - **To use another registry**, register your own `IServiceRegistry`. `test/Shared/ServiceRegistryContract.cs` tests what it must do. `IChannelFactory`, `IChannelListenerFactory` and `IPayloadCodec` can be replaced in the same way, and `ChannelContract.cs` tests the first two. A codec replaces the built-in one with the same serial.

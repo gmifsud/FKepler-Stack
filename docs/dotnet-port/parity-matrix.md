@@ -123,7 +123,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-SEC-01 | Access token | Checked after decoding. If the check is on but no token is configured, a request without one passes (`token/impl/AccessTokenContext.java:51-65`) | No | **Fix:** checked before arguments are materialised, constant-time, a missing token is refused (SEC-002) | S4 |
 | KP-SEC-02 | Connect token | Published in the registry, so it proves only registry access (`token/impl/ConnectTokenContext.java:29-41`) | No | **Keep** for calling Java providers. A .NET provider publishes one only if asked (SEC-004) | S4 |
 | KP-SEC-03 | Reject rules | By service, by reverse-DNS name, or both (`connection/reject/AddressReject.java:35-41`) | No | **Fix:** node-wide IP or CIDR rules on connect, and per-service rules after the scan | S4 |
-| KP-SEC-04 | Published configuration | Includes tokens and every JVM property (`config/PropertiesUtils.java:104`, `:335-339`) | Yes | **Fix:** allow-listed keys only (SEC-004) | S6 |
+| KP-SEC-04 | Published configuration | Includes tokens, the ZooKeeper credential and every JVM property (`config/PropertiesUtils.java:104`, `:335-339`). The status node has the command line, with every secret in it (`admin/status/impl/StatusStartup.java:61`) | Yes | **Fix:** allow-listed keys only (SEC-004) | S6 |
 | KP-SEC-05 | Transport encryption | None | — | **Later candidate:** see [spec § Not in scope](spec.md#not-in-scope) | — |
 
 ## Configuration
