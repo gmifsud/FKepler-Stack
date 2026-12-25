@@ -34,4 +34,16 @@ public sealed partial class ZooKeeperRegistry
 
     [LoggerMessage(10, LogLevel.Warning, "Anyone who reaches ZooKeeper can read the connect token of {Service}, because '{Key}' is on")]
     private static partial void LogPublishedToken(ILogger logger, ServiceKey service, string key);
+
+    [LoggerMessage(11, LogLevel.Information, "This node does not show what it is and how it is configured. That needs a credential in '{Key}'")]
+    private static partial void LogNothingShown(ILogger logger, string key);
+
+    [LoggerMessage(12, LogLevel.Warning, "{Path} belongs to another session. If this node has just restarted, it is its own, and will be replaced once that session has expired")]
+    private static partial void LogTaken(ILogger logger, string path);
+
+    [LoggerMessage(14, LogLevel.Warning, "{Path} is not from a Kepler node, because it is permanent. Whoever reads it is misled until somebody deletes it")]
+    private static partial void LogPermanent(ILogger logger, string path);
+
+    [LoggerMessage(13, LogLevel.Warning, "{Path} could not be written. Nobody needs it to call a service")]
+    private static partial void LogNotShown(ILogger logger, Exception failure, string path);
 }

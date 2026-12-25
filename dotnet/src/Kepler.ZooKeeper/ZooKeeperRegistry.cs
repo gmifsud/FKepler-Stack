@@ -17,7 +17,7 @@ namespace Kepler.ZooKeeper;
 /// removes the difference. Repeating a pass is harmless, so every failure has one remedy: run another.
 /// </para>
 /// </summary>
-public sealed partial class ZooKeeperRegistry : IServiceRegistry
+public sealed partial class ZooKeeperRegistry : IServiceRegistry, INodeBoard
 {
     /// <summary>The name of the meter. Its counter <c>kepler.registry.invalid_nodes</c> counts nodes that were skipped.</summary>
     public const string MeterName = "Kepler.ZooKeeper";
@@ -143,13 +143,7 @@ public sealed partial class ZooKeeperRegistry : IServiceRegistry
     /// <param name="giveUp">Called under the lock when the wait fails, unless it was done in the meantime after all.</param>
     private async Task AppliedAsync(Completion applied, bool unconnected, Action giveUp, CancellationToken cancellationToken)
     {
-        lock (_gate)
-        {
-            ObjectDisposedException.ThrowIf(_stopping.IsCancellationRequested, this);
-            _loop ??= Task.Run(RunAsync, CancellationToken.None);
-        }
-
-        _wake.Release();
+        Wake();
         if (unconnected)
         {
             return;
@@ -179,6 +173,18 @@ public sealed partial class ZooKeeperRegistry : IServiceRegistry
 
             throw;
         }
+    }
+
+    /// <summary>Lets the loop look at what has changed, and starts it if it is the first time.</summary>
+    private void Wake()
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_stopping.IsCancellationRequested, this);
+            _loop ??= Task.Run(RunAsync, CancellationToken.None);
+        }
+
+        _wake.Release();
     }
 
     private async Task RunAsync()
@@ -250,13 +256,15 @@ public sealed partial class ZooKeeperRegistry : IServiceRegistry
 
         List<Publication> publications;
         List<Observation> observations;
+        List<BoardEntry> entries;
         lock (_gate)
         {
             publications = [.. _publications.Values];
             observations = [.. _observations.Values];
+            entries = [.. _entries];
         }
 
-        if (_session is null && publications.Count == 0 && observations.Count == 0)
+        if (_session is null && publications.Count == 0 && observations.Count == 0 && entries.Count == 0)
         {
             return;
         }
@@ -274,6 +282,12 @@ public sealed partial class ZooKeeperRegistry : IServiceRegistry
         foreach (var observation in observations)
         {
             failed = await FailureOfAsync(session, ReportAsync(session, observation, everything)).ConfigureAwait(false) ?? failed;
+        }
+
+        // Last, because services matter more
+        foreach (var entry in entries)
+        {
+            failed = await FailureOfAsync(session, WriteAsync(session, entry, everything)).ConfigureAwait(false) ?? failed;
         }
 
         if (everything)

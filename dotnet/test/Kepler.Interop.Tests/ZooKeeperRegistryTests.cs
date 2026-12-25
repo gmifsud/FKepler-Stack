@@ -24,6 +24,22 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
 
     protected override IServiceRegistry Join() => Registry();
 
+    protected override IServiceRegistry JoinRefreshing() => Registry(refresh: 100);
+
+    protected override async Task<(object Owner, byte[] Status)?> EntriesAsync(string sid)
+    {
+        await using var client = await RawAsync();
+        try
+        {
+            var status = await client.Client.getDataAsync($"{_root}_status/{sid}");
+            return await OwnerAsync($"{_root}_configs/{sid}") == status.Stat.getEphemeralOwner() ? (status.Stat.getEphemeralOwner(), status.Data) : null;
+        }
+        catch (KeeperException.NoNodeException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>The exit test of slice S2, one way.</summary>
     [Fact, Parity("KP-REG-01", "KP-REG-10")]
     public async Task A_Java_reader_decodes_our_node()
@@ -449,6 +465,216 @@ public sealed class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegistryContr
         await reports.UntilAsync(instances => instances.Count == 0);
 
         Assert.InRange(proxy.LostEvents, 1, int.MaxValue);
+    }
+
+    /// <summary>The exit test of slice S6a.</summary>
+    [Fact, Parity("KP-OBS-05")]
+    public async Task A_Java_reader_decodes_what_a_node_shows()
+    {
+        await using var registry = Registry();
+        registry.Show(Status, new Dictionary<string, string> { ["com.kepler.host.host.name"] = "shop é \U0001F600", ["orders.com.kepler.host.host.tag"] = "" });
+        await ShownAsync();
+
+        Assert.Equal(
+            ["STATUS sid-1|42-a|10.0.0.1|9876|team|shop é", "FACT app_uptime=5 Long", "FACT system_name=Linux String", "FACT system_processors=4 Integer", "CONFIG com.kepler.host.host.name=shop é \U0001F600", "CONFIG orders.com.kepler.host.host.tag="],
+            await oracle.EntriesAsync(_root, "sid-1"));
+    }
+
+    [Fact, Parity("KP-OBS-05", "KP-SEC-04")]
+    public async Task A_complete_node_shows_itself_without_its_secrets()
+    {
+        await using var node = await Node.StartAsync(oracle, _root, kepler => kepler.AddClient<IOracleService>(),
+            ("com.kepler.host.impl.serverhost.sid", "caller"), ("com.kepler.host.host.name", "shop"), ("com.kepler.host.host.group", "team"), ("com.kepler.zookeeper.zkfactory.auth", Credential), ("com.kepler.token.impl.accesstokencontext.token_profile", "s3cret"));
+        await ShownAsync("caller");
+
+        var lines = await oracle.EntriesAsync(_root, "caller");
+
+        Assert.Contains($"CONFIG com.kepler.zookeeper.zkcontext.root={_root}", lines);
+        Assert.Contains(lines, line => line.StartsWith("STATUS caller|", StringComparison.Ordinal) && line.EndsWith("|0|team|shop", StringComparison.Ordinal));
+        Assert.DoesNotContain(lines, line => line.Contains("s3cret", StringComparison.Ordinal) || line.Contains(Credential, StringComparison.Ordinal) || line.Contains("zkfactory.auth", StringComparison.Ordinal));
+    }
+
+    [Fact, Parity("KP-OBS-05")]
+    public async Task What_a_node_shows_returns_with_a_new_session()
+    {
+        await using var registry = Registry();
+        registry.Show(Status, new Dictionary<string, string>());
+        await ShownAsync();
+        var expired = await OwnerAsync(ConfigPath);
+
+        await ExpireAsync(registry.Client!);
+
+        await UntilAsync(async () => await OwnerAsync(StatusPath) is { } status && status != expired && await OwnerAsync(ConfigPath) == status);
+    }
+
+    /// <summary>In Java, it is gone for good.</summary>
+    [Fact, Parity("KP-OBS-05")]
+    public async Task What_a_node_shows_returns_after_somebody_has_deleted_it()
+    {
+        await using var registry = Registry(refresh: 200);
+        registry.Show(Status, new Dictionary<string, string>());
+        await ShownAsync();
+
+        await using var peer = await RawAsync();
+        // The parent is open, as Java nodes need it
+        await peer.Client.deleteAsync(StatusPath);
+        await peer.Client.deleteAsync(ConfigPath);
+
+        await ShownAsync();
+    }
+
+    /// <summary>In Java, the new process stays without.</summary>
+    [Fact, Parity("KP-OBS-05")]
+    public async Task A_node_that_restarts_with_the_same_sid_waits_for_its_old_session_to_end()
+    {
+        var log = new WarningLog();
+        await using var registry = new ZooKeeperRegistry(Options(oracle.ZooKeeper, refresh: 100), log);
+        long? old;
+        await using (var before = Registry())
+        {
+            before.Show(Status, new Dictionary<string, string>());
+            await ShownAsync();
+            old = await OwnerAsync(ConfigPath);
+
+            registry.Show(Status, new Dictionary<string, string>());
+            await registry.PublishAsync(Example("10.0.0.1"), Cancel);
+            await Task.Delay(500, Cancel);
+
+            Assert.Equal((old, old), (await OwnerAsync(StatusPath), await OwnerAsync(ConfigPath)));
+        }
+
+        await UntilAsync(async () => await EntriesAsync("sid-1") is { } after && !after.Owner.Equals(old));
+        // Once for each, not at every attempt
+        Assert.Equal(2, log.Warnings.Count(warning => warning.Contains("another session", StringComparison.Ordinal)));
+    }
+
+    /// <summary>Everyone can create an entry, because Java nodes must be able to.</summary>
+    [Fact, Parity("KP-OBS-05")]
+    public async Task A_permanent_entry_in_the_place_of_a_nodes_own_is_reported_and_replaced_once_it_is_gone()
+    {
+        await using var peer = await RawAsync();
+        await peer.Client.createAsync($"{_root}_status", [], ZooDefs.Ids.OPEN_ACL_UNSAFE, CreateMode.PERSISTENT);
+        await peer.Client.createAsync(StatusPath, [], ZooDefs.Ids.OPEN_ACL_UNSAFE, CreateMode.PERSISTENT);
+        var log = new WarningLog();
+        await using var registry = new ZooKeeperRegistry(Options(oracle.ZooKeeper, refresh: 100), log);
+
+        registry.Show(Status, new Dictionary<string, string>());
+        await UntilAsync(async () => await OwnerAsync(ConfigPath) is not null);
+
+        await UntilAsync(() => Task.FromResult(log.Warnings.Any(warning => warning.Contains("permanent", StringComparison.Ordinal))));
+        Assert.Empty((await peer.Client.getDataAsync(StatusPath)).Data);
+        await peer.Client.deleteAsync(StatusPath);
+        await UntilAsync(async () => await OwnerAsync(StatusPath) is > 0 or < 0);
+    }
+
+    /// <summary>Services matter more.</summary>
+    [Fact, Parity("KP-OBS-05")]
+    public async Task A_node_that_may_not_show_itself_still_publishes()
+    {
+        await using (var other = Registry(("zkfactory.auth", "someone:else"), ("zkfactory.restrict_parents", "true")))
+        {
+            // Another name, because ZooKeeper can keep an entry until its session expires
+            other.Show(Status with { Sid = "other" }, new Dictionary<string, string>());
+            await ShownAsync("other");
+        }
+
+        var log = new WarningLog();
+        await using var registry = new ZooKeeperRegistry(Options(oracle.ZooKeeper, refresh: 100), log);
+        registry.Show(Status, new Dictionary<string, string>());
+        await registry.PublishAsync(Example("10.0.0.1"), Cancel);
+        await Task.Delay(500, Cancel);
+
+        Assert.Single(await ChildrenAsync());
+        Assert.Equal((null, null), (await OwnerAsync(StatusPath), await OwnerAsync(ConfigPath)));
+        Assert.Equal(2, log.Warnings.Count(warning => warning.Contains(_root, StringComparison.Ordinal)));
+        AssertNoRetries(log);
+    }
+
+    /// <summary>ZooKeeper would end the connection, again and again, and with it everything else that this node does there.</summary>
+    [Theory, Parity("KP-OBS-05")]
+    [InlineData("sid-1", 600_000)]
+    // The path would lead below another entry
+    [InlineData("a/b", 1)]
+    [InlineData("..", 1)]
+    [InlineData("a\0b", 1)]
+    [InlineData("", 1)]
+    public async Task What_ZooKeeper_cannot_take_is_not_sent(string sid, int size)
+    {
+        var log = new WarningLog();
+        await using var registry = new ZooKeeperRegistry(Options(oracle.ZooKeeper, refresh: 100), log);
+        await registry.PublishAsync(Example("10.0.0.1"), Cancel);
+        var session = registry.Client;
+
+        registry.Show(Status with { Sid = sid }, new Dictionary<string, string> { ["x"] = new('x', size) });
+        await registry.PublishAsync(Example("10.0.0.1") with { Weight = 1 }, Cancel);
+        await UntilAsync(() => Task.FromResult(log.Warnings.Any(warning => warning.Contains($"{_root}_configs/", StringComparison.Ordinal))));
+        // Would it be tried again at once?
+        await Task.Delay(500, Cancel);
+
+        Assert.Same(session, registry.Client);
+        AssertNoRetries(log);
+    }
+
+    [Fact, Parity("KP-OBS-05", "KP-REG-10")]
+    public async Task Only_the_owner_can_change_what_a_node_shows_and_Java_nodes_can_still_join()
+    {
+        await using var registry = Registry();
+        registry.Show(Status, new Dictionary<string, string>());
+        await ShownAsync();
+
+        await using var peer = await RawAsync();
+        foreach (var path in (string[])[StatusPath, ConfigPath])
+        {
+            await Assert.ThrowsAsync<KeeperException.NoAuthException>(() => peer.Client.setDataAsync(path, []));
+            await peer.Client.createAsync($"{path}-java", [], ZooDefs.Ids.OPEN_ACL_UNSAFE, CreateMode.EPHEMERAL);
+        }
+    }
+
+    [Fact, Parity("KP-OBS-05", "KP-REG-10")]
+    public async Task Without_a_credential_a_node_shows_nothing()
+    {
+        await using var registry = Registry(("zkfactory.auth", ""));
+        registry.Show(Status, new Dictionary<string, string>());
+        await registry.ObserveAsync(Orders, _ => { }, Cancel);
+        // Entries come last in each pass of the registry, and this takes another
+        await registry.ObserveAsync(new ServiceKey("a.Other", "1"), _ => { }, Cancel);
+
+        await using var peer = await RawAsync();
+        Assert.Null(await peer.Client.existsAsync($"{_root}_status"));
+        Assert.Null(await peer.Client.existsAsync($"{_root}_configs"));
+
+        await using var open = Registry(("zkfactory.auth", ""), ("zkfactory.open_acl", "true"));
+        open.Show(Status, new Dictionary<string, string>());
+        await ShownAsync();
+    }
+
+    [Fact, Parity("KP-OBS-05", "KP-CFG-01")]
+    public async Task The_paths_are_those_that_Java_is_configured_with()
+    {
+        await using var registry = Registry(("zkcontext.status", "/s"), ("zkcontext.config", "_c"));
+        registry.Show(Status, new Dictionary<string, string>());
+
+        await UntilAsync(async () => await OwnerAsync($"{_root}/s/sid-1") is not null && await OwnerAsync($"{_root}_c/sid-1") is not null);
+    }
+
+    private static readonly NodeStatus Status = new("sid-1", "42-a", "10.0.0.1", 9876, "team", "shop é", new Dictionary<string, object> { ["app_uptime"] = 5L, ["system_name"] = "Linux", ["system_processors"] = 4 });
+
+    private string StatusPath => $"{_root}_status/sid-1";
+
+    private string ConfigPath => $"{_root}_configs/sid-1";
+
+    /// <summary>One is allowed, because the client can lose its connection on a busy machine. What cannot succeed would fail again and again.</summary>
+    private static void AssertNoRetries(WarningLog log) =>
+        Assert.InRange(log.Warnings.Count(warning => warning.Contains("Trying again in", StringComparison.Ordinal)), 0, 1);
+
+    /// <summary>Waits for both entries. Either can come first, because the client can lose its connection in between.</summary>
+    private Task ShownAsync(string sid = "sid-1") => UntilAsync(async () => await EntriesAsync(sid) is not null);
+
+    /// <summary>The session that an entry belongs to. Null if there is no entry.</summary>
+    private async Task<long?> OwnerAsync(string path)
+    {
+        await using var client = await RawAsync();
+        return (await client.Client.existsAsync(path))?.getEphemeralOwner();
     }
 
     private static CancellationToken Soon() => new CancellationTokenSource(TimeSpan.FromMilliseconds(500)).Token;

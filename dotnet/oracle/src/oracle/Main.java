@@ -73,6 +73,9 @@ public class Main {
 		case "nodes":
 			Nodes.run(args[1], args[2]);
 			break;
+		case "entries":
+			Entries.run(args[1], args[2], args[3]);
+			break;
 		case "codec":
 			Codec.run(Byte.parseByte(args[1]), args[2]);
 			break;

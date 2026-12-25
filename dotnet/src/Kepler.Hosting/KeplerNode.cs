@@ -39,6 +39,7 @@ internal sealed class References(IEnumerable<Reference> references)
 internal sealed partial class KeplerNode(
     References references,
     Membership membership,
+    INodeBoard board,
     InstanceTable table,
     ConnectionSettings connections,
     Settings settings,
@@ -104,6 +105,8 @@ internal sealed partial class KeplerNode(
             var published = await Task.WhenAll(services.All.Select(export => membership.PublishAsync(node, export.Key, export.Profile, cancellationToken))).ConfigureAwait(false);
             LogServing(published.Count(isPublished => isPublished), node.Id.Host, node.Id.Port);
         }
+
+        Show();
     }
 
     public async Task StoppingAsync(CancellationToken cancellationToken)
@@ -141,6 +144,37 @@ internal sealed partial class KeplerNode(
         {
             // Both at once: the container that ends creates no more services, so new requests can only be refused
             await Task.WhenAll(admission.DrainAsync(LastChance), WithdrawAsync(CancellationToken.None)).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Last, because it says that this node is there. Nobody needs it to call a service, so it stops nothing.</summary>
+    private void Show()
+    {
+        if (_node is null && !references.Keys.Any())
+        {
+            return;
+        }
+
+        try
+        {
+            board.Show((_node ?? new LocalNode(settings, OwnAddress(), port: 0, token: "", exports.Sid)).Describe(), settings.Shown());
+        }
+        catch (Exception failure)
+        {
+            LogNotShown(failure);
+        }
+    }
+
+    /// <summary>Nobody connects to a node that only calls others, so any name will do.</summary>
+    private string OwnAddress()
+    {
+        try
+        {
+            return AdvertisedAddress.Find(settings);
+        }
+        catch (InvalidOperationException)
+        {
+            return Environment.MachineName;
         }
     }
 
@@ -202,4 +236,7 @@ internal sealed partial class KeplerNode(
 
     [LoggerMessage(6, LogLevel.Warning, "Every operation accepts generic calls, because '{Setting}' is on")]
     private partial void LogAllOpen(string setting);
+
+    [LoggerMessage(7, LogLevel.Warning, "Others cannot see what this node is and how it is configured")]
+    private partial void LogNotShown(Exception failure);
 }

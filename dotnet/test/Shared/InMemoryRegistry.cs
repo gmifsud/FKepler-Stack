@@ -3,7 +3,7 @@ using Kepler.Registry;
 namespace Kepler.Testing;
 
 /// <summary>A registry for tests. Nodes that share a <see cref="Store"/> see each other.</summary>
-public sealed class InMemoryRegistry(InMemoryRegistry.Store store) : IServiceRegistry
+public sealed class InMemoryRegistry(InMemoryRegistry.Store store) : IServiceRegistry, INodeBoard
 {
     private readonly Dictionary<ServiceKey, Action<IReadOnlyList<Instance>>> _observers = [];
 
@@ -34,6 +34,8 @@ public sealed class InMemoryRegistry(InMemoryRegistry.Store store) : IServiceReg
         return Task.CompletedTask;
     }
 
+    public void Show(NodeStatus status, IReadOnlyDictionary<string, string> settings) => store.Show(this, status, settings);
+
     public ValueTask DisposeAsync()
     {
         store.Leave(this);
@@ -42,7 +44,37 @@ public sealed class InMemoryRegistry(InMemoryRegistry.Store store) : IServiceReg
 
     public sealed class Store
     {
+        /// <summary>What nodes show of themselves, by sid.</summary>
+        public IReadOnlyDictionary<string, (InMemoryRegistry Owner, NodeStatus Status, IReadOnlyDictionary<string, string> Settings)> Entries
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    // Whoever was first keeps the name until it leaves
+                    return _shown.GroupBy(entry => entry.Status.Sid).ToDictionary(same => same.Key, same => same.First());
+                }
+            }
+        }
+
+        internal void Show(InMemoryRegistry owner, NodeStatus status, IReadOnlyDictionary<string, string> settings)
+        {
+            lock (_gate)
+            {
+                var index = _shown.FindIndex(entry => entry.Owner == owner && entry.Status.Sid == status.Sid);
+                if (index < 0)
+                {
+                    _shown.Add((owner, status, settings));
+                }
+                else
+                {
+                    _shown[index] = (owner, status, settings);
+                }
+            }
+        }
+
         private readonly Lock _gate = new();
+        private readonly List<(InMemoryRegistry Owner, NodeStatus Status, IReadOnlyDictionary<string, string> Settings)> _shown = [];
         private readonly List<(InMemoryRegistry Owner, Instance Instance)> _instances = [];
         private readonly List<Observation> _observations = [];
 
@@ -73,6 +105,7 @@ public sealed class InMemoryRegistry(InMemoryRegistry.Store store) : IServiceReg
             lock (_gate)
             {
                 _observations.RemoveAll(observation => observation.Owner == owner);
+                _shown.RemoveAll(entry => entry.Owner == owner);
             }
 
             Change(all => all.RemoveAll(entry => entry.Owner == owner));

@@ -42,6 +42,52 @@ public partial class SettingsTests
         Assert.DoesNotContain(value, failure.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>Everyone who reaches the registry can read it, so only what is known to be harmless may be there.</summary>
+    [Fact, Parity("KP-SEC-04")]
+    public void What_a_node_shows_contains_no_secret()
+    {
+        const string Secret = "s3cret";
+        string[] secrets = ["com.kepler.host.host.token", "com.kepler.token.impl.accesstokencontext.token_profile", "com.kepler.zookeeper.zkfactory.auth"];
+        var settings = Of([
+            .. KeplerKeys.All.SelectMany(key => (string[])[key.Name, $"orders.{key.Name}"]).Select(name => (name, secrets.Any(secret => name.EndsWith(secret, StringComparison.Ordinal)) ? Secret : "true")),
+            ("com.kepler.unknown", Secret), ("ConnectionStrings:Orders", Secret), ("PATH", Secret), ("x.com.kepler.y.com.kepler.host.host.name", Secret),
+        ]);
+
+        var shown = settings.Shown();
+
+        Assert.Equal(
+            KeplerKeys.All.Select(key => key.Name).Except(secrets).SelectMany(name => (string[])[name, $"orders.{name}"]).Order(StringComparer.Ordinal),
+            shown.Keys.Order(StringComparer.Ordinal));
+        Assert.DoesNotContain(Secret, shown.Values);
+    }
+
+    [Fact, Parity("KP-OBS-05")]
+    public void A_node_shows_what_is_set_and_no_defaults()
+    {
+        var shown = Of(("Orders.Com.Kepler.Ack.Impl.AckFuture.Timeout", " 5 "), ($"{KeplerKeys.LocationWeight.Name}.Rack1", "3"), ($"{KeplerKeys.CallTimeout.Name}.rack1", "3")).Shown();
+
+        // In lower case, as Java writes them
+        Assert.Equal([("com.kepler.router.routing.loadbalance.location_priority.rack1", "3"), ("orders.com.kepler.ack.impl.ackfuture.timeout", "5")], shown.Select(entry => (entry.Key, entry.Value)));
+    }
+
+    /// <summary>For whoever adds a key that takes any text: if everyone may read its value, add it here. Otherwise, make it a secret.</summary>
+    [Fact, Parity("KP-SEC-04")]
+    public void Every_text_is_either_known_to_be_harmless_or_a_secret()
+    {
+        SettingKey[] harmless =
+        [
+            KeplerKeys.HostGroup, KeplerKeys.HostLocation, KeplerKeys.HostName, KeplerKeys.HostTag, KeplerKeys.HostSid, KeplerKeys.AddressPattern, KeplerKeys.AddressPolicy,
+            KeplerKeys.RegistryRoot, KeplerKeys.StatusPath, KeplerKeys.ConfigPath, KeplerKeys.ZooKeeperHosts, KeplerKeys.ZooKeeperScheme, KeplerKeys.Routing, KeplerKeys.BlockedHosts,
+            KeplerKeys.Serial, KeplerKeys.Binding, KeplerKeys.RejectRule, KeplerKeys.RejectAddress, KeplerKeys.AliasVersion, KeplerKeys.AliasCatalog, KeplerKeys.GenericDateFormat,
+            // The name of the header, not what is in it
+            KeplerKeys.AccessTokenHeader,
+        ];
+
+        Assert.Equal(
+            KeplerKeys.All.OfType<SettingKey<string>>().Where(key => !key.IsSecret).Select(key => key.Name).Order(StringComparer.Ordinal),
+            harmless.Select(key => key.Name).Order(StringComparer.Ordinal));
+    }
+
     [Fact, Parity("KP-CFG-03")]
     public void A_profile_overrides_the_plain_key_and_falls_back_to_it()
     {

@@ -10,6 +10,9 @@ public sealed class InMemoryRegistryTests : ServiceRegistryContract
     private readonly InMemoryRegistry.Store _store = new();
 
     protected override IServiceRegistry Join() => new InMemoryRegistry(_store);
+
+    protected override Task<(object Owner, byte[] Status)?> EntriesAsync(string sid) =>
+        Task.FromResult<(object, byte[])?>(_store.Entries.TryGetValue(sid, out var entry) ? (entry.Owner, BoardEntry.Write(entry.Status)) : null);
 }
 
 public class InstanceNodeTests
@@ -56,6 +59,10 @@ public class InstanceNodeTests
     }
 
     [Theory, Parity("KP-REG-10")]
+    [InlineData("zkcontext.status", "")]
+    [InlineData("zkcontext.status", "/s/")]
+    [InlineData("zkcontext.config", "")]
+    [InlineData("zkcontext.config", "_status")]
     [InlineData("zkfactory.host", "")]
     [InlineData("zkfactory.host", "zk:21x1")]
     [InlineData("zkfactory.host", "zk:0")]

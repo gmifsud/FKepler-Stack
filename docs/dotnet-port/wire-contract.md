@@ -224,13 +224,25 @@ com.kepler.zookeeper.ZkSerial        { version, catalog, service, host }
 1. Use these three type names exactly. A wrong nested name is not a clean error in Java: it stores a `HashMap` in a typed field.
 2. Send `sid`, `pid`, `host` and `tag` as non-null strings. Use `""` for no tag.
 3. Make `service`, `version` and `catalog` match the path. Java trusts the payload over the path.
-4. Create persistent parents first, and tolerate another node creating them at the same time. **Leave them open to everyone for create, read and delete.** Java nodes connect without a credential, and ZooKeeper checks the parent when a child is added or removed. A restricted parent would lock Java providers out. This is the default; a setting restricts them later. Only the node's own data is restricted.
+4. Create persistent parents first, and tolerate another node creating them at the same time. **Leave them open to everyone for create, read and delete.** Java nodes connect without a credential, and ZooKeeper checks the parent when a child is added or removed. A restricted parent would lock Java nodes out, for the two trees below those that only consume as well. This is the default; a setting restricts them later. Only the node's own data is restricted.
 5. Publish a `pid` that is unique for each process start, not the real one. Java tells hosts apart by host, pid and port only (`host/impl/DefaultHost.java:127`), and ignores `sid`. A restarted container usually keeps all three, so Java clients would drop the new instance when the old node expires.
 6. Publish an address that other hosts can reach. Java publishes `localhost` when it finds no private address.
 
 **Risk to live Java nodes.** One node that Java cannot decode aborts the 10 s refresh of **every** service in each consumer that imports that service (`zookeeper/ZkContext.java:1090-1107`). A .NET build may join a shared registry only after a real Java reader has decoded its payload.
 
-**Sibling trees:** `/kepler_status/<sid>` and `/kepler_configs/<sid>`, both ephemeral. They are siblings of `/kepler`, not children. A configuration push is a `setData` on the target's own configuration node with a Hessian 1 string map; the node merges it, then recreates the node with the result.
+**Sibling trees:** `/kepler_status/<sid>` and `/kepler_configs/<sid>`, both ephemeral, for nodes that only consume as well. They are siblings of `/kepler`, not children. Both are bare Hessian 1 values:
+
+```text
+/kepler_status/<sid>    com.kepler.host.impl.DefaultHostStatus { sid, pid, host, port, group, application, status }
+/kepler_configs/<sid>   Map<String, String>
+```
+
+- `port` is a string, although it is an `int` in the registry. A .NET node that provides nothing sends `0`.
+- `status` is a `Map<String, Object>`. Java has 21 entries. .NET sends eight of them, under the same names and with the same types: `app_uptime` (`long`), `env_name`, `env_vm_name`, `env_vm_version`, `system_arch`, `system_name`, `system_version` and `system_processors` (`int`).
+- **Java publishes secrets in both:** the ZooKeeper credential and the access token among the settings, and the whole command line as `app_arguments`. Everyone can read them *(measured)*. .NET sends neither.
+- **A Java node that restarts with a fixed `sid` stays without both,** because those of its old session still exist when it tries. Nor do they come back once somebody has deleted them *(measured)*.
+
+A configuration push is a `setData` on the target's own configuration node with a Hessian 1 string map; the node merges it, then recreates the node with the result.
 
 ## 9. Not known
 

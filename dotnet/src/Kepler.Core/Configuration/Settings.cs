@@ -59,6 +59,24 @@ public sealed class Settings
         return members;
     }
 
+    /// <summary>
+    /// What others may see: the settings that are set, are known to the port, and are no secret. Anything else could be one.
+    /// Names are in lower case, as in Java.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Shown()
+    {
+        var shown = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (name, value) in _values)
+        {
+            if (PlainName(name) is { } plain && KeplerKeys.Find(plain) is { IsSecret: false })
+            {
+                shown.Add(name.ToLowerInvariant(), value);
+            }
+        }
+
+        return shown;
+    }
+
     /// <summary>Kepler keys that are set but not in <paramref name="used"/>: typing errors, and Java settings the port does not have.</summary>
     public IEnumerable<string> UnusedKeplerKeys(IEnumerable<SettingKey> used)
     {

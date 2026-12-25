@@ -11,7 +11,7 @@ tags: [kepler, dotnet-port, prd, spec]
 
 # PRD: Kepler for .NET
 
-**Status:** signed off for slices S0 to S4, and for [S7 and S5](plan-s7-s5.md), on 2026-12-23. [S8](plan-s8.md) followed on 2026-12-24, without JSON. [S6](plan-s6.md) is planned and waits for sign-off. S9 needs a new one. See [Sign-off](#sign-off).
+**Status:** signed off for slices S0 to S4, and for [S7 and S5](plan-s7-s5.md), on 2026-12-23. [S8](plan-s8.md) followed on 2026-12-24, without JSON. [S6](plan-s6.md) followed on 2026-12-25. S9 needs a new sign-off. See [Sign-off](#sign-off).
 
 | Read | For |
 |---|---|
@@ -97,7 +97,7 @@ Names are in domain vocabulary, and no adapter type appears in a signature.
 | `IChannelListenerFactory`, `IChannelListener` | Driven | Take an address; accept channels | Sockets |
 | `IPayloadCodec` | Driven | Scan an envelope, materialise arguments, write a message. Chosen by serial ID | Hessian |
 | `IConnectionObserver`, `IServerObserver` | Driven | Told about connections to providers, and about what goes wrong while serving | Log |
-| `ISettingsSource` (S6) | Driven | Supply validated setting changes | ZooKeeper push |
+| `INodeBoard` | Driven | Show what this node is and how it is configured. From S6b on, also take changes | ZooKeeper |
 | `IRequestValidator` | Driven | Say which rules the arguments of a call break | DataAnnotations |
 | `ICompensationStore` (S9) | Driven | Durable compensation records | File |
 
@@ -203,7 +203,7 @@ Ranked by value against cost. Each is a row in the matrix.
 
 ## Build plan
 
-Data layer first, as you prefer. **Sign-off covers S0 to S5, S7, S8a and S8b.** S6 and S9 are an outline. **M1 is interoperability, not parity.** Parity needs S5 to S9 as well, and dropping any row from them is your decision.
+Data layer first, as you prefer. **Sign-off covers S0 to S7, S8a and S8b.** S9 is an outline. **M1 is interoperability, not parity.** Parity needs S5 to S9 as well, and dropping any row from them is your decision.
 
 | Slice | Delivers | Exit test |
 |---|---|---|
@@ -216,7 +216,9 @@ Data layer first, as you prefer. **Sign-off covers S0 to S5, S7, S8a and S8b.** 
 | **S5a** Routing and deadlines. **Done** | [Plan](plan-s7-s5.md#s5a-routing-and-deadlines) | An operation two hops away is cancelled when the budget ends |
 | **S5b** Protecting the caller. **Done** | [Plan](plan-s7-s5.md#s5b-protecting-the-caller) | A hung provider stops getting calls, and recovers |
 | **S5c** Protecting the provider. **Done** | [Plan](plan-s7-s5.md#s5c-protecting-the-provider) | A saturated service and a greedy caller cost nobody else a call |
-| S6 Configuration | Push, status and configuration nodes | A bad push changes nothing |
+| **S6a** Status and configuration nodes. **Done** | [Plan](plan-s6.md#s6a-status-and-configuration-nodes) | A Java reader decodes both, and neither has a secret |
+| S6b Push | [Plan](plan-s6.md#s6b-push) | A bad push changes nothing |
+| S6c Sender | [Plan](plan-s6.md#s6c-sender-if-you-have-none) | It says whether a push was applied or refused |
 | **S7** Observability. **Done** | [Plan](plan-s7-s5.md#s7-observability). Came before S5 | One trace spans Java, .NET and Java |
 | **S8a** Generic server. **Done** | [Plan](plan-s8.md#s8a-generic-server) | The generic rows of the table pass for all pairings |
 | **S8b** Validation. **Done** | [Plan](plan-s8.md#s8b-validation) | Invalid arguments never leave a validating caller, and never reach a validating service |
@@ -250,7 +252,7 @@ Each slice is test-first, reviewed independently and pushed separately.
 
 ## Decisions needed
 
-D1 to D4 were accepted on 2026-12-23. D6 was built as recommended. D5 is open. D7 to D9 are in the [plan for S7 and S5](plan-s7-s5.md#decisions). D10 to D13 were accepted on 2026-12-24. They are in the [plan for S8](plan-s8.md#decisions). D14 to D17 are open, in the [plan for S6](plan-s6.md#decisions).
+D1 to D4 were accepted on 2026-12-23. D6 was built as recommended. D5 is open. D7 to D9 are in the [plan for S7 and S5](plan-s7-s5.md#decisions). D10 to D13 were accepted on 2026-12-24. They are in the [plan for S8](plan-s8.md#decisions). D14 to D17 were accepted on 2026-12-25. They are in the [plan for S6](plan-s6.md#decisions).
 
 | # | Question | Recommendation | Alternative |
 |---|---|---|---|
@@ -273,5 +275,5 @@ The sign-off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisi
 | ADR 0002 | Accepted, 2026-12-23 |
 | [S7, then S5](plan-s7-s5.md) | Signed off by the user, 2026-12-23 |
 | [S8](plan-s8.md) | S8a and S8b signed off by the user, 2026-12-24. S8c is not built |
-| [S6](plan-s6.md) | Planned, waiting for sign-off |
+| [S6](plan-s6.md) | Signed off by the user, 2026-12-25 |
 | S9 | Not signed off. Not planned yet |

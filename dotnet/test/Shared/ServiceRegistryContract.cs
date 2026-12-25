@@ -10,6 +10,63 @@ public abstract class ServiceRegistryContract
     /// <summary>A new node. All nodes of one test see each other.</summary>
     protected abstract IServiceRegistry Join();
 
+    /// <summary>A node that notices soon what no event tells it.</summary>
+    protected virtual IServiceRegistry JoinRefreshing() => Join();
+
+    /// <summary>Who has written both entries of a node on the board, and the status. Null if one is missing. Only for a registry that is an <see cref="INodeBoard"/>.</summary>
+    protected virtual Task<(object Owner, byte[] Status)?> EntriesAsync(string sid) => Task.FromResult<(object, byte[])?>(null);
+
+    /// <summary>In Java, a node that restarts with the same sid before its old session has expired stays without entries.</summary>
+    [Fact, Parity("KP-OBS-05")]
+    public async Task Entries_belong_to_the_first_node_with_their_name_until_it_leaves()
+    {
+        await using var second = JoinRefreshing();
+        (object Owner, byte[] Status) before;
+        await using (var first = Join())
+        {
+            Show(first, "h1");
+            await UntilAsync(async () => await EntriesAsync("s") is not null);
+            before = (await EntriesAsync("s"))!.Value;
+            Show(second, "h2");
+            await Task.Delay(500, Cancel);
+            var now = (await EntriesAsync("s"))!.Value;
+            Assert.Equal((before.Owner, Convert.ToHexString(before.Status)), (now.Owner, Convert.ToHexString(now.Status)));
+        }
+
+        await UntilAsync(async () => await EntriesAsync("s") is { } after && !after.Owner.Equals(before.Owner));
+    }
+
+    /// <summary>For example because the application starts another node on the same registry.</summary>
+    [Fact, Parity("KP-OBS-05")]
+    public async Task What_a_node_shows_last_replaces_what_it_has_shown_before()
+    {
+        await using var node = Join();
+        Show(node, "h1");
+        await UntilAsync(async () => await EntriesAsync("s") is not null);
+        var before = await EntriesAsync("s");
+
+        Show(node, "h2");
+
+        await UntilAsync(async () => await EntriesAsync("s") is { } after && !after.Status.SequenceEqual(before!.Value.Status));
+        Assert.Equal(before!.Value.Owner, (await EntriesAsync("s"))?.Owner);
+    }
+
+    private static void Show(IServiceRegistry node, string host)
+    {
+        // A registry need not be one
+        Assert.SkipUnless(node is INodeBoard, "Nodes are not shown here");
+        ((INodeBoard)node).Show(new NodeStatus("s", "1", host, 1, "g", "a", new Dictionary<string, object>()), new Dictionary<string, string>());
+    }
+
+    protected static async Task UntilAsync(Func<Task<bool>> condition)
+    {
+        for (var started = System.Diagnostics.Stopwatch.StartNew(); !await condition();)
+        {
+            Assert.InRange(started.Elapsed.TotalSeconds, 0, 20);
+            await Task.Delay(20, Cancel);
+        }
+    }
+
     [Fact, Parity("KP-REG-01", "KP-REG-02")]
     public async Task An_instance_reaches_nodes_that_already_observe_and_nodes_that_join_later()
     {

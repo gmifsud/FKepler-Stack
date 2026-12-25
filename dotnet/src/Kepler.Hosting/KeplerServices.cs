@@ -38,6 +38,7 @@ public static class KeplerServices
             provider.GetRequiredService<IConfiguration>().ToKeplerSettings(provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(Settings).FullName!)));
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddSingleton<Membership>();
+        services.TryAddSingleton<INodeBoard, RegistryBoard>();
         // The .NET host has a factory, and ends its meters
         services.TryAddSingleton(provider => new NodeTelemetry(provider.GetService<IMeterFactory>()?.Create(NodeTelemetry.Name) ?? new Meter(NodeTelemetry.Name)));
         services.TryAddSingleton<References>();
@@ -239,6 +240,15 @@ public sealed class KeplerBuilder
 }
 
 internal sealed record KnownType(Type Type);
+
+/// <summary>
+/// The registry, if it is a board as well. One session is enough. An object of its own, because the container would otherwise dispose
+/// the registry even if the application has only lent it.
+/// </summary>
+internal sealed class RegistryBoard(IServiceRegistry registry) : INodeBoard
+{
+    public void Show(NodeStatus status, IReadOnlyDictionary<string, string> settings) => (registry as INodeBoard)?.Show(status, settings);
+}
 
 /// <summary>A service that this node calls: an interface, or only a key.</summary>
 internal sealed record Reference(ServiceKey Key, Type? Interface, string? Profile);

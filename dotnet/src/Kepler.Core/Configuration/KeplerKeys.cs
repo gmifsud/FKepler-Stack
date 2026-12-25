@@ -18,7 +18,7 @@ public static class KeplerKeys
     public static SettingKey<string> HostTag { get; } = SettingKey.Text("com.kepler.host.host.tag", "");
 
     /// <summary>Empty means a new random token for each process.</summary>
-    public static SettingKey<string> HostToken { get; } = SettingKey.Text("com.kepler.host.host.token", "");
+    public static SettingKey<string> HostToken { get; } = SettingKey.Secret("com.kepler.host.host.token");
 
     /// <summary>Whether everyone who reaches the registry may read this node's connect token there. Java clients take it from there.</summary>
     public static SettingKey<bool> PublishToken { get; } = SettingKey.Flag("com.kepler.host.host.token_publish", false);
@@ -47,8 +47,14 @@ public static class KeplerKeys
 
     public static SettingKey<string> RegistryRoot { get; } = SettingKey.Text("com.kepler.zookeeper.zkcontext.root", "/kepler");
 
+    /// <summary>What follows <see cref="RegistryRoot"/> in the path of the entries that say what each node is.</summary>
+    public static SettingKey<string> StatusPath { get; } = SettingKey.Text("com.kepler.zookeeper.zkcontext.status", "_status");
+
+    /// <summary>The same for the entries that say how each node is configured.</summary>
+    public static SettingKey<string> ConfigPath { get; } = SettingKey.Text("com.kepler.zookeeper.zkcontext.config", "_configs");
+
     /// <summary>For the <c>digest</c> scheme, <c>user:password</c>.</summary>
-    public static SettingKey<string> ZooKeeperCredential { get; } = SettingKey.Text("com.kepler.zookeeper.zkfactory.auth", "");
+    public static SettingKey<string> ZooKeeperCredential { get; } = SettingKey.Secret("com.kepler.zookeeper.zkfactory.auth");
 
     public static SettingKey<string> ZooKeeperHosts { get; } = SettingKey.Text("com.kepler.zookeeper.zkfactory.host", "");
 
@@ -65,7 +71,8 @@ public static class KeplerKeys
 
     /// <summary>
     /// Whether the parent nodes that this process creates accept children only from its credential.
-    /// Java nodes have no credential, so this locks Java providers out.
+    /// Java nodes have no credential, so this locks all of them out: providers cannot publish, and a node that only calls others does
+    /// not start, because it shows itself, too.
     /// </summary>
     public static SettingKey<bool> ZooKeeperRestrictParents { get; } = SettingKey.Flag("com.kepler.zookeeper.zkfactory.restrict_parents", false);
 
@@ -151,7 +158,7 @@ public static class KeplerKeys
     public static SettingKey<string> AccessTokenHeader { get; } = SettingKey.Text("com.kepler.token.impl.accesstokencontext.token_header", "token_header");
 
     /// <summary>The secret that callers of a service share with it.</summary>
-    public static SettingKey<string> AccessToken { get; } = SettingKey.Text("com.kepler.token.impl.accesstokencontext.token_profile", "");
+    public static SettingKey<string> AccessToken { get; } = SettingKey.Secret("com.kepler.token.impl.accesstokencontext.token_profile");
 
     /// <summary>Whether a client sends the token that the provider has published, and a provider with a published token expects it.</summary>
     public static SettingKey<bool> ConnectTokenEnabled { get; } = SettingKey.Flag("com.kepler.token.impl.connecttokencontext.enabled", false);
@@ -210,6 +217,10 @@ public static class KeplerKeys
     /// <summary>The format of a date that such a call sends as text, in Java's notation.</summary>
     public static SettingKey<string> GenericDateFormat { get; } = SettingKey.Text("com.kepler.generic.reflect.convert.impl.dateconvertor.format", "yyyy-MM-dd HH:mm:ss");
 
+    /// <summary>The key that a name without a profile belongs to. Null if the port does not have it.</summary>
+    public static SettingKey? Find(string name) => All.FirstOrDefault(key =>
+        key.Name.Equals(name, StringComparison.OrdinalIgnoreCase) || (key.HasMembers && name.StartsWith($"{key.Name}.", StringComparison.OrdinalIgnoreCase)));
+
     public static IReadOnlyList<SettingKey> NotInJava { get; } = [Budget, DrainTimeout, FrameTimeout, MaxBuffered, MaxRequests, MaxFrame, PublishToken, ZooKeeperOpenAcl, ZooKeeperRestrictParents, ZooKeeperStartUnconnected];
 
     public static IReadOnlyList<SettingKey> All { get; } =
@@ -217,7 +228,7 @@ public static class KeplerKeys
         ProfilesEnabled,
         HostGroup, HostLocation, HostName, HostPriority, HostTag, HostToken, HostSid,
         AddressCheck, AddressPattern, AddressPolicy, UseHostName,
-        Export, Import, RegistryRefresh, RegistryRoot,
+        Export, Import, RegistryRefresh, RegistryRoot, StatusPath, ConfigPath,
         ZooKeeperCredential, ZooKeeperHosts, ZooKeeperScheme, ZooKeeperConnectTimeout, ZooKeeperSessionTimeout,
         CallTimeout, RetryInterval, RetryTime, ConnectTimeout, ReconnectDelay, Serial,
         FailureLimit, ClientLimitEnabled, ClientLimit, FallbackEnabled, DemoteEnabled, Demote,

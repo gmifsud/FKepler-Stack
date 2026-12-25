@@ -38,6 +38,10 @@ public class NodeTests
     }
 
     [Fact]
+    public void A_node_without_a_port_provides_nothing() =>
+        Assert.Throws<InvalidOperationException>(() => new LocalNode(Of(), "h", 0).Provide(Orders));
+
+    [Fact]
     public void Sid_and_token_are_random_by_default()
     {
         var settings = Of(("com.kepler.host.host.token_publish", "true"));

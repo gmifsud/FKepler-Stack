@@ -1,7 +1,8 @@
 ---
 title: "Plan: S6 status, configuration and push"
 type: plan
-status: proposed
+status: accepted
+accepted: 2026-12-25
 date: 2026-12-25
 baseline: 630586c
 prd: dotnet-port/spec
@@ -11,7 +12,7 @@ tags: [kepler, dotnet-port, plan]
 
 # Plan: S6 status, configuration and push
 
-**Status:** proposed, waiting for [sign-off](#sign-off). Nothing is built.
+**Status:** S6a, S6b and S6c signed off by the user on 2026-12-25, with the [decisions](#decisions) as recommended.
 
 This refines the outline slice S6 of the [PRD](spec.md#build-plan). It covers three rows of the [parity matrix](parity-matrix.md): CFG-04, OBS-05 and SEC-04. S9 stays as it is.
 
@@ -21,7 +22,7 @@ This refines the outline slice S6 of the [PRD](spec.md#build-plan). It covers th
 
 | Slice | Delivers | Rows | Exit test |
 |---|---|---|---|
-| **S6a** Status and configuration nodes | One of each per node, readable by Java, without secrets | OBS-05, SEC-04 | A Java reader decodes both. No secret is in either |
+| **S6a** Status and configuration nodes. **Built** | One of each per node, readable by Java, without secrets | OBS-05, SEC-04 | A Java reader decodes both. No secret is in either |
 | **S6b** Push | Settings that change while the node runs | CFG-04 | A bad push changes nothing. A good one takes effect with the next call |
 | **S6c** Sender, *depends on D14* | A small client that pushes, and says what became of it | CFG-04 | It tells applied, refused and overwritten apart, for .NET and Java nodes |
 
@@ -90,7 +91,7 @@ This replaces the `ISettingsSource` that the [spec](spec.md#ports) had outlined.
 
 **What the configuration node shows:** the Kepler settings that are set and that the port uses, with their profiles, except for secrets. No environment variables, no other settings of the application, and no unknown keys: nobody can tell whether those are secret.
 
-**A key says itself whether it is secret.** Today these are `host.host.token`, `accesstokencontext.token_profile` and `zkfactory.auth`. A test fails for any key whose name speaks of a token, a password or a credential, but which is not marked.
+**A key says itself whether it is secret.** Today these are `host.host.token`, `accesstokencontext.token_profile` and `zkfactory.auth`. A test holds the list of all other keys that take any text. It fails for a new one until somebody has said which kind it is.
 
 **What the status node shows:** Java's identity fields, and from its map only what has an equal in .NET and gives nothing away: `system_*`, `env_name`, `env_vm_name`, `env_vm_version`, `app_uptime`. **Not** `app_arguments`, `app_path` or the paths of configuration files. Memory and GC are in the runtime's meters since S7, and Java's values are from the start of the process anyway.
 
@@ -105,6 +106,16 @@ This replaces the `ISettingsSource` that the [spec](spec.md#ports) had outlined.
 | S6a-3 | Both nodes return after an expired session, after a deletion, and after a restart with the same `sid` | Contract test, on the fake and on real ZooKeeper |
 | S6a-4 | If neither can be written, the node starts and serves, and its services are published | Unit |
 | S6a-5 | Without a credential, a consumer writes nothing | Real ZooKeeper |
+
+**What differs from the plan**
+
+- **`onPush` is not there yet.** Nothing would call it before S6b. Until then, whoever has the credential can change what a node shows, and the node does not notice.
+- **A deleted entry returns with the next refresh,** after 10 s at most, and not at once. S6b watches the configuration entry, but nothing needs to be faster for the status.
+- **Restart with the same `sid` is tested on the fake and on ZooKeeper. A new session and a deletion are not,** because the fake has neither.
+- **`restrict_parents` applies to these two parents as well.** A Java node of any kind then does not start, because it cannot create its entries. The README used to name providers only.
+- **A consumer has the port `0`, and its machine name as the host if no address suits.** It needs no address that others can reach.
+- **An entry over 512 KiB is not written.** ZooKeeper would end the connection at each attempt, and with it everything else that the node does there.
+- **`Show` fails for no reason that has to do with ZooKeeper.** It returns at once, and the registry's loop does the work after everything that concerns services.
 
 ## S6b: Push
 
@@ -229,6 +240,5 @@ Persisting pushes (dropped, CFG-05). The Kepler-Admin feeds (OBS-04). Applicatio
 
 | Item | State |
 |---|---|
-| S6a, S6b | Waiting |
-| S6c | Waiting (D14) |
-| D14 to D17 | Waiting |
+| S6a, S6b, S6c | Signed off, 2026-12-25 |
+| D14 to D17 | Accepted as recommended, 2026-12-25 |

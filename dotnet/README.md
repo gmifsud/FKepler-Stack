@@ -2,7 +2,7 @@
 
 The .NET port of the Kepler RPC stack. It joins a Kepler estate without changes to the Java nodes. The requirements and the plan are in the [PRD](../docs/dotnet-port/spec.md).
 
-**State: slices S7, S5, S8a and S8b, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
+**State: slices S7, S5, S8a, S8b and S6a, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
 
 ## Build and test
 
@@ -298,7 +298,7 @@ Keys, defaults and profiles are those of the [Java configuration reference](../d
 | `com.kepler.connection.codec.codecheader.max_frame` | `16777216` | The largest frame in bytes. A larger request is refused before it is sent. A larger reply ends the connection, because the rest of the stream cannot be trusted. Java allows 2 GB, so raise it if your replies are larger |
 | `com.kepler.host.host.token_publish` | `false` | Publish the connect token, `host.token`, in the registry. Java clients take it from there, and so can anyone else who reaches ZooKeeper |
 | `com.kepler.zookeeper.zkfactory.open_acl` | `false` | Publish without a credential. Anyone who reaches ZooKeeper can then change or remove the node's entries |
-| `com.kepler.zookeeper.zkfactory.restrict_parents` | `false` | Let only the credential add nodes below the parents that this process creates. **This locks Java providers out**, so switch it on only once none are left |
+| `com.kepler.zookeeper.zkfactory.restrict_parents` | `false` | Let only the credential add nodes below the parents that this process creates. **This locks Java nodes out, those that only call others included:** they cannot create their entries, and do not start. Switch it on only once none are left. What a node has created with it stays so |
 | `com.kepler.zookeeper.zkfactory.start_unconnected` | `false` | Start without ZooKeeper and keep trying. Otherwise a node fails after `zkfactory.timeout_connect` |
 
 One default differs: a node accepts 10,000 connections (`resourcehandler.resources`), and Java any number. The port ignores `defaultserver.fragment`, because `max_frame` limits both directions, and the `idle_*` keys, because an idle connection is a healthy one (Java closes it after nine hours, and TCP keep-alive finds the dead ones). It ignores `zkfactory.retry_interval` and `retry_times`. It retries for as long as it runs, after 100 ms at first and at most every 10 s.
@@ -311,5 +311,6 @@ services.AddKepler(kepler => kepler.UseZooKeeper());
 
 - **Publishing needs a credential**, unless `open_acl` is set. For the default `digest` scheme, set `com.kepler.zookeeper.zkfactory.auth` to `user:password`, from an environment variable or a secret store. **Do not use one that a Java node has:** Java publishes its own in `/kepler_configs`, where everyone can read it. With `restrict_parents`, every provider needs the same one. A consumer needs none.
 - **A node publishes a private address that is not loopback, or fails to start.** Java falls back to `localhost`. For a public address or a test on one machine, set `com.kepler.host.impl.serverhost.check` to `false`. Loopback is then the last choice, unless `serverhost.pattern` selects it.
+- **Every node shows what it is and how it is configured,** in `/kepler_status/<sid>` and `/kepler_configs/<sid>`, as Java nodes do. Everyone can read both, so the settings are only those that this port knows and that are no secret, and the command line is left out. They do include the address rules of a provider, and the status has the host, the process, the group (by default the user) and the operating system. A node that only calls others shows itself, too, if it has a credential or `open_acl`. Changing an entry does not change the node. If a node cannot write them, there is a warning, and the node works all the same.
 - **A node that cannot be read is skipped.** The counter `kepler.registry.invalid_nodes` of the meter `Kepler.ZooKeeper` counts it once, and a warning names its path.
 - **To use another registry**, register your own `IServiceRegistry`. `test/Shared/ServiceRegistryContract.cs` tests what it must do. `IChannelFactory`, `IChannelListenerFactory` and `IPayloadCodec` can be replaced in the same way, and `ChannelContract.cs` tests the first two. A codec replaces the built-in one with the same serial.

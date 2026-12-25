@@ -21,10 +21,17 @@ public abstract class SettingKey
     /// <summary>Whether there are more settings of this kind, with names that begin with this one and a full stop.</summary>
     public bool HasMembers { get; private init; }
 
+    /// <summary>Whether nobody but this node may see the value.</summary>
+    public bool IsSecret { get; private init; }
+
     public abstract string DefaultText { get; }
 
     public static SettingKey<string> Text(string name, string defaultValue) =>
         new(name, defaultValue, "text", emptyIsUnset: false, value => (true, value));
+
+    /// <summary>A text that is empty by default. Nodes show each other their settings, but not this one.</summary>
+    public static SettingKey<string> Secret(string name) =>
+        new(name, "", "text", emptyIsUnset: false, value => (true, value)) { IsSecret = true };
 
     public static SettingKey<int> Whole(string name, int defaultValue, bool hasMembers = false) =>
         new(name, defaultValue, "a 32-bit integer", emptyIsUnset: true, value =>

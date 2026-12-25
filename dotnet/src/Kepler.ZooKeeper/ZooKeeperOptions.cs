@@ -17,6 +17,12 @@ public sealed record ZooKeeperOptions
 
     public required string Root { get; init; }
 
+    /// <summary>The parent of the entries that say what each node is.</summary>
+    public required string StatusPath { get; init; }
+
+    /// <summary>The parent of the entries that say how each node is configured.</summary>
+    public required string ConfigPath { get; init; }
+
     public required string Scheme { get; init; }
 
     /// <summary>Null if there is none.</summary>
@@ -45,6 +51,10 @@ public sealed record ZooKeeperOptions
         var root = settings.Get(KeplerKeys.RegistryRoot);
         Require(root.Length > 1 && root[0] == '/' && root[^1] != '/', KeplerKeys.RegistryRoot, "a path such as /kepler");
 
+        var (statusPath, configPath) = (root + settings.Get(KeplerKeys.StatusPath), root + settings.Get(KeplerKeys.ConfigPath));
+        Require(statusPath[^1] != '/' && statusPath != root, KeplerKeys.StatusPath, "the end of a path, such as _status");
+        Require(configPath[^1] != '/' && configPath != root && configPath != statusPath, KeplerKeys.ConfigPath, $"the end of a path, such as _configs, and not the same as '{KeplerKeys.StatusPath.Name}'");
+
         var (scheme, credential) = (settings.Get(KeplerKeys.ZooKeeperScheme), settings.Get(KeplerKeys.ZooKeeperCredential));
         Require(credential.Length == 0 || scheme != DigestScheme || credential.IndexOf(':', StringComparison.Ordinal) > 0, KeplerKeys.ZooKeeperCredential, "user:password");
 
@@ -55,6 +65,8 @@ public sealed record ZooKeeperOptions
         {
             Hosts = hosts,
             Root = root,
+            StatusPath = statusPath,
+            ConfigPath = configPath,
             Scheme = scheme,
             Credential = credential.Length > 0 ? credential : null,
             SessionTimeout = Duration(settings, KeplerKeys.ZooKeeperSessionTimeout),
