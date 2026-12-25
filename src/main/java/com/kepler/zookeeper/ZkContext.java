@@ -51,27 +51,27 @@ import com.kepler.service.Service;
 import com.kepler.service.ServiceInstance;
 
 /**
- * @author zhangjiehao 2015年7月9日
+ * @author zhangjiehao 2015-07-09
  */
 public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, ApplicationListener<ContextRefreshedEvent> {
 
 	/**
-	 * 保存配置信息路径, 如果失败是否抛出异常终止发布
+	 * Whether to throw an exception and abort export if saving config info fails
 	 */
 	private static final boolean CONFIG_FROCE = PropertiesUtils.get(ZkContext.class.getName().toLowerCase() + ".config_force", false);
 
 	/**
-	 * 保存配置信息路径
+	 * ZK path under which config info is saved
 	 */
 	public static final String CONFIG = PropertiesUtils.get(ZkContext.class.getName().toLowerCase() + ".config", "_configs");
 
 	/**
-	 * 保存状态信息路径, 如果失败是否抛出异常终止发布
+	 * Whether to throw an exception and abort export if saving status info fails
 	 */
 	private static final boolean STATUS_FROCE = PropertiesUtils.get(ZkContext.class.getName().toLowerCase() + ".status_force", false);
 
 	/**
-	 * 保存状态信息路径
+	 * ZK path under which status info is saved
 	 */
 	public static final String STATUS = PropertiesUtils.get(ZkContext.class.getName().toLowerCase() + ".status", "_status");
 
@@ -82,19 +82,19 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	private static final int DELAY = PropertiesUtils.get(ZkContext.class.getName().toLowerCase() + ".delay", 30000);
 
 	/**
-	 * 保存服务信息路径
+	 * Root ZK path under which service info is saved
 	 */
 	public static final String ROOT = PropertiesUtils.get(ZkContext.class.getName().toLowerCase() + ".root", "/kepler");
 
 	/**
-	 * 是否发布
+	 * Whether to export
 	 */
 	private static final String EXPORT_KEY = ZkContext.class.getName().toLowerCase() + ".export";
 
 	private static final boolean EXPORT_VAL = PropertiesUtils.get(ZkContext.EXPORT_KEY, true);
 
 	/**
-	 * 是否导入
+	 * Whether to import
 	 */
 	private static final String IMPORT_KEY = ZkContext.class.getName().toLowerCase() + ".import";
 
@@ -105,12 +105,12 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	private final ScheduledExecutorService executor = Executors.newScheduledThreadPool(2);
 
 	/**
-	 * 加载失败的服务
+	 * Services that failed to load
 	 */
 	private final BlockingQueue<Reinstall> uninstalled = new DelayQueue<Reinstall>();
 
 	/**
-	 * 已经卸载的服务
+	 * Uninstalled services
 	 */
 	private final Set<Service> unsubscribe = new CopyOnWriteArraySet<Service>();
 
@@ -127,7 +127,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	private final Roadmap road = new Roadmap();
 
 	/**
-	 * 用于延迟发布
+	 * Used for delayed export
 	 */
 	private final Delay delay = new Delay();
 
@@ -165,9 +165,9 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	 * For Spring
 	 */
 	public void init() {
-		// 启动ZK同步线程
+		// Start the ZK sync thread
 		this.executor.scheduleAtFixedRate(this.refresh, ZkContext.REFRESH_INTERVAL, ZkContext.REFRESH_INTERVAL, TimeUnit.MILLISECONDS);
-		// 启动服务重加载线程
+		// Start the service reload thread
 		this.executor.execute(this.reinstall);
 	}
 
@@ -178,53 +178,53 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	 */
 	public void destroy() throws Exception {
 		this.shutdown = true;
-		// 关闭内部线程
+		// Shut down internal threads
 		this.executor.shutdownNow();
-		// 注销已发布服务
+		// Unregister exported services
 		this.exports.destroy();
-		// 关闭ZK
+		// Close ZK
 		this.zoo.close();
 	}
 
 	/**
-	 * 重新导入服务
+	 * Re-import services
 	 * 
 	 * @throws Exception
 	 */
 	private void reset4imported() throws Exception {
 		for (Service service : this.snapshot.imported) {
-			// 获取所有快照依赖并重新导入
+			// Re-import every dependency held in the snapshot
 			this.subscribe(service);
 		}
 		ZkContext.LOGGER.info("Reset imported success ...");
 	}
 
 	/**
-	 * 重新发布服务
+	 * Re-export services
 	 * 
 	 * @throws Exception
 	 */
 	private void reset4exported() throws Exception {
-		// 从快照获取需发布服务
+		// Get the services to export from the snapshot
 		for (Service service : this.snapshot.exported.keySet()) {
-			// 获取所有服务实例并重新发布
+			// Get each service instance and re-export it
 			this.export(service, this.snapshot.exported.get(service));
 		}
 		ZkContext.LOGGER.info("Reset exported success ...");
 	}
 
 	/**
-	 * 发布Status节点
+	 * Export the Status node
 	 * 
 	 * @throws Exception
 	 */
 	private void status() throws Exception {
-		// 开启并尚未注册
+		// Enabled and not yet registered
 		if (this.exports.status()) {
 			try {
 				this.exports.status(this.zoo.create(this.road.mkdir(new StringBuffer(ZkContext.ROOT).append(ZkContext.STATUS).toString()) + "/" + this.local.sid(), this.serials.def4output().output(new DefaultHostStatus(this.local, this.status.get()), HostStatus.class), Ids.OPEN_ACL_UNSAFE, CreateMode.EPHEMERAL));
 			} catch (NodeExistsException exception) {
-				// 如果强制发布Status则终止发布
+				// If Status export is forced, abort the export
 				if (ZkContext.STATUS_FROCE) {
 					throw exception;
 				} else {
@@ -235,7 +235,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	}
 
 	/**
-	 * 发布Config节点(并监听)
+	 * Export the Config node (and watch it)
 	 * 
 	 * @throws Exception
 	 */
@@ -244,7 +244,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 			try {
 				this.exports.config(new ConfigWatcher(this.zoo.create(this.road.mkdir(new StringBuffer(ZkContext.ROOT).append(ZkContext.CONFIG).toString()) + "/" + this.local.sid(), this.serials.def4output().output(PropertiesUtils.memory(), Map.class), Ids.OPEN_ACL_UNSAFE, CreateMode.EPHEMERAL)).path());
 			} catch (NodeExistsException exception) {
-				// 如果强制发布Config则终止发布
+				// If Config export is forced, abort the export
 				if (ZkContext.CONFIG_FROCE) {
 					throw exception;
 				} else {
@@ -255,19 +255,19 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	}
 
 	public void demote() throws Exception {
-		// 降级已发布服务
+		// Demote exported services
 		this.exports.demote();
 	}
 
 	/**
-	 * 重置/重连
+	 * Reset/reconnect
 	 * 
 	 * @throws Exception
 	 */
 	public void reset() throws Exception {
-		// 注销已发布服务
+		// Unregister exported services
 		this.exports.destroy();
-		// 重新发布服务, 重新加载实例, 重新发布Status节点, 重新发布Config节点
+		// Re-export services, reload instances, re-export the Status node, re-export the Config node
 		this.reset4exported();
 		this.reset4imported();
 		this.status();
@@ -292,18 +292,18 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 
 	@Override
 	public void subscribe(Service service) throws Exception {
-		// 是否加载远程服务
+		// Whether to load the remote service
 		if (!PropertiesUtils.profile(this.profile.profile(service), ZkContext.IMPORT_KEY, ZkContext.IMPORT_VAL)) {
 			ZkContext.LOGGER.warn("Disabled import service: " + service + " ... ");
 			return;
 		}
-		// 移除已卸载服务
+		// Remove from the uninstalled services
 		this.unsubscribe.remove(service);
 		try {
-			// 订阅服务并启动Watcher监听
+			// Subscribe to the service and start the Watcher
 			this.refresh.running = true;
 			if (this.watcher.watch(service, this.road.road(ZkContext.ROOT, service.service(), service.versionAndCatalog()))) {
-				// 加入本地快照
+				// Add to the local snapshot
 				this.snapshot.subscribe(service);
 				ZkContext.LOGGER.info("Import service: " + service);
 			}
@@ -329,16 +329,16 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	}
 
 	private void exported4delay(Service service, Object instance) throws Exception {
-		// 是否发布远程服务
+		// Whether to export the remote service
 		if (!PropertiesUtils.profile(this.profile.profile(service), ZkContext.EXPORT_KEY, ZkContext.EXPORT_VAL)) {
 			ZkContext.LOGGER.warn("Disabled export service: " + service + " ... ");
 			return;
 		}
-		// 生成ZK节点(Profile Tag, Priority)
+		// Build the ZK node (Profile Tag, Priority)
 		ZkSerial serial = new ZkSerial(new Builder(this.local).setTag(PropertiesUtils.profile(this.profile.profile(service), Host.TAG_KEY, Host.TAG_VAL)).setPriority(Integer.valueOf(PropertiesUtils.profile(this.profile.profile(service), Host.PRIORITY_KEY, Host.PRIORITY_DEF))).toServerHost(), service);
-		// 加入已导出服务列表
+		// Add to the exported services list
 		this.exports.put(this.zoo.create(this.road.mkdir(this.road.road(ZkContext.ROOT, service.service(), service.versionAndCatalog())) + "/", this.serials.def4output().output(serial, ServiceInstance.class), Ids.OPEN_ACL_UNSAFE, CreateMode.EPHEMERAL_SEQUENTIAL), service, serial);
-		// 加入已导出快照列表
+		// Add to the exported snapshot list
 		this.snapshot.export(service, instance);
 		ZkContext.LOGGER.info("Export service: " + service + " ... ");
 	}
@@ -346,9 +346,9 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	@Override
 	public void onApplicationEvent(ContextRefreshedEvent event) {
 		try {
-			// 延迟发布
+			// Delayed export
 			this.delay.reach();
-			// 启动完毕后发布Status/Config节点
+			// Export the Status/Config nodes once startup completes
 			this.status();
 			this.config();
 		} catch (Throwable throwable) {
@@ -359,7 +359,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	private class Roadmap {
 
 		/**
-		 * 以 Content + "/"的形式追加路径
+		 * Append path segments in the form Content + "/"
 		 * 
 		 * @param buffer
 		 * @param road
@@ -375,7 +375,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 组合带前缀服务路径
+		 * Build a prefixed service path
 		 * 
 		 * @param service
 		 * @param road
@@ -387,7 +387,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 递归创建路径
+		 * Create the path recursively
 		 * 
 		 * @param road
 		 * @return
@@ -408,7 +408,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	}
 
 	/**
-	 * 已发布服务集合
+	 * Exported services
 	 * 
 	 * @author KimShen
 	 *
@@ -418,22 +418,22 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		private final Map<Service, List<ZkInstance>> instance = new ConcurrentHashMap<Service, List<ZkInstance>>();
 
 		/**
-		 * 已发布服务(Path -> Instance)
+		 * Exported services (Path -> Instance)
 		 */
 		private final Map<String, ServiceInstance> exported = new ConcurrentHashMap<String, ServiceInstance>();
 
 		/**
-		 * 已发布Config路径
+		 * Exported Config path
 		 */
 		private String config;
 
 		/**
-		 * 已发布Status路径
+		 * Exported Status path
 		 */
 		private String status;
 
 		/**
-		 * 是否已发布Status
+		 * Check whether Status has been exported
 		 * 
 		 * @return
 		 */
@@ -442,7 +442,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 是否已发布Config
+		 * Check whether Config has been exported
 		 * 
 		 * @return
 		 */
@@ -451,7 +451,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 更新Status节点
+		 * Update the Status node
 		 * 
 		 * @param status
 		 */
@@ -460,7 +460,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 更新Config节点
+		 * Update the Config node
 		 * 
 		 * @param config
 		 */
@@ -469,7 +469,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 已发布服务
+		 * Record an exported service
 		 * 
 		 * @param path
 		 * @param service
@@ -493,14 +493,14 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 服务降级, 将指定Path服务降级为优先级0
+		 * Service demotion: demote the service at the given Path to priority 0
 		 * 
 		 * @param path
 		 * @param instance
 		 */
 		private void demote(String path, ServiceInstance instance) {
 			try {
-				// 修改ZK节点数据
+				// Update the ZK node data
 				ZkContext.this.zoo.setData(path, ZkContext.this.serials.def4output().output(new ZkSerial(new Builder(instance.host()).setPriority(0).toServerHost(), instance), ServiceInstance.class), -1);
 				ZkContext.LOGGER.info("Demote service: " + instance.host());
 			} catch (Exception e) {
@@ -509,7 +509,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 对所有已发布服务降级
+		 * Demote all exported services
 		 * 
 		 * @throws Exception
 		 */
@@ -520,7 +520,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 注销指定服务
+		 * Unregister the given service
 		 * 
 		 * @param path
 		 */
@@ -534,7 +534,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 注销指定ZK节点
+		 * Unregister the given ZK node
 		 * 
 		 * @param path
 		 */
@@ -544,7 +544,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 					ZkContext.this.zoo.delete(path, -1);
 					ZkContext.LOGGER.info("[destory][path=" + path + "]");
 				}
-				// 从已发布服务路径中移除
+				// Remove from the exported service paths
 				this.exported.remove(path);
 			} catch (Throwable e) {
 				ZkContext.LOGGER.error(e.getMessage(), e);
@@ -552,29 +552,29 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 注销Status节点
+		 * Unregister the Status node
 		 */
 		public void destroy4status() {
 			if (this.status != null) {
-				// 删除ZK节点
+				// Delete the ZK node
 				this.destroy(this.status);
 				this.status = null;
 			}
 		}
 
 		/**
-		 * 注销Config节点
+		 * Unregister the Config node
 		 */
 		public void destroy4config() {
 			if (this.config != null) {
-				// 删除ZK节点
+				// Delete the ZK node
 				this.destroy(this.config);
 				this.config = null;
 			}
 		}
 
 		/**
-		 * 注销已发布服务,已发布Status,已发布Config
+		 * Unregister exported services, the exported Status and the exported Config
 		 */
 		public void destroy() {
 			for (String exported : this.exported.keySet()) {
@@ -586,29 +586,29 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	}
 
 	/**
-	 * 快照
+	 * Snapshot
 	 * 
-	 * @author kim 2016年1月11日
+	 * @author kim 2016-01-11
 	 */
 	private class Snapshot implements Imported, Exported {
 
 		/**
-		 * 已导入实例(多线程竞争)
+		 * Imported instances (contended across threads)
 		 */
 		volatile private Map<String, ServiceInstance> instances = new ConcurrentHashMap<String, ServiceInstance>();
 
 		/**
-		 * 已发布服务
+		 * Exported services
 		 */
 		private final Map<Service, Object> exported = new ConcurrentHashMap<Service, Object>();
 
 		/**
-		 * 已导入服务
+		 * Imported services
 		 */
 		private final Set<Service> imported = new CopyOnWriteArraySet<Service>();
 
 		/**
-		 * 获取并移除快照
+		 * Get and remove the snapshot
 		 * 
 		 * @param path
 		 * @return
@@ -646,21 +646,21 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		/**
 		 * @param service
 		 * @param path
-		 * @return 是否初始化成功
+		 * @return whether initialisation succeeded
 		 * @throws Exception
 		 */
 		public boolean watch(Service service, String path) throws Exception {
 			try {
-				// 获取所有Children Path, 并监听路径变化
+				// Get all Children Paths and watch for path changes
 				for (String child : new PathWatcher(service, path).snapshot()) {
 					this.init(service, path, child);
 				}
 				return true;
 			} catch (Throwable e) {
-				// 如果为NoNodeException则进行重试
+				// If NoNodeException, retry
 				if (e.getClass().equals(NoNodeException.class)) {
 					this.failedIfInternal(service);
-					// 尝试延迟加载
+					// Attempt a delayed load
 					ZkContext.this.uninstalled.add(new Reinstall(service));
 				} else {
 					ZkContext.LOGGER.error(e.getMessage(), e);
@@ -670,13 +670,13 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * Internal 服务节点处理
+		 * Internal service node handling
 		 * 
 		 * @param service
 		 */
 		private void failedIfInternal(Service service) {
 			try {
-				// 标记为Internal的服务仅提示
+				// Services marked Internal are only logged
 				if (AnnotationUtils.findAnnotation(Class.forName(service.service()), Internal.class) != null) {
 					ZkContext.LOGGER.info("Instances can not be found for internal service: " + service);
 				} else {
@@ -689,7 +689,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 初始化已注册服务, 并监听节点变化(节点首次加载)
+		 * Initialise registered services and watch for node changes (first node load)
 		 * 
 		 * @param path
 		 * @param child
@@ -698,9 +698,9 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 			try {
 				String actual = path + "/" + child;
 				ServiceInstance instance = new DataWatcher(service, actual).snapshot();
-				// 加载节点
+				// Load the node
 				ZkContext.this.listener.add(instance);
-				// 加载快照
+				// Load the snapshot
 				ZkContext.this.snapshot.instance(actual, instance);
 			} catch (Throwable e) {
 				ZkContext.LOGGER.info(e.getMessage(), e);
@@ -715,33 +715,33 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		private List<String> snapshot;
 
 		private PathWatcher(Service service, String path) throws Exception {
-			// 注册路径变化监听
+			// Register a path change watcher
 			this.snapshot = ZkContext.this.zoo.getChildren(path, this);
-			// 排序用于对比
+			// Sort for comparison
 			Collections.sort(this.snapshot);
 			this.service = service;
 		}
 
 		/**
-		 * 监听路径变化(节点新增)事件
+		 * Handle path change (node added) events
 		 * 
 		 * @param event
 		 */
 		private void add(WatchedEvent event) {
 			try {
-				// Guard case, 已卸载服务
+				// Guard case, uninstalled service
 				if (ZkContext.this.unsubscribe.contains(this.service)) {
 					ZkContext.LOGGER.warn("[unsubscribed][service=" + this.service + "]");
 					return;
 				}
-				// 获取所有节点,对比新增节点
+				// Get all nodes and diff them to find added nodes
 				List<String> previous = this.snapshot;
 				this.snapshot = ZkContext.this.zoo.getChildren(event.getPath(), this);
 				Collections.sort(this.snapshot);
 				DiffContainer<String> container = new DiffContainer<String>(previous, this.snapshot);
-				// 处理新增变化
+				// Handle additions
 				this.add(event.getPath(), container.added());
-				// 处理删除变化 (FAQ: 与DataWatcher功能相同, 用于本地节点列表与ZK节点的不一致性恢复)
+				// Handle deletions (FAQ: same as DataWatcher; used to recover from inconsistency between the local node list and the ZK nodes)
 				this.deleted(event.getPath(), container.deleted());
 			} catch (Throwable e) {
 				throw new KeplerLocalException(e);
@@ -749,7 +749,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 处理变化后新增节点
+		 * Handle nodes added by the change
 		 * 
 		 * @param path
 		 * @param children
@@ -759,9 +759,9 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 				try {
 					String actual = path + "/" + child;
 					ServiceInstance instance = new DataWatcher(this.service, actual).snapshot();
-					// 加载节点
+					// Load the node
 					ZkContext.this.listener.add(instance);
-					// 加载快照
+					// Load the snapshot
 					ZkContext.this.snapshot.instance(actual, instance);
 					ZkContext.LOGGER.info("Reconfig and add instance: " + actual + " ( " + instance.host() + ") ");
 				} catch (Throwable e) {
@@ -771,7 +771,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		/**
-		 * 处理变化后删除节点
+		 * Handle nodes deleted by the change
 		 * 
 		 * @param path
 		 * @param children
@@ -780,9 +780,9 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 			for (String child : children) {
 				try {
 					String actual = path + "/" + child;
-					// 获取并移除快照
+					// Get and remove the snapshot
 					ServiceInstance instance = ZkContext.this.snapshot.instance(actual);
-					// 多节点同时上线/下线时可能造成Instance已删除但依然调用Deleted方法
+					// When several nodes go online/offline at once, the Instance may already be deleted while Deleted is still called
 					if (instance != null) {
 						ZkContext.this.listener.delete(instance);
 						ZkContext.LOGGER.info("Reconfig and delete instance: " + actual + " ( " + instance.host() + ") ");
@@ -818,7 +818,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		private ServiceInstance data;
 
 		private DataWatcher(Service service, String path) throws Exception {
-			// 获取节点数据
+			// Get the node data
 			this.data = ZkContext.this.serials.def4input().input(ZkContext.this.zoo.getData(path, this, null), ServiceInstance.class);
 			this.service = service;
 		}
@@ -830,7 +830,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		@Override
 		public void process(WatchedEvent event) {
 			try {
-				// Guard case, 已卸载服务
+				// Guard case, uninstalled service
 				if (ZkContext.this.unsubscribe.contains(this.service)) {
 					ZkContext.LOGGER.warn("[unsubscribed][service=" + this.service + "]");
 					return;
@@ -858,7 +858,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		private final String path;
 
 		private ConfigWatcher(String path) throws Exception {
-			// 监听Config节点变化
+			// Watch for Config node changes
 			ZkContext.this.zoo.exists((this.path = path), this);
 		}
 
@@ -878,7 +878,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		}
 
 		private ConfigWatcher set() throws Exception {
-			// 同步当前Config,保证ZK上节点数据为最新(移除(让Get中的GetDate Watcher失效), 重新发布)
+			// Sync the current Config so the ZK node data is up to date (remove it (invalidating the GetDate Watcher set in Get), then re-export)
 			ZkContext.this.exports.destroy4config();
 			ZkContext.this.config();
 			return this;
@@ -957,7 +957,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	}
 
 	/**
-	 * 服务端口启动成功后, 再发布服务
+	 * Export services only after the service port has started successfully
 	 * 
 	 * @author tudesheng
 	 */
@@ -969,16 +969,16 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 
 		public synchronized void exported(Service service, Object instance) throws Exception {
 			if (this.started) {
-				// 如果已启动则直接发布(场景: 断线重连)
+				// If already started, export directly (scenario: reconnect after disconnect)
 				ZkContext.this.exported4delay(service, instance);
 			} else {
-				// 未重启则加入缓存
+				// Not yet started: add to the cache
 				this.services.add(new Pair<Service, Object>(service, instance));
 			}
 		}
 
 		/**
-		 * 触发延迟加载
+		 * Trigger the delayed load
 		 * 
 		 * @throws Exception
 		 */
@@ -987,7 +987,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 				for (Pair<Service, Object> pair : services) {
 					ZkContext.this.exported4delay(pair.key(), pair.val());
 				}
-				// 切换状态并清空缓存
+				// Switch state and clear the cache
 				started = true;
 				services = null;
 			}
@@ -1018,7 +1018,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 	private class Reinstall implements Delayed {
 
 		/**
-		 * 当前时间 + delay时间
+		 * Current time + delay
 		 */
 		private final long deadline = TimeUnit.MILLISECONDS.convert(ZkContext.DELAY, TimeUnit.MILLISECONDS) + System.currentTimeMillis();
 
@@ -1052,13 +1052,13 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 		public void run() {
 			while (!ZkContext.this.shutdown) {
 				try {
-					// 获取未加载服务并尝试重新加载
+					// Get an unloaded service and try to reload it
 					Reinstall service = ZkContext.this.uninstalled.poll(ZkContext.INTERVAL, TimeUnit.MILLISECONDS);
-					// Guard case1, 无需重加载
+					// Guard case1, nothing to reload
 					if (service == null) {
 						continue;
 					}
-					// Guard case2, 已卸载服务
+					// Guard case2, uninstalled service
 					if (ZkContext.this.unsubscribe.contains(service.service())) {
 						ZkContext.LOGGER.warn("[unsubscribed][service=" + service.service() + "]");
 						continue;
@@ -1114,9 +1114,9 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 			List<ServiceInstance> install = new ArrayList<ServiceInstance>();
 			List<ServiceInstance> remove = new ArrayList<ServiceInstance>();
 			for (String each : current.keySet()) {
-				// 是否在Instance缓存中
+				// Whether it is in the Instance cache
 				boolean in_host = ZkContext.this.hosts.getOrCreate(new Service(current.get(each))).contain(current.get(each).host());
-				// 是否在Snapshot缓存中
+				// Whether it is in the Snapshot cache
 				boolean in_snap = snapshot.containsKey(each);
 				if (!in_snap || !in_host) {
 					ZkContext.LOGGER.warn("[node pre-install][in-host=" + in_host + "][in-snap=" + in_snap + "][instance=" + current.get(each) + "]");
@@ -1128,7 +1128,7 @@ public class ZkContext implements Demotion, Imported, Exported, ExportedInfo, Ap
 					}
 				}
 			}
-			// 移除节点
+			// Remove nodes
 			for (String each : snapshot.keySet()) {
 				if (!current.containsKey(each)) {
 					ServiceInstance instance = snapshot.get(each);

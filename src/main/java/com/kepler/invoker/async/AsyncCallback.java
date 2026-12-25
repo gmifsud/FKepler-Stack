@@ -3,20 +3,20 @@ package com.kepler.invoker.async;
 /**
  * @author kim
  *
- * 2016年2月16日
+ * 2016-02-16
  */
 abstract public class AsyncCallback {
 
 
 	/**
-	 * 成功时回调
+	 * Callback on success
 	 * 
 	 * @param args
 	 */
 	abstract protected void callback(Object... args);
 
 	/**
-	 * 失败时回调
+	 * Callback on failure
 	 * 
 	 * @param throwable
 	 */

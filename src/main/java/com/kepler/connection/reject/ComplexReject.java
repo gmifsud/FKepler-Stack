@@ -8,11 +8,11 @@ import com.kepler.connection.Reject;
 import com.kepler.protocol.Request;
 
 /**
- * 混合Service/Address
+ * Combined Service/Address
  * 
  * @author kim
  *
- * 2016年3月9日
+ * 2016-03-09
  */
 public class ComplexReject implements Reject {
 
@@ -30,7 +30,7 @@ public class ComplexReject implements Reject {
 
 	@Override
 	public void reject(Request request, SocketAddress address) throws KeplerValidateException {
-		// 当Service && Address均拒绝才拒绝服务
+		// Reject only when both Service && Address reject
 		try {
 			this.reject4address.reject(request, address);
 		} catch (KeplerValidateException exception) {

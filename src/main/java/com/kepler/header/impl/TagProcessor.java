@@ -8,9 +8,9 @@ import com.kepler.host.Host;
 import com.kepler.service.Service;
 
 /**
- * 在Header中保存当前主机Tag
+ * Stores the current host's Tag in the Header
  * 
- * @author kim 2015年8月3日
+ * @author kim 2015-08-03
  */
 public class TagProcessor implements HeadersProcessor {
 
@@ -26,7 +26,7 @@ public class TagProcessor implements HeadersProcessor {
 	@Override
 	public Headers process(Service service, Headers headers) {
 		String tag = PropertiesUtils.profile(this.profile.profile(service), Host.TAG_KEY, Host.TAG_VAL);
-		// 如果Profile Tag = 默认Tag则不标记
+		// Skip tagging if the Profile Tag equals the default Tag
 		return Host.TAG_DEF.equals(tag) ? headers : headers.putIfAbsent(Host.TAG_KEY, tag);
 	}
 

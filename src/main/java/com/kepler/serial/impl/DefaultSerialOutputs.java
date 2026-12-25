@@ -13,13 +13,13 @@ import com.kepler.serial.SerialOutput;
 /**
  * @author kim
  *
- * 2016年2月15日
+ * 2016-02-15
  */
 public class DefaultSerialOutputs implements Extension {
 
 	private static final Log LOGGER = LogFactory.getLog(DefaultSerialOutputs.class);
 
-	// Pakcage访问策略
+	// Pakcage-private access
 	final Map<String, SerialOutput> outputs4name = new HashMap<String, SerialOutput>();
 
 	// 0 - 127
@@ -27,7 +27,7 @@ public class DefaultSerialOutputs implements Extension {
 
 	final SerialOutput def4output;
 
-	// 被DefaultSerialOutputs引用的Output将不会被Extension加载(@see com.kepler.thread.ThreadFactoryConfig)
+	// Outputs referenced by DefaultSerialOutputs will not be loaded by Extension (@see com.kepler.thread.ThreadFactoryConfig)
 	public DefaultSerialOutputs(SerialOutput def4output) {
 		super();
 		this.install(def4output);

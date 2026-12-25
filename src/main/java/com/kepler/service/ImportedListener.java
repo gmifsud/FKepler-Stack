@@ -1,9 +1,9 @@
 package com.kepler.service;
 
 /**
- * 节点变化通知
+ * Node change notifications
  * 
- * @author zhangjiehao 2015年11月9日
+ * @author zhangjiehao 2015-11-09
  */
 public interface ImportedListener {
 

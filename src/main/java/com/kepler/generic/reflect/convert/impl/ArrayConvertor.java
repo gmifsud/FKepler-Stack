@@ -15,7 +15,7 @@ public class ArrayConvertor extends ComplexConvertor {
 
 	@Override
 	public Object convert(Object source, Class<?> expect, Class<?>[] extension, FieldsAnalyser analyser) throws Exception {
-		// Guard case, 类型相等直接返回
+		// Guard case, return directly if types are equal
 		if (source.getClass().equals(expect)) {
 			return source;
 		}
@@ -24,7 +24,7 @@ public class ArrayConvertor extends ComplexConvertor {
 
 	private Object convert(FieldsAnalyser analyser, Class<?>[] extension, Getter source) throws Exception {
 		Object actual = Array.newInstance(extension[0], source.length());
-		// 获取数组实际类型对应Fields
+		// Get the Fields for the array's actual component type
 		Fields fields = analyser.get(extension[0]);
 		for (int index = 0; index < source.length(); index++) {
 			Array.set(actual, index, fields.actual(source.next()));

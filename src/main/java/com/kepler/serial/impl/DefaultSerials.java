@@ -11,7 +11,7 @@ import com.kepler.serial.SerialOutput;
 import com.kepler.serial.Serials;
 
 /**
- * @author kim 2016年2月1日
+ * @author kim 2016-02-01
  */
 public class DefaultSerials implements Serials {
 
@@ -37,7 +37,7 @@ public class DefaultSerials implements Serials {
 	}
 
 	/**
-	 * 如果开启Smart则使用默认Serial
+	 * If Smart is enabled, use the default Serial
 	 * 
 	 * @param name
 	 * @param serial

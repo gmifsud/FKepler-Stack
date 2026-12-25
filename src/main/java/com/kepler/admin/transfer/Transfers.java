@@ -7,7 +7,7 @@ import com.kepler.ack.Status;
 import com.kepler.host.Host;
 
 /**
- * @author kim 2015年7月24日
+ * @author kim 2015-07-24
  */
 public interface Transfers extends Serializable {
 
@@ -18,12 +18,12 @@ public interface Transfers extends Serializable {
 	public String method();
 
 	/**
-	 * 清理
+	 * Clear
 	 */
 	public void clear();
 
 	/**
-	 * 重置
+	 * Reset
 	 */
 	public void reset();
 

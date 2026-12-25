@@ -3,12 +3,12 @@ package com.kepler.connection;
 import com.kepler.host.Host;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public interface Connect {
 
 	/**
-	 * 建立连接
+	 * Establish a connection
 	 * 
 	 * @param host
 	 * @throws Exception

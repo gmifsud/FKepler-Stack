@@ -7,7 +7,7 @@ package com.kepler.generic.reflect.convert;
 public interface ConvertorSelector {
 
 	/**
-	 * 为指定Class选择Convertor
+	 * Select a Convertor for the given Class
 	 * 
 	 * @param clazz 
 	 * @return

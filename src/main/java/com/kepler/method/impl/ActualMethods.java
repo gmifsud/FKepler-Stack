@@ -61,24 +61,24 @@ public class ActualMethods implements Methods {
 	public MethodInfo method(Object instance, String method, String[] names) throws Exception {
 		List<MethodNames> methods = new ArrayList<MethodNames>();
 		Arrays.sort(names, String.CASE_INSENSITIVE_ORDER);
-		// 迭代服务实例方法(非Proxy)
+		// Iterate over the service instance's methods (non-Proxy)
 		for (Method actual : AdvisedFinder.actual4class(instance).getMethods()) {
 			if (actual.getName().equals(method)) {
 				methods.add(new MethodNames(MethodUtils.getAccessibleMethod(instance.getClass(), actual.getName(), actual.getParameterTypes()), actual, names));
 			}
 		}
 		for (MethodNames each : methods) {
-			// 返回首个参数完全匹配Method
+			// Return the first Method whose parameters match exactly
 			if (each.equals()) {
 				return each.method();
 			}
 		}
-		// 如果没有完全匹配则继续判断单参Bean的匹配
+		// If no exact match, try matching a single-parameter Bean
 		if (!methods.isEmpty()) {
-			// 按匹配值排序
+			// Sort by match score
 			Collections.sort(methods, this.comparator);
 			if (methods.get(0).match() > ActualMethods.MATCHED) {
-				// 使用包装MethodInfo
+				// Use the wrapped MethodInfo
 				return methods.get(0).method(true);
 			}
 		}
@@ -87,9 +87,9 @@ public class ActualMethods implements Methods {
 
 	@Override
 	public MethodInfo method(Class<? extends Object> service, String method, int size) throws Exception {
-		// 尝试遍历方法
+		// Try iterating over the methods
 		for (Method actual : service.getMethods()) {
-			// 名称相等并且参数类型相等则判定相同
+			// Same name and same parameter count means a match
 			if (actual.getName().equals(method) && actual.getParameterTypes().length == size) {
 				return new MethodInfo(actual.getParameterTypes(), ActualMethods.DISCOVER.getParameterNames(actual), actual);
 			}
@@ -111,46 +111,46 @@ public class ActualMethods implements Methods {
 
 		private MethodNames(Method proxy, Method actual, String[] names) {
 			super();
-			// 获取Method签名和排序后签名
+			// Get the Method signature and the sorted signature
 			this.names_method = ActualMethods.DISCOVER.getParameterNames(actual);
 			this.names_sorted = new String[this.names_method.length];
-			// 请求签名
+			// Request signature
 			this.names_source = names;
 			this.method = proxy;
 			this.copy();
 		}
 
 		private void copy() {
-			// 复制 names_method —> names_sorted
+			// Copy names_method -> names_sorted
 			System.arraycopy(this.names_method, 0, this.names_sorted, 0, this.names_method.length);
 			Arrays.sort(this.names_sorted, String.CASE_INSENSITIVE_ORDER);
 		}
 
 		private void count() {
-			// Guard case1, 如果参数多于或者少于1个则无效匹配
+			// Guard case1, more or fewer than 1 parameter is not a valid match
 			if (this.method.getParameterTypes().length != 1) {
 				this.match = 0;
 				return;
 			}
 			Class<?> param = this.method.getParameterTypes()[0];
-			// Guard case2, 如果为基础类型
+			// Guard case2, primitive type
 			if (param.isPrimitive()) {
 				this.match = 0;
 				return;
 			}
-			// Guard case3, Map最高匹配
+			// Guard case3, Map is the best match
 			if (Map.class.isAssignableFrom(param)) {
 				this.match = Integer.MAX_VALUE;
 				return;
 			}
 			try {
 				for (PropertyDescriptor descriptor : Introspector.getBeanInfo(param).getPropertyDescriptors()) {
-					// 存在Set并且名称匹配
+					// Has a setter and the name matches
 					if (descriptor.getWriteMethod() != null && Arrays.binarySearch(this.names_source, descriptor.getName()) != -1) {
 						this.match = this.match != null ? this.match++ : 1;
 					}
 				}
-				// 没有任何匹配则指定为0
+				// No match at all: set to 0
 				this.match = this.match != null ? this.match : 0;
 			} catch (Exception e) {
 				ActualMethods.LOGGER.error(e.getMessage(), e);

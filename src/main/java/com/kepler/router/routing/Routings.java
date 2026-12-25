@@ -7,7 +7,7 @@ import com.kepler.extension.Extension;
 import com.kepler.router.Routing;
 
 /**
- * @author zhangjiehao 2015年9月7日
+ * @author zhangjiehao 2015-09-07
  */
 public class Routings implements Extension {
 

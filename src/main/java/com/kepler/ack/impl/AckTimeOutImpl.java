@@ -20,7 +20,7 @@ import com.kepler.quality.Quality;
 public class AckTimeOutImpl implements AckTimeOut {
 
 	/**
-	 * Timeout N次后降级
+	 * Degrade after N Timeouts
 	 */
 	public static final String DEMOTION_KEY = AckTimeOutImpl.class.getName().toLowerCase() + ".demotion";
 
@@ -47,7 +47,7 @@ public class AckTimeOutImpl implements AckTimeOut {
 	}
 
 	public void timeout(ChannelInvoker invoker, Ack ack, long times) {
-		// 如果需要熔断则启动异步熔断
+		// If circuit breaking is required, start async circuit breaking
 		int demotion = PropertiesUtils.profile(this.profile.profile(ack.request().service()), AckTimeOutImpl.DEMOTION_KEY, AckTimeOutImpl.DEMOTION_DEF);
 		if (times >= demotion) {
 			this.threads.execute(new DemotionRunnable(invoker, times, ack));
@@ -55,7 +55,7 @@ public class AckTimeOutImpl implements AckTimeOut {
 	}
 
 	/**
-	 * 异步熔断任务
+	 * Async circuit-breaking task
 	 * 
 	 * @author KimShen
 	 *

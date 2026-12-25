@@ -18,17 +18,17 @@ import com.kepler.service.Service;
 /**
  * @author kim
  *
- * 2016年2月5日
+ * 2016-02-05
  */
 public class MainInvoker implements Imported, Invoker {
 
 	/**
-	 * 阀值
+	 * Threshold
 	 */
 	public static final String THRESHOLD_KEY = MainInvoker.class.getName().toLowerCase() + ".threshold";
 
 	/**
-	 * 是否开启流控
+	 * Whether flow control is enabled
 	 */
 	public static final String THRESHOLD_ENABLED_KEY = MainInvoker.class.getName().toLowerCase() + ".threshold_enabled";
 
@@ -37,7 +37,7 @@ public class MainInvoker implements Imported, Invoker {
 	private static final boolean THRESHOLD_ENABLED_DEF = PropertiesUtils.get(MainInvoker.THRESHOLD_ENABLED_KEY, false);
 
 	/**
-	 * 取代Semaphore, Failed Fast
+	 * Replaces Semaphore, Failed Fast
 	 */
 	private final Map<Service, AtomicInteger> limit = new HashMap<Service, AtomicInteger>();
 
@@ -52,7 +52,7 @@ public class MainInvoker implements Imported, Invoker {
 	}
 
 	/**
-	 * 加载已激活Invoker
+	 * Load activated Invokers
 	 * 
 	 * @param invokers
 	 */
@@ -80,12 +80,12 @@ public class MainInvoker implements Imported, Invoker {
 
 	@Override
 	public Object invoke(Request request, Method method) throws Throwable {
-		// 是否开启了流控
+		// Is flow control enabled?
 		return PropertiesUtils.profile(this.profile.profile(request.service()), MainInvoker.THRESHOLD_ENABLED_KEY, MainInvoker.THRESHOLD_ENABLED_DEF) ? this.check(request, method) : this.uncheck(request, method);
 	}
 
 	/**
-	 * 流控检查
+	 * Flow control check
 	 * 
 	 * @param request
 	 * @return
@@ -93,20 +93,20 @@ public class MainInvoker implements Imported, Invoker {
 	 */
 	private Object check(Request request, Method method) throws Throwable {
 		try {
-			// 是否超过阀值
+			// Threshold exceeded?
 			if (this.limit.get(request.service()).incrementAndGet() < PropertiesUtils.profile(this.profile.profile(request.service()), MainInvoker.THRESHOLD_KEY, MainInvoker.THRESHOLD_DEF)) {
 				return this.uncheck(request, method);
 			}
 			// Failed Fast
 			throw new KeplerLocalException("ThresholdInvoker have not enough resources (" + this.limit.get(request.service()).get() + ") ... ");
 		} finally {
-			// 释放
+			// Release
 			this.limit.get(request.service()).decrementAndGet();
 		}
 	}
 
 	/**
-	 * 常规调用
+	 * Standard invocation
 	 * 
 	 * @param request
 	 * @return

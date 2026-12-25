@@ -35,7 +35,7 @@ public class CompressTransfers implements Transfers {
 	}
 
 	/**
-	 * 加载有效Transfer
+	 * Load active transfers
 	 * 
 	 * @param transfers
 	 */
@@ -75,7 +75,7 @@ public class CompressTransfers implements Transfers {
 	}
 
 	/**
-	 * 是否为激活状态(至少存在1个Transfer)
+	 * Whether active (at least one transfer present)
 	 * 
 	 * @return
 	 */
@@ -100,7 +100,7 @@ public class CompressTransfers implements Transfers {
 
 	@Override
 	public Transfer put(Host local, Host target, Status status, long rtt) {
-		// 只读, 禁止修改
+		// Read-only, modification not allowed
 		return this.get(local, target);
 	}
 

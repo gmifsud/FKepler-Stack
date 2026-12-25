@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1576 951" width="1576" height="951" role="img" aria-label="Upgrade a local call to a remote service and downgrade it back">
+<title>Upgrade a local call to a remote service and downgrade it back</title>
+<defs><marker id="arr000000" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#000000"/></marker></defs>
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<rect x="8" y="8" width="1560" height="155" rx="30" fill="none" stroke="#000000" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="40" y="40" width="433" height="90" rx="28" fill="#8E8E8E"/>
+<text x="256.5" y="85.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service Impl</text>
+<rect x="571" y="40" width="433" height="90" rx="28" fill="#8E8E8E"/>
+<text x="787.5" y="85.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service Interface</text>
+<rect x="1103" y="40" width="433" height="90" rx="28" fill="#8E8E8E"/>
+<text x="1319.5" y="85.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Local Invoker</text>
+<line x1="476" y1="85" x2="563" y2="85" stroke="#000000" stroke-width="4" stroke-dasharray="14 10" marker-end="url(#arr000000)"/>
+<line x1="1100" y1="85" x2="1012" y2="85" stroke="#000000" stroke-width="4" marker-end="url(#arr000000)"/>
+<rect x="10" y="165" width="1556" height="57" rx="28" fill="#A93A35"/>
+<text x="788.0" y="193.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="36.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Upgrade to remote service</text>
+<line x1="788" y1="226" x2="788" y2="280" stroke="#000000" stroke-width="4" marker-end="url(#arr000000)"/>
+<rect x="8" y="288" width="1560" height="372" rx="30" fill="none" stroke="#000000" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="40" y="292" width="433" height="90" rx="28" fill="#8E8E8E"/>
+<text x="256.5" y="337.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service Impl</text>
+<line x1="258" y1="442" x2="258" y2="390" stroke="#000000" stroke-width="4" marker-end="url(#arr000000)"/>
+<rect x="40" y="447" width="433" height="90" rx="28" fill="#2370BC"/>
+<text x="256.5" y="492.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service Interface</text>
+<rect x="40" y="541" width="433" height="90" rx="28" fill="#FF8300"/>
+<text x="256.5" y="586.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="36.6" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Kepler (For Server)</text>
+<rect x="1103" y="292" width="433" height="90" rx="28" fill="#8E8E8E"/>
+<text x="1319.5" y="337.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Remote Invoker</text>
+<line x1="1320" y1="384" x2="1320" y2="440" stroke="#000000" stroke-width="4" marker-end="url(#arr000000)"/>
+<rect x="1103" y="447" width="433" height="90" rx="28" fill="#2370BC"/>
+<text x="1319.5" y="492.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service Interface</text>
+<rect x="1103" y="541" width="433" height="90" rx="28" fill="#FF8300"/>
+<text x="1319.5" y="586.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="36.6" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Kepler (For Client)</text>
+<ellipse cx="537.8" cy="446.8" rx="52.3" ry="27.2" fill="#8E8E8E"/>
+<ellipse cx="642.2" cy="446.8" rx="52.3" ry="27.2" fill="#8E8E8E"/>
+<ellipse cx="566.2" cy="424.2" rx="57.0" ry="29.7" fill="#8E8E8E"/>
+<ellipse cx="618.5" cy="424.2" rx="52.3" ry="27.2" fill="#8E8E8E"/>
+<ellipse cx="590.0" cy="455.8" rx="57.0" ry="29.7" fill="#8E8E8E"/>
+<circle cx="550" cy="520" r="14" fill="#8E8E8E"/>
+<circle cx="507" cy="547" r="7" fill="#8E8E8E"/>
+<text x="590.0" y="440.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Proxy</text>
+<ellipse cx="933.8" cy="446.8" rx="52.3" ry="27.2" fill="#8E8E8E"/>
+<ellipse cx="1038.2" cy="446.8" rx="52.3" ry="27.2" fill="#8E8E8E"/>
+<ellipse cx="962.2" cy="424.2" rx="57.0" ry="29.7" fill="#8E8E8E"/>
+<ellipse cx="1014.5" cy="424.2" rx="52.3" ry="27.2" fill="#8E8E8E"/>
+<ellipse cx="986.0" cy="455.8" rx="57.0" ry="29.7" fill="#8E8E8E"/>
+<circle cx="1025" cy="520" r="14" fill="#8E8E8E"/>
+<circle cx="1070" cy="547" r="7" fill="#8E8E8E"/>
+<text x="986.0" y="440.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="38.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Proxy</text>
+<line x1="476" y1="586" x2="668" y2="586" stroke="#000000" stroke-width="4"/>
+<path d="M668,586 L722,546 L722,566 L854,566 L854,546 L908,586 L854,626 L854,606 L722,606 L722,626 Z" fill="#279150"/>
+<text x="788.0" y="586.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="34.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">NIO</text>
+<line x1="910" y1="586" x2="1095" y2="586" stroke="#000000" stroke-width="4" marker-end="url(#arr000000)"/>
+<rect x="10" y="665" width="1556" height="57" rx="28" fill="#A93A35"/>
+<text x="788.0" y="693.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="36.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Downgrade to local call</text>
+<line x1="788" y1="726" x2="788" y2="780" stroke="#000000" stroke-width="4" marker-end="url(#arr000000)"/>
+<rect x="8" y="790" width="1560" height="155" rx="30" fill="none" stroke="#000000" stroke-width="3" stroke-dasharray="14 10"/>
+<rect x="40" y="822" width="433" height="90" rx="28" fill="#8E8E8E"/>
+<text x="256.5" y="867.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service Impl</text>
+<rect x="571" y="822" width="433" height="90" rx="28" fill="#8E8E8E"/>
+<text x="787.5" y="867.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service Interface</text>
+<rect x="1103" y="822" width="433" height="90" rx="28" fill="#8E8E8E"/>
+<text x="1319.5" y="867.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Local Invoker</text>
+<line x1="476" y1="867" x2="563" y2="867" stroke="#000000" stroke-width="4" stroke-dasharray="14 10" marker-end="url(#arr000000)"/>
+<line x1="1100" y1="867" x2="1012" y2="867" stroke="#000000" stroke-width="4" marker-end="url(#arr000000)"/>
+</svg>

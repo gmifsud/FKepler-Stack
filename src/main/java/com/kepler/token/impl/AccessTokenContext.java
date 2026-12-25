@@ -10,16 +10,16 @@ import com.kepler.protocol.Request;
 import com.kepler.token.TokenContext;
 
 /**
- * 需要开启Profile
+ * Requires Profile to be enabled
  * 
  * @author kim
  *
- * 2016年4月20日
+ * 2016-04-20
  */
 public class AccessTokenContext implements TokenContext {
 
 	/**
-	 * 获取Profile
+	 * Config key for the access token (resolved per profile)
 	 */
 	public static final String TOKEN_PROFILE_KEY = AccessTokenContext.class.getName().toLowerCase() + ".token_profile";
 
@@ -28,7 +28,7 @@ public class AccessTokenContext implements TokenContext {
 	private static final boolean ENABLED = PropertiesUtils.get(AccessTokenContext.class.getName().toLowerCase() + ".enabled", false);
 
 	/**
-	 * 存放Header
+	 * Header that carries the token
 	 */
 	private static final String TOKEN_HEADER = PropertiesUtils.get(AccessTokenContext.class.getName().toLowerCase() + ".token_header", "token_header");
 
@@ -45,11 +45,11 @@ public class AccessTokenContext implements TokenContext {
 	}
 
 	/*
-	 * Headers.ENABLED强依赖
+	 * Hard dependency on Headers.ENABLED
 	 */
 	@Override
 	public Request set(Request request, ChannelInvoker invoker) {
-		// 获取服务级别的访问Token
+		// Get the service-level access token
 		String token = PropertiesUtils.profile(this.profile.profile(request.service()), AccessTokenContext.TOKEN_PROFILE_KEY, AccessTokenContext.TOKEN_PROFILE_DEF);
 		request.put(AccessTokenContext.TOKEN_HEADER, token);
 		return request;
@@ -57,7 +57,7 @@ public class AccessTokenContext implements TokenContext {
 
 	@Override
 	public Request valid(Request request) throws KeplerValidateException {
-		// 如果开启校验
+		// If validation is enabled
 		if (AccessTokenContext.ENABLED && !StringUtils.equals(PropertiesUtils.profile(this.profile.profile(request.service()), AccessTokenContext.TOKEN_PROFILE_KEY, AccessTokenContext.TOKEN_PROFILE_DEF), request.get(AccessTokenContext.TOKEN_HEADER))) {
 			throw new KeplerValidateException("Unvalid access token for Request: " + request);
 		}

@@ -5,7 +5,7 @@ import java.io.InputStream;
 import com.kepler.KeplerSerialException;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public interface SerialInput extends SerialID, SerialName {
 
@@ -14,7 +14,7 @@ public interface SerialInput extends SerialID, SerialName {
 	/**
 	 * @param clazz
 	 * @param input
-	 * @param buffer 建议缓存大小
+	 * @param buffer suggested buffer size
 	 * @return
 	 * @throws Exception
 	 */

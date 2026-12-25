@@ -19,7 +19,7 @@ public interface TraceCauses {
 	public void put(Service service, String method, String cause);
 
 	/**
-	 * 获取并重置
+	 * Get and reset
 	 * 
 	 * @return
 	 */

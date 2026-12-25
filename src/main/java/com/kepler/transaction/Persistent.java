@@ -5,7 +5,7 @@ import java.util.List;
 import com.kepler.KeplerPersistentException;
 
 /**
- * 事务持久化
+ * Transaction persistence
  * 
  * @author KimShen
  *
@@ -15,25 +15,25 @@ public interface Persistent {
 	public String name();
 	
 	/**
-	 * 获取尚未删除持久化事务请求
+	 * Get the persisted transaction requests not yet deleted
 	 * 
 	 * @return
 	 */
 	public List<Request> list();
 
 	/**
-	 * 删除持久化事务请求
+	 * Delete a persisted transaction request
 	 * 
-	 * @param uuid 事务号
-  	 * @throws Exception 执行异常
+	 * @param uuid transaction ID
+  	 * @throws Exception on execution failure
 	 */
 	public void release(String uuid) throws KeplerPersistentException;
 
 	/**
-	 * 持久化事务请求
+	 * Persist a transaction request
 	 * 
 	 * @param request
-  	 * @throws Exception 执行异常
+  	 * @throws Exception on execution failure
 	 */
 	public void persist(Request request) throws KeplerPersistentException;
 }

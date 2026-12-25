@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1732 513" width="1732" height="513" role="img" aria-label="Kepler roles and interactions">
+<title>Kepler roles and interactions</title>
+<defs><marker id="arr2370BC" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#2370BC"/></marker><marker id="arr279150" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#279150"/></marker><marker id="arr9E8B2D" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#9E8B2D"/></marker><marker id="arrA65F34" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="#A65F34"/></marker></defs>
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<rect x="10" y="8" width="307" height="90" rx="28" fill="#279150"/>
+<text x="163.5" y="53.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="44.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Client</text>
+<rect x="822" y="8" width="307" height="90" rx="28" fill="#2370BC"/>
+<text x="975.5" y="53.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="44.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Registry</text>
+<rect x="10" y="415" width="307" height="90" rx="28" fill="#279150"/>
+<text x="163.5" y="460.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="44.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Service</text>
+<rect x="822" y="415" width="307" height="90" rx="28" fill="#9E8B2D"/>
+<text x="975.5" y="460.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="44.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Monitor</text>
+<rect x="1290" y="165" width="310" height="182" rx="40" fill="#A65F34"/>
+<text x="1440.0" y="255.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Admin</text>
+<rect x="1538" y="196" width="186" height="120" rx="28" fill="#A93A35" stroke="#FFFFFF" stroke-width="5"/>
+<text x="1631.0" y="232.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">REST</text>
+<text x="1631.0" y="280.0" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40.0" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">API</text>
+<rect x="1197" y="102" width="215" height="90" rx="28" fill="#A65F34" stroke="#FFFFFF" stroke-width="5"/>
+<text x="1304.5" y="127.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Push</text>
+<text x="1304.5" y="166.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">changes</text>
+<rect x="1197" y="290" width="215" height="90" rx="28" fill="#A65F34" stroke="#FFFFFF" stroke-width="5"/>
+<text x="1304.5" y="315.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Analyse</text>
+<text x="1304.5" y="354.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">data</text>
+<line x1="1194" y1="147" x2="1094" y2="104" stroke="#A65F34" stroke-width="4" marker-end="url(#arrA65F34)"/>
+<line x1="1194" y1="365" x2="1094" y2="408" stroke="#A65F34" stroke-width="4" marker-end="url(#arrA65F34)"/>
+<line x1="430" y1="52" x2="326" y2="52" stroke="#2370BC" stroke-width="4" marker-end="url(#arr2370BC)"/>
+<line x1="712" y1="52" x2="814" y2="52" stroke="#2370BC" stroke-width="4" marker-end="url(#arr2370BC)"/>
+<rect x="430" y="8" width="282" height="90" rx="28" fill="#2370BC"/>
+<text x="571.0" y="33.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Subscribe /</text>
+<text x="571.0" y="72.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">callback</text>
+<line x1="163" y1="100" x2="163" y2="196" stroke="#279150" stroke-width="4"/>
+<line x1="163" y1="288" x2="163" y2="406" stroke="#279150" stroke-width="4" marker-end="url(#arr279150)"/>
+<rect x="40" y="197" width="215" height="90" rx="28" fill="#279150"/>
+<text x="147.5" y="222.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Remote</text>
+<text x="147.5" y="261.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">call</text>
+<line x1="258" y1="100" x2="318" y2="132" stroke="#9E8B2D" stroke-width="4"/>
+<line x1="505" y1="222" x2="874" y2="408" stroke="#9E8B2D" stroke-width="4" marker-end="url(#arr9E8B2D)"/>
+<rect x="290" y="133" width="245" height="90" rx="28" fill="#9E8B2D"/>
+<text x="412.5" y="158.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Data</text>
+<text x="412.5" y="197.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">collection</text>
+<line x1="530" y1="270" x2="874" y2="104" stroke="#2370BC" stroke-width="4" marker-end="url(#arr2370BC)"/>
+<line x1="380" y1="350" x2="266" y2="408" stroke="#2370BC" stroke-width="4" marker-end="url(#arr2370BC)"/>
+<rect x="290" y="258" width="245" height="90" rx="28" fill="#2370BC"/>
+<text x="412.5" y="283.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Register /</text>
+<text x="412.5" y="322.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">callback</text>
+<line x1="320" y1="460" x2="446" y2="460" stroke="#9E8B2D" stroke-width="4"/>
+<line x1="694" y1="460" x2="814" y2="460" stroke="#9E8B2D" stroke-width="4" marker-end="url(#arr9E8B2D)"/>
+<rect x="447" y="415" width="247" height="90" rx="28" fill="#9E8B2D"/>
+<text x="570.5" y="440.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">Data</text>
+<text x="570.5" y="479.5" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="32.5" fill="#FFFFFF" text-anchor="middle" dominant-baseline="central">collection</text>
+</svg>

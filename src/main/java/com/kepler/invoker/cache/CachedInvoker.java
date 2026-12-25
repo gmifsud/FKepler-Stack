@@ -15,7 +15,7 @@ import com.kepler.protocol.Request;
 public class CachedInvoker implements Invoker {
 
 	/**
-	 * 是否开启缓存
+	 * Whether caching is enabled
 	 */
 	private static final boolean ACTIVED = PropertiesUtils.get(CachedInvoker.class.getName().toLowerCase() + ".actived", false);
 
@@ -36,16 +36,16 @@ public class CachedInvoker implements Invoker {
 
 	@Override
 	public Object invoke(Request request, Method method) throws Throwable {
-		// 开启缓存则尝试使用缓存
+		// If caching is enabled, try the cache
 		return CachedInvoker.ACTIVED ? this.invoke4cache(request, method) : this.invoker.invoke(request, method);
 	}
 
 	/**
-	 * 更新缓存
+	 * Update cache
 	 * 
 	 * @param request
 	 * @param cache
-	 * @return 本地调用实际结果
+	 * @return actual result of the local invocation
 	 * @throws Throwable
 	 */
 	private Object invoke4reset(Request request, Method method, Cache cache) throws Throwable {
@@ -55,7 +55,7 @@ public class CachedInvoker implements Invoker {
 	}
 
 	/**
-	 * 使用缓存加载/恢复数据
+	 * Load/restore data using the cache
 	 * 
 	 * @param request
 	 * @return
@@ -63,7 +63,7 @@ public class CachedInvoker implements Invoker {
 	 */
 	private Object invoke4cache(Request request, Method method) throws Throwable {
 		Cache cache = this.cache.get(request.service(), request.method());
-		// 如果已过期则更新缓存
+		// Update cache if expired
 		return cache.expired() ? this.invoke4reset(request, method, cache) : cache.get();
 	}
 }

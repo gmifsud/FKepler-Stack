@@ -15,7 +15,7 @@ public class DefaultRequest implements Request {
 	private static final long serialVersionUID = 1L;
 
 	/**
-	 * 事务号
+	 * Transaction ID
 	 */
 	private final String uuid = UUID.randomUUID().toString();
 
@@ -26,8 +26,8 @@ public class DefaultRequest implements Request {
 	private Headers headers;
 
 	/**
-	 * @param location 回滚入口
-	 * @param args 参数集
+	 * @param location rollback entry point
+	 * @param args arguments
 	 */
 	public DefaultRequest(Location location, Object... args) {
 		super();

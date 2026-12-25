@@ -23,12 +23,12 @@ public class DefaultPoint implements Point {
 	private final List<Long> datas;
 
 	/**
-	 * 上限
+	 * Upper limit
 	 */
 	transient private byte max;
 
 	/**
-	 * @param max 最大上线
+	 * @param max maximum capacity
 	 */
 	public DefaultPoint(byte max) {
 		this.times = new ArrayList<Long>(max);
@@ -47,12 +47,12 @@ public class DefaultPoint implements Point {
 	}
 
 	/**
-	 * 追加数据
+	 * Append data
 	 * 
 	 * @param data
 	 */
 	public void add(long time, long data) {
-		// 超过索引立即返回
+		// Return immediately once the index limit is exceeded
 		if (this.times.size() > this.max) {
 			DefaultPoint.LOGGER.warn("Array out of range. [max=" + this.max + "][index=" + this.times.size() + "]");
 			return;
@@ -62,7 +62,7 @@ public class DefaultPoint implements Point {
 	}
 
 	/**
-	 * 重置
+	 * Reset
 	 * 
 	 * @param begin
 	 * @param init

@@ -12,17 +12,17 @@ import io.netty.buffer.ByteBuf;
 public class WrapInputStream extends InputStream {
 
 	/**
-	 * 当前数据集
+	 * Current data buffer
 	 */
 	private ByteBuf buffer;
 
 	/**
-	 * 当前可读数量
+	 * Number of readable bytes
 	 */
 	private int readable;
 
 	/**
-	 * 当前读取索引
+	 * Current read position
 	 */
 	private int position;
 
@@ -31,7 +31,7 @@ public class WrapInputStream extends InputStream {
 	}
 
 	/**
-	 * 安全性校验
+	 * Bounds check
 	 * 
 	 * @param dest
 	 * @param offset
@@ -61,13 +61,13 @@ public class WrapInputStream extends InputStream {
 
 	public int read(byte[] dest, int offset, int length) {
 		this.valid(dest, offset, length);
-		// 是否可读
+		// Anything left to read?
 		if (this.position >= this.readable) {
 			return -1;
 		}
-		// 剩余可读
+		// Remaining readable bytes
 		int available = this.readable - this.position;
-		// 本次实际允许读取的长度
+		// Length actually allowed for this read
 		int length4actual = length > available ? available : length;
 		if (length4actual <= 0) {
 			return -1;

@@ -321,12 +321,7 @@ public class UnsafeDeserializer extends AbstractMapDeserializer {
         else if (fieldMap.get(field.getName()) != null)
           continue;
 
-        // XXX: could parameterize the handler to only deal with public
-        try {
-          field.setAccessible(true);
-        } catch (Throwable e) {
-          e.printStackTrace();
-        }
+        // Kepler: no setAccessible. Fields are written by Unsafe offset, and JDK 16+ denies it for JDK classes
 
         Class<?> type = field.getType();
         FieldDeserializer deser;

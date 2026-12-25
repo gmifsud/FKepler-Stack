@@ -1,10 +1,10 @@
 package com.kepler.ack;
 
 /**
- * @author kim 2015年7月25日
+ * @author kim 2015-07-25
  */
 public enum Status {
 
-	// 完成, 等待, 超时, 取消, 异常
+	// Done, waiting, timeout, cancel, exception
 	DONE, WAITING, TIMEOUT, CANCEL, EXCEPTION
 }

@@ -10,7 +10,7 @@ import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public class DefaultChannelFactory<T extends Channel> implements ChannelFactory<T> {
 

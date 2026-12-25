@@ -9,7 +9,7 @@ import com.kepler.service.Imported;
 import com.kepler.service.Service;
 
 /**
- * @author kim 2015年7月24日
+ * @author kim 2015-07-24
  */
 public class ChainedImported implements Imported {
 

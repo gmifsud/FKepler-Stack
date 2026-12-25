@@ -6,7 +6,7 @@ import com.kepler.host.Host;
 import com.kepler.protocol.Request;
 
 /**
- * @author kim 2015年7月14日
+ * @author kim 2015-07-14
  */
 public interface Routing {
 

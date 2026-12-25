@@ -6,16 +6,16 @@ import java.util.Map;
 import com.kepler.config.PropertiesUtils;
 
 /**
- * 黏包 (@see io.netty.handler.codec.LengthFieldBasedFrameDecoder)
+ * Framing (@see io.netty.handler.codec.LengthFieldBasedFrameDecoder)
  * 
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public enum CodecHeader {
 
 	ONE, TWO, FOUR, EIGHT;
 
 	/**
-	 * 黏包字节自身长度
+	 * Byte width of the frame length field
 	 */
 	private static final CodecHeader CODEC = CodecHeader.valueOf(PropertiesUtils.get(CodecHeader.class.getName().toLowerCase() + ".codec", CodecHeader.FOUR.toString()));
 

@@ -4,7 +4,7 @@ import java.io.Serializable;
 import java.util.List;
 
 /**
- * 时间点数据
+ * Time-point data
  * 
  * @author KimShen
  *
@@ -12,14 +12,14 @@ import java.util.List;
 public interface Point extends Serializable {
 
 	/**
-	 * 时间点
+	 * Time points
 	 * 
 	 * @return
 	 */
 	public List<Long> times();
 
 	/**
-	 * 关联时间点的数据集
+	 * Data set associated with the time points
 	 * 
 	 * @return
 	 */

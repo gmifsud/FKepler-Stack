@@ -7,7 +7,7 @@ package com.kepler.admin.status;
 public interface Refresh {
 
 	/**
-	 * 刷新数据
+	 * Refresh data
 	 */
 	public void refresh();
 }

@@ -30,14 +30,14 @@ public class ZkFactoryConfig {
 	}
 
 	/**
-	 * 仅当指定版本等于内置版本时触发重置
+	 * Trigger a reset only when the given version equals the internal version
 	 * 
 	 * @param version
 	 */
 	@Config(value = ZkFactoryConfig.RESET_KEY)
 	@Async
 	public void reset(int version) {
-		// 如果请求版本小于当前版本则不进行更新
+		// If the requested version is lower than the current version, do not update
 		if (this.version.get() == version) {
 			this.version.getAndIncrement();
 			this.factory.reset();

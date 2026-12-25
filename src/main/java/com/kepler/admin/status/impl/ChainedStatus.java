@@ -7,7 +7,7 @@ import java.util.TreeMap;
 import com.kepler.admin.status.Status;
 
 /**
- * @author kim 2015年8月10日
+ * @author kim 2015-08-10
  */
 public class ChainedStatus implements Status {
 
@@ -20,7 +20,7 @@ public class ChainedStatus implements Status {
 
 	@Override
 	public Map<String, Object> get() {
-		// 每次新建
+		// New map on every call
 		Map<String, Object> result = new TreeMap<String, Object>(String.CASE_INSENSITIVE_ORDER);
 		for (Status each : this.status) {
 			result.putAll(each.get());

@@ -14,12 +14,12 @@ import com.kepler.quality.Quality;
 /**
  * @author kim
  *
- * 2016年2月18日
+ * 2016-02-18
  */
 public class DemoteInvoker implements Invoker {
 
 	/**
-	 * 是否需要降级
+	 * Whether degradation is required
 	 */
 	public static final String DEMOTE_KEY = DemoteInvoker.class.getName().toLowerCase() + ".demote";
 
@@ -47,7 +47,7 @@ public class DemoteInvoker implements Invoker {
 
 	@Override
 	public Object invoke(Request request, Method method) throws Throwable {
-		// 开启Demote则尝试
+		// Try if Demote is enabled
 		return PropertiesUtils.profile(this.profile.profile(request.service()), DemoteInvoker.DEMOTE_KEY, DemoteInvoker.DEMOTE_DEF) ? this.demote(request) : Invoker.EMPTY;
 	}
 

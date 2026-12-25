@@ -26,7 +26,7 @@ abstract class StatusDynamic implements Status {
 
 	@Override
 	public Map<String, Object> get() {
-		// 交换并重置缓存
+		// Swap and reset the buffer
 		Map<String, Object> current = this.status_one;
 		this.status_one = this.reset(this.status_two);
 		this.status_two = current;
@@ -34,7 +34,7 @@ abstract class StatusDynamic implements Status {
 	}
 
 	/**
-	 * 初始化
+	 * Initialise
 	 * 
 	 * @param status
 	 */
@@ -45,7 +45,7 @@ abstract class StatusDynamic implements Status {
 	}
 
 	/**
-	 * 追加数据
+	 * Append data
 	 * 
 	 * @param field
 	 * @param time
@@ -56,7 +56,7 @@ abstract class StatusDynamic implements Status {
 	}
 
 	/**
-	 * 重置
+	 * Reset
 	 * 
 	 * @param status
 	 */

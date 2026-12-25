@@ -4,47 +4,47 @@ import com.kepler.host.Host;
 import com.kepler.protocol.Request;
 
 /**
- * @author kim 2015年7月28日
+ * @author kim 2015-07-28
  */
 public interface Ack {
 
 	/**
-	 * 发起者(本地主机)
+	 * Initiator (local host)
 	 * 
 	 * @return
 	 */
 	public Host local();
 
 	/**
-	 * 目标主机
+	 * Target host
 	 * 
 	 * @return
 	 */
 	public Host remote();
 	
 	/**
-	 * 已耗时
+	 * Elapsed time
 	 * 
 	 * @return
 	 */
 	public long elapse();
 
 	/**
-	 * Trace号
+	 * Trace ID
 	 * 
 	 * @return
 	 */
 	public String trace();
 
 	/**
-	 * ACK状态
+	 * ACK status
 	 * 
 	 * @return
 	 */
 	public Status status();
 
 	/**
-	 * 原始请求
+	 * Original request
 	 * 
 	 * @return
 	 */

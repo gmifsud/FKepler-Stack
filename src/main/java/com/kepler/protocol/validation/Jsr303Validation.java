@@ -11,7 +11,7 @@ import com.kepler.protocol.Request;
 import com.kepler.protocol.RequestValidation;
 
 /**
- * @author kim 2015年10月30日
+ * @author kim 2015-10-30
  */
 public class Jsr303Validation implements RequestValidation {
 
@@ -25,14 +25,14 @@ public class Jsr303Validation implements RequestValidation {
 	}
 
 	/**
-	 * 组合异常并抛出
+	 * Combine exceptions and throw
 	 * 
 	 * @param exceptions
 	 */
 	private void appendAndThrow(Set<ConstraintViolation<Object>> exceptions) {
 		StringBuffer buffer = new StringBuffer();
 		for (ConstraintViolation<Object> valid : exceptions) {
-			// [属性路径1=异常信息] [属性路径2=异常信息]
+			// [property path 1=error message] [property path 2=error message]
 			buffer.append("[").append(valid.getPropertyPath()).append("=").append(valid.getMessage() + "]");
 		}
 		throw new KeplerValidateException(buffer.toString());
@@ -41,7 +41,7 @@ public class Jsr303Validation implements RequestValidation {
 	private void valid(Object arg) {
 		if (arg != null) {
 			Set<ConstraintViolation<Object>> exceptions = Jsr303Validation.VALIDATOR.validate(arg);
-			// 如果存在异常则开始拼装
+			// If there are violations, assemble them
 			if (!exceptions.isEmpty()) {
 				this.appendAndThrow(exceptions);
 			}

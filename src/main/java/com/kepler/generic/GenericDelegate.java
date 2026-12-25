@@ -10,7 +10,7 @@ import com.kepler.protocol.Request;
 public interface GenericDelegate {
 
 	/**
-	 * 泛化调用
+	 * Generic invocation
 	 * 
 	 * @param instance
 	 * @param method

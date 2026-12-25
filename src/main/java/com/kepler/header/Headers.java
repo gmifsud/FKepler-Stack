@@ -11,13 +11,13 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo.Id;
 import com.kepler.config.PropertiesUtils;
 
 /**
- * @author kim 2015年7月14日
+ * @author kim 2015-07-14
  */
 @JsonTypeInfo(use = Id.CLASS, include = As.WRAPPER_OBJECT)
 public interface Headers extends Serializable {
 
 	/**
-	 * 是否开启Header
+	 * Whether Headers are enabled
 	 */
 	public static final boolean ENABLED = PropertiesUtils.get(Headers.class.getName().toLowerCase() + ".enabled", false);
 	

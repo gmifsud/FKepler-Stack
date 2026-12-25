@@ -7,7 +7,7 @@ package com.kepler.generic;
 public interface GenericResponseFactory {
 
 	/**
-	 * 获取有效泛化结果
+	 * Get a valid generic response
 	 * 
 	 * @param response
 	 * @return
@@ -15,7 +15,7 @@ public interface GenericResponseFactory {
 	public GenericResponse response(Object response);
 
 	/**
-	 * 获取无效泛化结果
+	 * Get an invalid generic response
 	 * 
 	 * @return
 	 */

@@ -36,19 +36,23 @@ public class JacksonResponse extends DefaultResponse {
 	}
 
 	public static Object inner(Object response) {
-		// Guard case, 转换为包装Map
+		// Guard case, Null (failure responses and null results carry no value)
+		if (response == null) {
+			return null;
+		}
+		// Guard case, convert to wrapper Map
 		if (Map.class.isAssignableFrom(response.getClass())) {
 			return new JacksonInnerMap(Map.class.cast(response));
 		}
-		// Guard case, 转换为包装Set
+		// Guard case, convert to wrapper Set
 		if (Set.class.isAssignableFrom(response.getClass())) {
 			return new JacksonInnerSet(Set.class.cast(response));
 		}
-		// Guard case, 转换为包装List
+		// Guard case, convert to wrapper List
 		if (List.class.isAssignableFrom(response.getClass())) {
 			return new JacksonInnerList(List.class.cast(response));
 		}
-		// Guard case, 转换为包装List
+		// Guard case, convert to wrapper List
 		if (Collection.class.isAssignableFrom(response.getClass())) {
 			return new JacksonInnerList(List.class.cast(response));
 		}
@@ -66,12 +70,21 @@ public class JacksonResponse extends DefaultResponse {
 		return super.response();
 	}
 
+	/**
+	 * Serialised counterpart of the creator's "throwable" parameter: without it a failure response decodes as a successful null result
+	 */
+	@JsonProperty
+	@JsonTypeInfo(use = Id.CLASS, include = As.WRAPPER_OBJECT)
+	public Throwable throwable() {
+		return super.throwable();
+	}
+
 	public Object response() {
 		// Guard case, Null
 		if (super.response() == null) {
 			return null;
 		}
-		// Guard case, 特殊Inner对象处理
+		// Guard case, special handling for Inner objects
 		if (ResponseInner.class.isAssignableFrom(super.response().getClass())) {
 			return ResponseInner.class.cast(super.response()).inner();
 		}

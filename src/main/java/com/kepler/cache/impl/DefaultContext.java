@@ -26,7 +26,7 @@ import com.kepler.service.Service;
 public class DefaultContext implements Imported, CacheContext, CacheExpired {
 
 	/**
-	 * 配置格式
+	 * Config format
 	 * 
 	 * [method-1,10][method-2,15]
 	 */
@@ -39,7 +39,7 @@ public class DefaultContext implements Imported, CacheContext, CacheExpired {
 	private final Map<Service, Caches> caches = new HashMap<Service, Caches>();
 
 	/**
-	 * 用于没有开启缓存服务的Null Object
+	 * Null Object for services without caching enabled
 	 */
 	private final Cache empty = new EmptyCache();
 
@@ -53,7 +53,7 @@ public class DefaultContext implements Imported, CacheContext, CacheExpired {
 	@Override
 	public void subscribe(Service service) throws Exception {
 		try {
-			// 预加载Service对应缓存
+			// Preload the caches for the Service
 			this.caches.put(service, new Caches(service, PropertiesUtils.profile(DefaultContext.METHOD_KEY, this.profile.profile(service), DefaultContext.METHOD_DEF)));
 		} catch (ClassNotFoundException | NoClassDefFoundError e) {
 			DefaultContext.LOGGER.warn("Class not found: " + service.service());
@@ -80,7 +80,7 @@ public class DefaultContext implements Imported, CacheContext, CacheExpired {
 	}
 
 	/**
-	 * 空Cache
+	 * Empty Cache
 	 * 
 	 * @author KimShen
 	 *
@@ -129,13 +129,13 @@ public class DefaultContext implements Imported, CacheContext, CacheExpired {
 			this.max = max;
 			this.method = method;
 			this.service = service;
-			// 强制首次超时
+			// Force expiry on first use
 			this.invalid();
 		}
 
 		@Override
 		public Object get() {
-			// 减少已用次数
+			// Decrement the remaining-use count
 			this.count.getAndDecrement();
 			return this.response;
 		}
@@ -143,27 +143,27 @@ public class DefaultContext implements Imported, CacheContext, CacheExpired {
 		@Override
 		public Object set(Object response) {
 			DefaultContext.LOGGER.info("Reset cache for: " + this.service + " [" + this.method + "] (Warning: ignore override method)");
-			// 重置计数
+			// Reset the counter
 			this.count.set(this.max);
 			return this.response = response;
 		}
 
 		@Override
 		public boolean expired() {
-			// 已用次数小于等于0表示超时
+			// A remaining-use count <= 0 means expired
 			return this.count.get() <= 0;
 		}
 
 		@Override
 		public boolean invalid() {
-			// 指定为最小值, 强制下次调用时过期
+			// Set to the minimum value to force expiry on the next call
 			this.count.set(Long.MIN_VALUE);
 			return true;
 		}
 	}
 
 	/**
-	 * 相对于Servce-method的缓存集合
+	 * Cache collection per Servce-method
 	 * 
 	 * @author KimShen
 	 *
@@ -176,7 +176,7 @@ public class DefaultContext implements Imported, CacheContext, CacheExpired {
 		private final Map<String, Cache> caches = new HashMap<String, Cache>();
 
 		/**
-		 * 解析配置
+		 * Parse config
 		 * 
 		 * @param config
 		 * @throws Exception 
@@ -192,7 +192,7 @@ public class DefaultContext implements Imported, CacheContext, CacheExpired {
 					Method actual = clazz.getMethod(method, new Class<?>[] {});
 					if (!actual.getReturnType().equals(void.class)) {
 						DefaultContext.LOGGER.info("Prepare cache: [method=" + method + "][max=" + max + "]");
-						// 如果为空则表示为最大值
+						// Empty means the maximum value
 						this.caches.put(method, new DefaultCache(service, method, StringUtils.isEmpty(max) ? Long.MAX_VALUE : Long.valueOf(max)));
 					} else {
 						DefaultContext.LOGGER.warn("Method " + method + " can not return void");
@@ -204,10 +204,10 @@ public class DefaultContext implements Imported, CacheContext, CacheExpired {
 		}
 
 		/**
-		 * 获取指定缓存
+		 * Get the cache for the given method
 		 * 
 		 * @param method
-		 * @return 如果指定方法没有开启缓存则返回EmptyCache
+		 * @return EmptyCache if caching is not enabled for the method
 		 */
 		public Cache get(String method) {
 			Cache cache = this.caches.get(method);

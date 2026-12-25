@@ -1,15 +1,15 @@
 package com.kepler.invoker.forkjoin;
 
 /**
- * @author kim 2016年1月18日
+ * @author kim 2016-01-18
  */
 public interface Forker {
 
 	/**
-	 * Args拆分
+	 * Split Args
 	 * 
 	 * @param args
-	 * @param tag 标签
+	 * @param tag tag
 	 * @param index 
 	 * @return
 	 */

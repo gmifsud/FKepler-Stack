@@ -8,14 +8,14 @@ import com.kepler.config.ConfigParser;
 import com.kepler.config.PropertiesUtils;
 
 /**
- * String -> Date解析
+ * String -> Date parser
  * 
- * @author kim 2016年1月5日
+ * @author kim 2016-01-05
  */
 public class ConfigParser4Date implements ConfigParser {
 
 	/**
-	 * 默认格式
+	 * Default format
 	 */
 	private static final String FORMAT = PropertiesUtils.get(ConfigParser4Date.class.getName().toLowerCase() + ".format", "yyyy-MM-dd hh:mm:ss");
 

@@ -1,32 +1,32 @@
 ##Kepler Distributed Service Framework 
-* 不仅是RPC  
-`您的服务健康吗？请关注以下体检菜单`  
-<img src="https://raw.githubusercontent.com/Kepler-Framework/Kepler-Images/master/target.png" width="80%"/>  
+* More than just RPC  
+`Are your services healthy? Check the health-check menu below`  
+<img src="docs/images/target.svg" width="80%"/>  
 <br></br>
-* 人人都在说，为什么要造轮子  
-@See[<a href="http://dubbo.io">Dubbo</a>]科普先，ZeroC ICE还在前。巨人的肩膀上才能看的更远。`
+* Everyone asks: why reinvent the wheel?  
+@See[<a href="http://dubbo.io">Dubbo</a>] came first, and ZeroC ICE before that. We see further by standing on the shoulders of giants.`
 <br></br>
 * Kepler Style  
-`尽可能隔离框架侵入性。透明代理，我中有你，你中无我。`
-<img src="https://raw.githubusercontent.com/Kepler-Framework/Kepler-Images/master/split.png" width="100%"/>
-`天下代码，合合分分，分分合合。随时切换才能保持正确的姿势。`
+`Keep the framework as non-intrusive as possible. Transparent proxying: Kepler wraps your code, but your code never depends on Kepler.`
+<img src="docs/images/split.svg" width="100%"/>
+`Code merges and splits, then splits and merges again. Being able to switch at any time keeps you on the right footing.`
 <br></br>
-* Kepler的上帝视角  
-<img src="https://raw.githubusercontent.com/Kepler-Framework/Kepler-Images/master/overview.png" width="100%"/>
-	* <a href="http://zookeeper.apache.org">`关于ZooKeeper`</a>
-	* <a href="https://www.mongodb.org/">`关于MongoDB(可选)`</a>
+* Kepler: the big picture  
+<img src="docs/images/overview.svg" width="100%"/>
+	* <a href="http://zookeeper.apache.org">`About ZooKeeper`</a>
+	* <a href="https://www.mongodb.org/">`About MongoDB (optional)`</a>
 <br></br>
-* Kepler的角色分工  
-<img src="https://raw.githubusercontent.com/Kepler-Framework/Kepler-Images/master/workflow.png" width="100%"/>  
+* Kepler roles  
+<img src="docs/images/workflow.svg" width="100%"/>  
 	* Service/Client:  
-	`服务提供者/服务调用者`
+	`Service provider/service consumer`
 	* Registry:   
-	`注册中心`
+	`Registry`
 	* @See[<a href="https://github.com/Kepler-Framework/Kepler-Admin">Monitor</a>]:   
-	`数据收集服务, 收集服务运行时状态`
+	`Data collection service: collects service runtime status`
 	* @See[<a href="https://github.com/Kepler-Framework/Kepler-Admin">Admin</a>]:   
-	`服务管理中心, 提供服务治理统一入口(API)` 
+	`Service management centre: unified entry point (API) for service governance` 
 <br></br>
-* @See[<a href="https://github.com/Kepler-Framework/Kepler-All/wiki/%E5%85%A5%E9%97%A8-%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B">快速开始</a>]
-* @See[<a href="https://github.com/Kepler-Framework/Kepler-Admin">管理手册</a>]  
-* @See[<a href="https://github.com/Kepler-Framework/Kepler-All/wiki">更多...</a>]
+* @See[<a href="https://github.com/Kepler-Framework/Kepler-All/wiki/%E5%85%A5%E9%97%A8-%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B">Quick Start</a>]
+* @See[<a href="https://github.com/Kepler-Framework/Kepler-Admin">Admin Manual</a>]  
+* @See[<a href="https://github.com/Kepler-Framework/Kepler-All/wiki">More...</a>]

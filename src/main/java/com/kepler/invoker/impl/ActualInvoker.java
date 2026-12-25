@@ -25,28 +25,28 @@ import com.kepler.service.ExportedContext;
 import com.kepler.trace.TraceCauses;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 @Internal
 public class ActualInvoker implements Invoker {
 
 	/**
-	 * 如果抛出Error异常是否转换为Exception
+	 * Whether a thrown Error is converted to Exception
 	 */
 	private static final boolean ERROR_TO_EXCEPTION = PropertiesUtils.get(ActualInvoker.class.getName().toLowerCase() + ".error_to_exception", true);
 
 	/**
-	 * None Service重试间隔
+	 * None Service retry interval
 	 */
 	private static final int INTERVAL = PropertiesUtils.get(ActualInvoker.class.getName().toLowerCase() + ".interval", 500);
 
 	/**
-	 * 是否允许本地调用
+	 * Whether local invocation is allowed
 	 */
 	private static final boolean LOCAL = PropertiesUtils.get(ActualInvoker.class.getName().toLowerCase() + ".local", true);
 
 	/**
-	 * None Service重试阀值
+	 * None Service retry threshold (timeout)
 	 */
 	private static final int TIMEOUT = PropertiesUtils.get(ActualInvoker.class.getName().toLowerCase() + ".timeout", 3000);
 
@@ -110,7 +110,7 @@ public class ActualInvoker implements Invoker {
 
 	/**
 	 * @param request
-	 * @param timestamp 本次执行起始时间
+	 * @param timestamp start time of this invocation
 	 * @return
 	 * @throws Throwable
 	 */
@@ -118,7 +118,7 @@ public class ActualInvoker implements Invoker {
 		try {
 			Host _host = this.router.host(request);
 			Request _request = this.processor.before(request, _host);
-			// 如果允许本地调用并且本地存在该服务
+			// If local invocation is allowed and the service exists locally
 			if (ActualInvoker.LOCAL) {
 				Invoker invoker = this.exported.get(_request.service());
 				if (invoker != null) {
@@ -127,7 +127,7 @@ public class ActualInvoker implements Invoker {
 			}
 			return this.channels.get(_host).invoke(_request, method);
 		} catch (KeplerRoutingException exception) {
-			// 存在Mocker则使用Mocker, 否则重试
+			// Use Mocker if present, otherwise retry
 			Mocker mocker = this.mocker.get(request.service());
 			return mocker != null ? mocker.mock(request) : this.retry(request, method, timestamp, exception);
 		} catch (Throwable throwable) {
@@ -137,17 +137,17 @@ public class ActualInvoker implements Invoker {
 	}
 
 	private Object retry(Request request, Method method, long timestamp, KeplerRoutingException exception) throws Throwable {
-		// 是否终止重试
+		// Whether to stop retrying
 		this.timeout(timestamp, request, exception);
 		ActualInvoker.LOGGER.warn("Warning: " + exception.getMessage() + " then retry ... ");
 		Thread.sleep(this.interval);
-		// 重试
+		// Retry
 		return this.invoker(request, method, timestamp);
 	}
 
 	private void timeout(long timestamp, Request request, KeplerRoutingException exception) {
 		if ((System.currentTimeMillis() - timestamp) > this.timeout) {
-			// 服务丢失异常
+			// Service missing exception
 			this.trace.put(request, exception);
 			throw exception;
 		}

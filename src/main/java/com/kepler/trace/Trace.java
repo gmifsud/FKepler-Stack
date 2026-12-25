@@ -5,7 +5,7 @@ import com.kepler.protocol.Request;
 import com.kepler.protocol.Response;
 
 /**
- * 请求跟踪
+ * Request tracing
  * 
  * @author zhangjiehao
  */
@@ -30,13 +30,13 @@ public interface Trace {
 	public static final String START_TIME = "start_time";
 
 	/**
-	 * @param request 请求
-	 * @param response 响应
-	 * @param local 本地主机
-	 * @param remote 远程主机
-	 * @param waiting 请求等待时间
-	 * @param elapse 请求消耗时间
-	 * @param received 请求接受时间
+	 * @param request request
+	 * @param response response
+	 * @param local local host
+	 * @param remote remote host
+	 * @param waiting request wait time
+	 * @param elapse request elapsed time
+	 * @param received request receipt time
 	 */
 	public void trace(Request request, Response response, String local, String remote, long waiting, long elapse, long received);
 }

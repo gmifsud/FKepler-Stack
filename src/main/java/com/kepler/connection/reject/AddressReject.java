@@ -10,11 +10,11 @@ import com.kepler.connection.Reject;
 import com.kepler.protocol.Request;
 
 /**
- * 地址验证. 如[IP1][IP2][IPn]
+ * Address check, e.g. [IP1][IP2][IPn]
  * 
  * @author kim
  *
- * 2016年3月9日
+ * 2016-03-09
  */
 public class AddressReject implements Reject {
 
@@ -34,7 +34,7 @@ public class AddressReject implements Reject {
 	@Override
 	public void reject(Request request, SocketAddress address) throws KeplerValidateException {
 		String rejects = PropertiesUtils.profile(this.profile.profile(request.service()), AddressReject.ADDRESS_KEY, AddressReject.ADDRESS_VAL);
-		// 如果指定服务开启拒绝请求则抛出异常
+		// Throw if request rejection is enabled for the service
 		if (rejects.matches(".*\\[" + InetSocketAddress.class.cast(address).getHostName() + "\\].*")) {
 			throw new KeplerValidateException("Reject: " + request.service() + " from " + address + " ... ");
 		}

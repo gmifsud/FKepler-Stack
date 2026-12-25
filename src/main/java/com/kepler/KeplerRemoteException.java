@@ -1,7 +1,7 @@
 package com.kepler;
 
 /**
- * @author kim 2015年8月28日
+ * @author kim 2015-08-28
  */
 public class KeplerRemoteException extends KeplerException {
 
@@ -16,7 +16,7 @@ public class KeplerRemoteException extends KeplerException {
 	}
 
 	/**
-	 * 获取Root Exception(递归)
+	 * Get the root exception (recursively)
 	 * 
 	 * @return
 	 */

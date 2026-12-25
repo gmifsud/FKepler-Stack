@@ -18,7 +18,7 @@ abstract class CollectionConvertor extends ComplexConvertor {
 	@Override
 	public Object convert(Object source, Class<?> expect, Class<?>[] extension, FieldsAnalyser analyser) throws Exception {
 		Getter getter = super.getter(source);
-		// Guard case1, 空集合并且集合类型兼容
+		// Guard case1, empty collection with a compatible collection type
 		if (getter.empty() && expect.isAssignableFrom(source.getClass())) {
 			return source;
 		}
@@ -27,7 +27,7 @@ abstract class CollectionConvertor extends ComplexConvertor {
 
 	private Object convert(FieldsAnalyser analyser, Class<?>[] extension, Collection<Object> actual, Getter source) throws Exception {
 		Assert.notNull(extension[0], "Undefined type of element");
-		// 获取List元素类型对应Fields
+		// Get the Fields for the List element type
 		Fields fields = analyser.get(extension[0]);
 		for (int index = 0; index < source.length(); index++) {
 			actual.add(fields.actual(source.next()));
@@ -40,9 +40,9 @@ abstract class CollectionConvertor extends ComplexConvertor {
 	}
 
 	/**
-	 * 创建集合
+	 * Create the collection
 	 * 
-	 * @param expect 预期类型
+	 * @param expect expected type
 	 * @param getter 
 	 * @return
 	 */

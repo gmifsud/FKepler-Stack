@@ -5,7 +5,7 @@ import java.io.Serializable;
 import com.kepler.header.Headers;
 
 /**
- * 事务请求
+ * Transaction request
  * 
  * @author KimShen
  *
@@ -13,35 +13,35 @@ import com.kepler.header.Headers;
 public interface Request extends Serializable {
 
 	/**
-	 * 获取事务编号
+	 * Get the transaction ID
 	 * 
 	 * @return
 	 */
 	public String uuid();
 
 	/**
-	 * 获取请求参数
+	 * Get the request arguments
 	 * 
 	 * @return
 	 */
 	public Object[] args();
 
 	/**
-	 * 回滚入口
+	 * Rollback entry point
 	 * 
 	 * @return
 	 */
 	public Location location();
 
 	/**
-	 * 获取Header上下文
+	 * Get the Header context
 	 * 
 	 * @return
 	 */
 	public Headers headers();
 
 	/**
-	 * 指定Headers上下文(回调)
+	 * Set the Headers context (callback)
 	 * 
 	 * @param headers
 	 * @return

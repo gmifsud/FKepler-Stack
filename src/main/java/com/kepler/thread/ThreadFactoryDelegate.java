@@ -21,7 +21,7 @@ import com.kepler.header.impl.LazyHeaders;
 import com.kepler.header.impl.TraceContext;
 
 /**
- * 线程池代理, 用于在多线程间传递Headers
+ * Thread pool delegate, used to propagate Headers across threads
  * 
  * @author KimShen
  *
@@ -33,7 +33,7 @@ public class ThreadFactoryDelegate implements ExecutorService {
 	private static final Log LOGGER = LogFactory.getLog(ThreadFactoryDelegate.class);
 
 	/**
-	 * 代理Executor
+	 * Delegate Executor
 	 */
 	private final ThreadPoolExecutor executor;
 
@@ -50,7 +50,7 @@ public class ThreadFactoryDelegate implements ExecutorService {
 	}
 
 	/**
-	 * 普通Callable包装为Header
+	 * Wrap plain Callables as Header-carrying ones
 	 * 
 	 * @param tasks
 	 * @return
@@ -127,7 +127,7 @@ public class ThreadFactoryDelegate implements ExecutorService {
 
 	private class HeaderRunnable implements Runnable {
 
-		// 复制当期线程Headers
+		// Copy the current thread's Headers
 		private final Headers header = new LazyHeaders(ThreadFactoryDelegate.this.context.get());
 
 		private final Runnable runnable;
@@ -140,14 +140,14 @@ public class ThreadFactoryDelegate implements ExecutorService {
 		@Override
 		public void run() {
 			try {
-				// 恢复Headers
+				// Restore Headers
 				ThreadFactoryDelegate.this.context.set(this.header);
-				// 开启Trace
+				// Start Trace
 				TraceContext.getTraceOnCreate();
-				// 代理执行
+				// Proxied invocation
 				this.runnable.run();
 			} finally {
-				// 删除Headers
+				// Remove Headers
 				ThreadFactoryDelegate.this.context.release();
 			}
 		}
@@ -155,7 +155,7 @@ public class ThreadFactoryDelegate implements ExecutorService {
 
 	private class HeaderCallable<T> implements Callable<T> {
 
-		// 复制当期线程Headers
+		// Copy the current thread's Headers
 		private final Headers header = new LazyHeaders(ThreadFactoryDelegate.this.context.get());
 
 		private final Callable<T> callable;
@@ -168,14 +168,14 @@ public class ThreadFactoryDelegate implements ExecutorService {
 		@Override
 		public T call() throws Exception {
 			try {
-				// 恢复Headers
+				// Restore Headers
 				ThreadFactoryDelegate.this.context.set(this.header);
-				// 开启Trace
+				// Start Trace
 				TraceContext.getTraceOnCreate();
-				// 代理执行
+				// Proxied invocation
 				return this.callable.call();
 			} finally {
-				// 删除Headers
+				// Remove Headers
 				ThreadFactoryDelegate.this.context.release();
 			}
 		}

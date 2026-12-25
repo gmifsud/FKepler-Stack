@@ -11,7 +11,7 @@ import org.apache.zookeeper.data.ACL;
 import org.apache.zookeeper.data.Stat;
 
 /**
- * @author kim 2015年11月19日
+ * @author kim 2015-11-19
  */
 public class ZkClient {
 
@@ -22,7 +22,7 @@ public class ZkClient {
 	private ZooKeeper zoo;
 
 	/**
-	 * 底层ZooKeeper
+	 * Underlying ZooKeeper
 	 * 
 	 * @return
 	 */
@@ -79,7 +79,7 @@ public class ZkClient {
 	}
 
 	/**
-	 * 关闭当前使用的ZooKeeper物理连接
+	 * Close the physical ZooKeeper connection currently in use
 	 * 
 	 * @throws Exception
 	 */
@@ -88,7 +88,7 @@ public class ZkClient {
 	}
 
 	/**
-	 * 重置, 如刷新底层Service的ZooKeeper地址
+	 * Reset, e.g. to refresh the ZooKeeper address of the underlying Service
 	 * 
 	 * @throws Exception
 	 */

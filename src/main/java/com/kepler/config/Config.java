@@ -3,12 +3,12 @@ package com.kepler.config;
 import java.util.Map;
 
 /**
- * @author kim 2015年12月27日
+ * @author kim 2015-12-27
  */
 public interface Config {
 
 	/**
-	 * 新配置回调
+	 * Callback for new config
 	 * 
 	 * @param configs
 	 */

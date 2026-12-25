@@ -8,7 +8,7 @@ import java.util.concurrent.TimeUnit;
 /**
  * @author kim
  *
- * 2016年2月16日
+ * 2016-02-16
  */
 public class AsyncPromise {
 
@@ -43,19 +43,19 @@ public class AsyncPromise {
 	 * 
 	 * @author kim
 	 *
-	 * 2016年2月16日
+	 * 2016-02-16
 	 */
 	private static class FutureLaunch implements Runnable {
 
 		/**
-		 * 待处理Future
+		 * Pending Futures
 		 */
 		private final Future<Object>[] futures;
 
 		private final AsyncCallback callback;
 
 		/**
-		 * 实际Future结果
+		 * Actual Future results
 		 */
 		private final Object[] args;
 
@@ -76,10 +76,10 @@ public class AsyncPromise {
 
 		public void run() {
 			try {
-				// 准备数据, 回调
+				// Prepare data, then call back
 				this.callback.callback(this.get4args(this.args, this.timeout));
 			} catch (Throwable throwable) {
-				// 异常处理
+				// Exception handling
 				this.callback.throwable(throwable);
 			} finally {
 				this.release();
@@ -87,14 +87,14 @@ public class AsyncPromise {
 		}
 
 		private void release() {
-			// 尝试取消剩余任务
+			// Try to cancel remaining tasks
 			for (Future<Object> each : this.futures) {
 				each.cancel(true);
 			}
 		}
 
 		private Object[] get4args(Object[] args, int timeout) throws Throwable {
-			// 准备Future数据
+			// Prepare Future data
 			for (int index = 0; index < args.length; index++) {
 				args[index] = this.futures[index].get(timeout, TimeUnit.MILLISECONDS);
 			}

@@ -3,9 +3,9 @@ package com.kepler.protocol;
 import com.kepler.KeplerValidateException;
 
 /**
- * Request参数合法性校验
+ * Request argument validation
  * 
- * @author kim 2015年10月30日
+ * @author kim 2015-10-30
  */
 public interface RequestValidation {
 	
@@ -16,11 +16,11 @@ public interface RequestValidation {
 	public Scope scope();
 
 	/**
-	 * 作用域
+	 * Scope
 	 * 
 	 * @author kim
 	 *
-	 * 2016年2月18日
+	 * 2016-02-18
 	 */
 	public enum Scope {
 

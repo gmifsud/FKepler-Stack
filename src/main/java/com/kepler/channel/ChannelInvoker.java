@@ -4,36 +4,36 @@ import com.kepler.host.Host;
 import com.kepler.invoker.Invoker;
 
 /**
- * @author kim 2015年7月9日
+ * @author kim 2015-07-09
  */
 public interface ChannelInvoker extends Invoker {
 
 	/**
-	 * 当前主机
+	 * Local host
 	 * 
 	 * @return
 	 */
 	public Host local();
 
 	/**
-	 * 远程主机
+	 * Remote host
 	 * 
 	 * @return
 	 */
 	public Host remote();
 
 	/**
-	 * 关闭通道
+	 * Close channel
 	 */
 	public void close();
 
 	/**
-	 * 释放资源(异步)
+	 * Release resources (async)
 	 */
 	public void release();
 
 	/**
-	 * 释放资源(立即)
+	 * Release resources (immediately)
 	 */
 	public void releaseAtOnce();
 }

@@ -3,18 +3,18 @@ package com.kepler.ack;
 import com.kepler.channel.ChannelInvoker;
 
 /**
- * ACK超时处理
+ * ACK timeout handling
  * 
  * @author kim
  *
- * 2016年2月9日
+ * 2016-02-09
  */
 public interface AckTimeOut {
 
 	/**
-	 * @param invoker 通道 
+	 * @param invoker channel 
 	 * @param ack
-	 * @param times 当前周期ACK次数
+	 * @param times ACK (timeout) count in the current period
 	 */
 	public void timeout(ChannelInvoker invoker, Ack ack, long times);
 }

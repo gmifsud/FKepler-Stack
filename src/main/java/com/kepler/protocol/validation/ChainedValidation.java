@@ -9,7 +9,7 @@ import com.kepler.protocol.Request;
 import com.kepler.protocol.RequestValidation;
 
 /**
- * @author kim 2015年10月30日
+ * @author kim 2015-10-30
  */
 public class ChainedValidation implements RequestValidation, Extension {
 
@@ -46,7 +46,7 @@ public class ChainedValidation implements RequestValidation, Extension {
 
 	@Override
 	public ChainedValidation install(Object instance) {
-		// 加载Client或Service配置
+		// Load Client or Service configuration
 		RequestValidation validation = RequestValidation.class.cast(instance);
 		if (Scope.ALL.equals(validation.scope()) || this.scope.equals(validation.scope())) {
 			this.validations.add(validation);

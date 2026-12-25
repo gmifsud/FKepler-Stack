@@ -3,7 +3,7 @@ package com.kepler.mock;
 import com.kepler.protocol.Request;
 
 /**
- * @author kim 2016年1月13日
+ * @author kim 2016-01-13
  */
 public interface Mocker {
 

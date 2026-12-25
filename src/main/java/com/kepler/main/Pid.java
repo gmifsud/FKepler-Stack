@@ -1,7 +1,7 @@
 package com.kepler.main;
 
 /**
- * @author kim 2015年8月12日
+ * @author kim 2015-08-12
  */
 public interface Pid {
 

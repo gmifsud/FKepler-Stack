@@ -15,7 +15,7 @@ import com.kepler.service.Service;
 import com.kepler.trace.TraceCauses;
 
 /**
- * @author kim 2015年7月24日
+ * @author kim 2015-07-24
  */
 public class DefaultTransfers implements Transfers {
 
@@ -59,7 +59,7 @@ public class DefaultTransfers implements Transfers {
 
 	public void clear() {
 		for (Transfer transfer : this.transfers.values()) {
-			// 如果为冻结状态则尝试移除
+			// If frozen, try to remove it
 			if (DefaultTransfer.class.cast(transfer).freezed() && (this.transfers.remove(new Hosts(transfer.local(), transfer.target())) != null)) {
 				DefaultTransfers.LOGGER.info("Clear transfer for " + this.service + " [method=" + this.method + "]");
 			}
@@ -77,7 +77,7 @@ public class DefaultTransfers implements Transfers {
 	}
 
 	/**
-	 * 获取或创建
+	 * Get or create
 	 * 
 	 * @param local
 	 * @param remote
@@ -85,7 +85,7 @@ public class DefaultTransfers implements Transfers {
 	 * @return
 	 */
 	private Transfer get(Host local, Host remote, Transfer transfer) {
-		// 如果已存在则返回已存在否则返回新创建
+		// Return the existing entry if present, otherwise the newly created one
 		Transfer actual = this.transfers.putIfAbsent(new Hosts(local, remote), transfer);
 		return actual != null ? actual : transfer;
 	}
@@ -125,7 +125,7 @@ public class DefaultTransfers implements Transfers {
 				return false;
 			}
 			Hosts host = Hosts.class.cast(ob);
-			// 完全相等
+			// Exact match
 			return this.local.equals(host.local) && this.remote.equals(host.remote);
 		}
 

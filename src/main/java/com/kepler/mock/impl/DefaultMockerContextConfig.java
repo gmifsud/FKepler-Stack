@@ -6,7 +6,7 @@ import com.kepler.annotation.Internal;
 /**
  * @see com.kepler.thread.ThreadFactoryConfig
  * 
- * @author kim 2016年1月13日
+ * @author kim 2016-01-13
  */
 @Internal
 public class DefaultMockerContextConfig {

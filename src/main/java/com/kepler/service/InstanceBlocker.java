@@ -1,7 +1,7 @@
 package com.kepler.service;
 
 /**
- * 阻断器
+ * Blocker
  * 
  * @author longyaokun
  *
@@ -9,9 +9,9 @@ package com.kepler.service;
 public interface InstanceBlocker {
 
 	/**
-	 * @param instance 服务实例
+	 * @param instance service instance
 	 * 
-	 * @return 返回False表示不进行连接
+	 * @return false means do not connect
 	 */
 	public boolean blocked(ServiceInstance instance);
 }

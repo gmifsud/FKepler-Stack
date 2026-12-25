@@ -4,7 +4,7 @@ import com.kepler.host.Host;
 import com.kepler.org.apache.commons.lang.builder.ToStringBuilder;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public class DefaultHost implements Host {
 

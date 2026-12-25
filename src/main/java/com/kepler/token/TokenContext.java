@@ -7,19 +7,19 @@ import com.kepler.protocol.Request;
 /**
  * @author kim
  *
- * 2016年2月18日
+ * 2016-02-18
  */
 public interface TokenContext {
 
 	/**
-	 * 是否激活
+	 * Whether active
 	 * 
 	 * @return
 	 */
 	public boolean actived();
 
 	/**
-	 * 追加Token
+	 * Append the Token
 	 * 
 	 * @param request
 	 * @param invoker
@@ -28,7 +28,7 @@ public interface TokenContext {
 	public Request set(Request request, ChannelInvoker invoker);
 
 	/**
-	 * 校验Token
+	 * Validate the Token
 	 * 
 	 * @param request
 	 * @return

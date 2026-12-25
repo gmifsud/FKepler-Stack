@@ -13,14 +13,14 @@ import com.kepler.org.apache.commons.lang.StringUtils;
 import com.kepler.org.apache.commons.lang.builder.ToStringBuilder;
 
 /**
- * 线程不安全
+ * Not thread-safe
  * 
- * @author kim 2015年7月14日
+ * @author kim 2015-07-14
  */
 public class LazyHeaders implements Headers {
 
 	/**
-	 * 默认初始容量
+	 * Default initial capacity
 	 */
 	private static final int CAPACITY = PropertiesUtils.get(LazyHeaders.class.getName().toLowerCase() + ".capacity", 1);
 
@@ -42,7 +42,7 @@ public class LazyHeaders implements Headers {
 	 * @param headers
 	 */
 	public LazyHeaders(Headers headers) {
-		// Not Null并且包含Header
+		// Not null and contains headers
 		if (headers != null && headers.get() != null && !headers.get().isEmpty()) {
 			// Deep copy
 			this.headers = new HashMap<String, String>();
@@ -56,13 +56,13 @@ public class LazyHeaders implements Headers {
 	 * @param headers
 	 */
 	public LazyHeaders(@JsonProperty("headers") Map<String, String> headers) {
-		// 如果为空则指定为Null(惰性)
+		// If empty, set to null (lazy)
 		this.headers = (headers == null || headers.isEmpty()) ? null : headers;
 	}
 
 	private boolean initial(String key, String value) {
 		if (this.headers == null) {
-			// 初始化, 赋值并返回
+			// Initialise, assign and return
 			(this.headers = new HashMap<String, String>(LazyHeaders.CAPACITY)).put(key, value);
 			return true;
 		} else {
@@ -110,7 +110,7 @@ public class LazyHeaders implements Headers {
 	}
 
 	public LazyHeaders reset() {
-		// 已存在则清除
+		// Clear if present
 		if (this.headers != null) {
 			this.headers.clear();
 		}
@@ -118,7 +118,7 @@ public class LazyHeaders implements Headers {
 	}
 
 	public Headers delete(String key) {
-		// 已存在则删除
+		// Remove if present
 		if (this.headers != null) {
 			this.headers.remove(key);
 		}

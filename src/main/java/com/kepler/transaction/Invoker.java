@@ -7,9 +7,9 @@ package com.kepler.transaction;
 public interface Invoker {
 
 	/**
-	 * @param uuid 事务ID
-	 * @param args 实际参数
-	 * @return 执行结果
+	 * @param uuid transaction ID
+	 * @param args actual arguments
+	 * @return execution result
 	 * @throws Exception
 	 */
 	public Object invoke(String uuid, Object... args) throws Exception;

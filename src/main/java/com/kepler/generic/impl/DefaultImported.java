@@ -11,7 +11,7 @@ import com.kepler.service.Imported;
 import com.kepler.service.Service;
 
 /**
- * 服务导入
+ * Service import
  * 
  * @author KimShen
  *
@@ -23,7 +23,7 @@ abstract public class DefaultImported implements GenericImported {
 	protected final Imported imported;
 
 	/**
-	 * 已注册服务
+	 * Registered services
 	 */
 	volatile private Set<Service> services;
 
@@ -34,7 +34,7 @@ abstract public class DefaultImported implements GenericImported {
 	}
 
 	public void imported(Service service) throws Exception {
-		// 仅加载尚未加载的服务
+		// Only load services not yet loaded
 		if (!this.services.contains(service)) {
 			synchronized (this) {
 				// Double check

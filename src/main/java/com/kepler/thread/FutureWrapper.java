@@ -5,9 +5,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 包装Object为Future
+ * Wrap an Object as a Future
  * 
- * @author kim 2016年1月15日
+ * @author kim 2016-01-15
  */
 public class FutureWrapper<T> implements Serializable, Future<T> {
 

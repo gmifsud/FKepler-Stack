@@ -6,14 +6,14 @@ import java.util.concurrent.TimeUnit;
 /**
  * @author kim
  *
- * 2016年2月10日
+ * 2016-02-10
  */
 abstract public class PeriodTask implements Delayed {
 
 	protected long deadline;
 
 	/**
-	 * 准备下一次周期时间
+	 * Prepare the next period deadline
 	 */
 	protected PeriodTask prepare() {
 		this.deadline = System.currentTimeMillis() + this.period();
@@ -35,13 +35,13 @@ abstract public class PeriodTask implements Delayed {
 	}
 
 	/**
-	 * 实际执行
+	 * Actual execution
 	 * 
 	 */
 	abstract protected void doing();
 
 	/**
-	 * 周期时间
+	 * Period length
 	 * 
 	 * @return
 	 */

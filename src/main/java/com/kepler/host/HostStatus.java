@@ -6,7 +6,7 @@ import java.util.Map;
 /**
  * @author kim
  *
- * 2016年3月7日
+ * 2016-03-07
  */
 public interface HostStatus extends Serializable {
 

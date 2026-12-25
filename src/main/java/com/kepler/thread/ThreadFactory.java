@@ -12,7 +12,7 @@ import org.springframework.beans.factory.FactoryBean;
 import com.kepler.config.PropertiesUtils;
 
 /**
- * @author kim 2015年7月16日
+ * @author kim 2015-07-16
  */
 public class ThreadFactory extends ThreadShutdown implements FactoryBean<ThreadPoolExecutor> {
 
@@ -27,12 +27,12 @@ public class ThreadFactory extends ThreadShutdown implements FactoryBean<ThreadP
 	private static final String THREAD_POOL = PropertiesUtils.get(ThreadFactory.class.getName().toLowerCase() + ".pool", "kepler");
 
 	/**
-	 * 是否使用ShutdownNow
+	 * Whether to use ShutdownNow
 	 */
 	private static final boolean SHUTDOWN_WAITING = PropertiesUtils.get(ThreadFactory.class.getName().toLowerCase() + ".shutdown_waiting", false);
 
 	/**
-	 * 扫描线程池是否完毕间隔
+	 * Interval for polling whether the thread pool has terminated
 	 */
 	private static final int SHUTDOWN_INTERVAL = PropertiesUtils.get(ThreadFactory.class.getName().toLowerCase() + ".shutdown_interval", 1000);
 

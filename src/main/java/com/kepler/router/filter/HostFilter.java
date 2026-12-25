@@ -6,9 +6,9 @@ import com.kepler.host.Host;
 import com.kepler.protocol.Request;
 
 /**
- * 过滤器
+ * Filter
  * 
- * @author zhangjiehao 2015年9月7日
+ * @author zhangjiehao 2015-09-07
  */
 public interface HostFilter {
 

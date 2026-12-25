@@ -1,22 +1,22 @@
 package com.kepler.config;
 
 /**
- * 配置解析(String to Object)
+ * Config parser (String to Object)
  * 
- * @author kim 2016年1月5日
+ * @author kim 2016-01-05
  */
 public interface ConfigParser {
 
 	/**
-	 * 解析String为指定对象 
-	 * @param request 指定对象类型
+	 * Parse a String into the given type 
+	 * @param request target type
 	 * @param config
 	 * @return
 	 */
 	public Object parse(Class<?> request, String config);
 
 	/**
-	 * 是否支持该Class的转换
+	 * Whether conversion to this Class is supported
 	 * 
 	 * @param request
 	 * @return

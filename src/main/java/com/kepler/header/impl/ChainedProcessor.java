@@ -10,11 +10,11 @@ import com.kepler.header.HeadersProcessor;
 import com.kepler.service.Service;
 
 /**
- * @author kim 2015年7月14日
+ * @author kim 2015-07-14
  */
 public class ChainedProcessor implements HeadersProcessor, Extension {
 
-	// sort越小排序越靠前, 如果相同就使用ClassName排序
+	// Lower sort values come first; ties are ordered by ClassName
 	private final Set<HeadersProcessor> processors = new TreeSet<HeadersProcessor>(new Comparator<HeadersProcessor>() {
 		public int compare(HeadersProcessor o1, HeadersProcessor o2) {
 			int sort = o1.sort() - o2.sort();
@@ -23,7 +23,7 @@ public class ChainedProcessor implements HeadersProcessor, Extension {
 	});
 
 	@Override
-	// 将本次迭代返回Headers作为下次迭代参数Headers
+	// The Headers returned by each iteration are passed to the next
 	public Headers process(Service service, Headers headers) {
 		Headers each = headers;
 		if (!this.processors.isEmpty()) {

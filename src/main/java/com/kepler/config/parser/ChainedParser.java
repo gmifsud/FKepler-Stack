@@ -7,7 +7,7 @@ import com.kepler.config.ConfigParser;
 import com.kepler.extension.Extension;
 
 /**
- * @author kim 2016年1月5日
+ * @author kim 2016-01-05
  */
 public class ChainedParser implements Extension, ConfigParser {
 

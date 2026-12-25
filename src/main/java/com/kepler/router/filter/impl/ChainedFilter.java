@@ -9,7 +9,7 @@ import com.kepler.protocol.Request;
 import com.kepler.router.filter.HostFilter;
 
 /**
- * @author zhangjiehao 2015年9月7日
+ * @author zhangjiehao 2015-09-07
  */
 public class ChainedFilter implements HostFilter, Extension {
 

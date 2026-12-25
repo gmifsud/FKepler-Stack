@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import com.kepler.config.Profile;
 
 /**
- * @author zhangjiehao 2015年9月7日
+ * @author zhangjiehao 2015-09-07
  */
 public class RoundRobinLoadBalance extends LoadBalance {
 

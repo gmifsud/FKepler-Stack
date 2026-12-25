@@ -10,22 +10,22 @@ import com.kepler.config.PropertiesUtils;
 /**
  * @author kim
  *
- * 2016年2月16日
+ * 2016-02-16
  */
 abstract public class AsyncComponent {
 
 	/**
-	 * 是否在Future()线程中显示错误日志(Warn)
+	 * Whether to log errors (Warn) in the Future() thread
 	 */
 	private static final boolean WARNING = PropertiesUtils.get(AsyncComponent.class.getName().toLowerCase() + ".warning", false);
 
 	private static final Log LOGGER = LogFactory.getLog(AsyncComponent.class);
 
-	// 创建线程Future, 标记原方法非堵塞
+	// Create thread Future, mark original method as non-blocking
 	private final Future<Object> future = AsyncContext.binding(false);
 
 	/**
-	 * 代理Cancel
+	 * Delegate Cancel
 	 * 
 	 * @param interrupt
 	 * @return
@@ -36,7 +36,7 @@ abstract public class AsyncComponent {
 
 	public Future<Object> future() {
 		try {
-			// 没有完成(或超时/异常)且没有被取消则回调取值
+			// If not done (or timed out/failed) and not cancelled, call back to obtain the value
 			if (!this.future.isDone() && !this.future.isCancelled()) {
 				this.call();
 			}

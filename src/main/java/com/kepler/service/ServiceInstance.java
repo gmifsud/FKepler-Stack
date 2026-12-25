@@ -5,9 +5,9 @@ import java.io.Serializable;
 import com.kepler.host.impl.ServerHost;
 
 /**
- * 服务节点
+ * Service node
  * 
- * @author zhangjiehao 2015年11月9日
+ * @author zhangjiehao 2015-11-09
  */
 public interface ServiceInstance extends Serializable {
 

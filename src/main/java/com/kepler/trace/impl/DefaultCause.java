@@ -46,7 +46,7 @@ public class DefaultCause implements TraceCause {
 		if (throwable == null) {
 			return null;
 		}
-		// Guard case2, 泛化错误
+		// Guard case2, generic-invocation error
 		if (KeplerGenericException.class.equals(throwable.getClass())) {
 			return KeplerGenericException.class.cast(throwable).clone();
 		}

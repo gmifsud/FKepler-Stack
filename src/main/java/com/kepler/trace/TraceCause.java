@@ -11,28 +11,28 @@ import com.kepler.service.Service;
 public interface TraceCause extends Serializable {
 
 	/**
-	 * 触发时间
+	 * Time of occurrence
 	 * 
 	 * @return
 	 */
 	public long timestamp();
 
 	/**
-	 * 造成异常的服务
+	 * Service that caused the exception
 	 * 
 	 * @return
 	 */
 	public Service service();
 
 	/**
-	 * 造成异常的方法
+	 * Method that caused the exception
 	 * 
 	 * @return
 	 */
 	public String method();
 
 	/**
-	 * 造成的原因
+	 * Cause
 	 * 
 	 * @return
 	 */

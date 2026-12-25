@@ -31,9 +31,9 @@ import com.kepler.protocol.Response;
 import com.kepler.service.Quiet;
 
 /**
- * Warning: 监视器使用this避免创建无用对象
+ * Warning: monitor uses this to avoid allocating unnecessary objects
  * 
- * @author kim 2015年7月23日
+ * @author kim 2015-07-23
  */
 /**
  * @author KimShen
@@ -42,12 +42,12 @@ import com.kepler.service.Quiet;
 public class AckFuture implements Future<Object>, Runnable, Ack {
 
 	/**
-	 * Response校对
+	 * Response correction (generic type conversion)
 	 */
 	private static final boolean CORRECT_ACTIVED = PropertiesUtils.get(AckFuture.class.getName().toLowerCase() + ".correct_actived", false);
 
 	/**
-	 * 超时是否传递
+	 * Whether the timeout is propagated
 	 */
 	public static final String TIMEOUT_PROPAGATE_KEY = AckFuture.class.getName().toLowerCase() + ".timeout_propagate";
 
@@ -56,19 +56,19 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	public static final String TIMEOUT_KEY = AckFuture.class.getName().toLowerCase() + ".timeout";
 
 	/**
-	 * 默认最大超时
+	 * Default maximum timeout
 	 */
 	private static final int TIMEOUT_DEF = PropertiesUtils.get(AckFuture.TIMEOUT_KEY, 60000);
 
 	private static final Log LOGGER = LogFactory.getLog(AckFuture.class);
 
 	/**
-	 * ACK创建时间
+	 * ACK creation time
 	 */
 	private final long start = System.currentTimeMillis();
 
 	/**
-	 * ACK持有线程
+	 * Thread holding the ACK
 	 */
 	private final Thread thread = Thread.currentThread();
 
@@ -78,22 +78,22 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	private final String trace = TraceContext.getTrace();
 
 	/**
-	 * 泛化分析
+	 * Generic type analysis
 	 */
 	private final FieldsAnalyser analyser;
 
 	/**
-	 * 执行通道
+	 * Executing channel
 	 */
 	private final ChannelInvoker invoker;
 
 	/**
-	 * 信息收集
+	 * Info collection
 	 */
 	private final Collector collector;
 
 	/**
-	 * 超时处理
+	 * Timeout handling
 	 */
 	private final AckTimeOut timeout;
 
@@ -103,47 +103,47 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	private final Executor executor;
 
 	/**
-	 * 原始请求
+	 * Original request
 	 */
 	private final Request request;
 
 	/**
-	 * 原始方法(可能为Null)
+	 * Original method (may be Null)
 	 */
 	private final Method method;
 
 	/**
-	 * 超时上限
+	 * Timeout limit
 	 */
 	private final long deadline;
 
 	/**
-	 * 静默判断
+	 * Quiet check
 	 */
 	private final Quiet quiet;
 
 	/**
-	 * ACK状态, 默认WAITING
+	 * ACK status, default WAITING
 	 */
 	volatile private Status stauts = Status.WAITING;
 
 	/**
-	 * 是否中断
+	 * Whether interrupted
 	 */
 	volatile private boolean interrupt;
 
 	/**
-	 * 服务响应(Callback)
+	 * Service response (Callback)
 	 */
 	volatile private Response response;
 
 	/**
-	 * 服务响应时间
+	 * Service response time
 	 */
 	volatile private long receive;
 
 	/**
-	 * Ack集合
+	 * Ack collection
 	 */
 	volatile private Acks acks;
 
@@ -157,21 +157,21 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 		this.executor = executor;
 		this.analyser = analyser;
 		this.collector = collector;
-		// 计算Timeout最终时间
+		// Compute final Timeout
 		this.deadline = this.deadline(profile, request);
 	}
 
 	/**
-	 * 计算Timeout
+	 * Compute Timeout
 	 * 
 	 * @param deadline
 	 * @return
 	 */
 	private long deadline(Profile profile, Request request) {
 		long deadline_config = PropertiesUtils.profile(profile.profile(request.service()), AckFuture.TIMEOUT_KEY, AckFuture.TIMEOUT_DEF);
-		// 如果超时小于等于0则使用表示不指定超时时间
+		// If timeout <= 0, treat as no timeout
 		long deadline_actual = deadline_config > 0 ? deadline_config : Long.MAX_VALUE;
-		// 如果开启了Timeout传递则放入Header供服务端检查
+		// If Timeout propagation is enabled, put it in a Header for the server to check
 		if (PropertiesUtils.profile(profile.profile(request.service()), AckFuture.TIMEOUT_PROPAGATE_KEY, AckFuture.TIMEOUT_PROPAGATE_DEF)) {
 			request.put(AckFuture.TIMEOUT_PROPAGATE_KEY, System.currentTimeMillis() + deadline_actual);
 		}
@@ -179,7 +179,7 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	}
 
 	/**
-	 * 绑定
+	 * Bind
 	 * 
 	 * @param acks
 	 * @return
@@ -190,7 +190,7 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	}
 
 	/**
-	 * 过程日志
+	 * Process log message
 	 * 
 	 * @return
 	 */
@@ -199,7 +199,7 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	}
 
 	/**
-	 * 是否已中断
+	 * Whether interrupted
 	 * 
 	 * @return
 	 * @throws KeplerLocalException
@@ -212,7 +212,7 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	}
 
 	/**
-	 * 是否已取消
+	 * Whether cancelled
 	 * 
 	 * @return
 	 * @throws KeplerLocalException
@@ -225,7 +225,7 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	}
 
 	/**
-	 * 是否已超时
+	 * Whether timed out
 	 * 
 	 * @return
 	 */
@@ -237,15 +237,15 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	}
 
 	/**
-	 * 是否有异常
+	 * Whether an exception occurred
 	 * 
 	 * @return
 	 */
 	private AckFuture checkException() throws KeplerRemoteException {
 		if (!this.response.valid()) {
-			// 如果静默则保持Done状态
+			// If quiet, keep Done status
 			this.stauts = this.quiet.quiet(this.request, this.method, this.response.throwable().getClass()) ? Status.DONE : Status.EXCEPTION;
-			// 非KeplerRemoteException需包装
+			// Wrap anything that is not a KeplerRemoteException
 			throw KeplerRemoteException.class.isAssignableFrom(this.response.throwable().getClass()) ? KeplerRemoteException.class.cast(this.response.throwable()) : new KeplerRemoteException(this.response.throwable());
 		}
 		return this;
@@ -275,9 +275,9 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	public void response(Response response) {
 		synchronized (this) {
 			this.receive = System.currentTimeMillis();
-			this.response = response;
-			// 如果状态为等待则进行唤醒
+			// If status is waiting, keep the response and wake up (a late or duplicate response must not replace an unread one)
 			if (this.stauts == Status.WAITING) {
+				this.response = response;
 				this.stauts = Status.DONE;
 				this.notifyAll();
 			}
@@ -285,26 +285,26 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	}
 
 	public boolean cancel(boolean interrupt) {
-		// Guard case1, 已完成则立即返回
+		// Guard case1, return immediately if done
 		if (this.isDone()) {
 			return false;
 		}
-		// Guard case2, 已取消则立即返回
+		// Guard case2, return immediately if cancelled
 		if (this.isCancelled()) {
 			return true;
 		}
 		synchronized (this) {
-			// Guard case1, 同步校验
+			// Guard case1, synchronised check
 			if (this.isDone()) {
 				return false;
 			}
-			// Guard case2, 同步校验
+			// Guard case2, synchronised check
 			if (this.isCancelled()) {
 				return true;
 			}
-			// 切换状态
+			// Switch status
 			this.stauts = Status.CANCEL;
-			// 标记是否中断
+			// Mark whether to interrupt
 			this.interrupt = interrupt;
 			if (this.interrupt) {
 				this.thread.interrupt();
@@ -322,23 +322,23 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 
 	@Override
 	public boolean isDone() {
-		// 完成, 超时或异常均表示为Done状态
+		// Done, timeout or exception all count as Done
 		return Status.DONE.equals(this.stauts) || Status.TIMEOUT.equals(this.stauts) || Status.EXCEPTION.equals(this.stauts);
 	}
 
 	@Override
 	public Object get() throws InterruptedException {
-		// 使用默认超时
+		// Use default timeout
 		return this.get(this.deadline, TimeUnit.MILLISECONDS);
 	}
 
 	@Override
 	public Object get(long timeout, TimeUnit unit) throws InterruptedException {
 		try {
-			// 取Timeout最小值
-			this.waiting(Math.min(timeout, this.deadline));
+			// Take the minimum Timeout, at least 1 ms (Object.wait(0) would wait without limit)
+			this.waiting(Math.max(1, Math.min(unit.toMillis(timeout), this.deadline)));
 			Object response_source = this.response();
-			// Guard case1, 无需校对
+			// Guard case1, no correction needed
 			if (!AckFuture.CORRECT_ACTIVED) {
 				return response_source;
 			}
@@ -346,22 +346,22 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 				return response_source;
 			}
 
-			// 获取实际响应
+			// Get actual response
 			Object response_actual = MockerResponse.class.isAssignableFrom(response_source.getClass()) ? MockerResponse.class.cast(response_source).response() : response_source;
-			// Guard case2, 返回为空
+			// Guard case2, null response
 			if (response_actual == null) {
 				return response_actual;
 			}
 			try {
 				Fields[] fields = this.analyser.get(this.method);
-				// Guard case4, 无法转换
+				// Guard case4, cannot convert
 				if (fields == null || fields.length == 0) {
 					AckFuture.LOGGER.warn("[generic-failed][service=" + this.request.service() + "][method=" + this.method + "]");
 					return response_actual;
 				}
 				return fields[0].actual(response_actual);
 			} catch (Throwable e) {
-				// 转换, 如果失败则返回原始类型
+				// Convert; on failure return the original type
 				AckFuture.LOGGER.error(e.getMessage(), e);
 				return response_source;
 			}
@@ -371,41 +371,42 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	}
 
 	/**
-	 * 后续工作
+	 * Follow-up work
 	 */
 	private void completed() {
-		// ACK移除
+		// Remove ACK
 		this.executor.execute(this);
-		// 收集信息
+		// Collect info
 		this.collector.collect(this);
-		// 超时处理
+		// Timeout handling
 		if (this.stauts.equals(Status.TIMEOUT)) {
-			// 首次访问即超时Transfer = null
+			// Timed out on first access: Transfer = null
 			Transfer transfer = this.collector.peek(this);
 			this.timeout.timeout(this.invoker, this, transfer != null ? transfer.timeout() : 1);
 		}
 	}
 
 	/**
-	 * 已耗时大于指定超时则标记状态为超时
+	 * Mark status as timed out if elapsed time exceeds the given timeout
 	 * 
 	 * @param timeout
 	 * @return
 	 */
 	private void timeout(long timeout) {
-		if ((System.currentTimeMillis() - this.start) > timeout) {
+		// Only a waiting ACK can time out: a response stored meanwhile completes it
+		if (this.stauts == Status.WAITING && (System.currentTimeMillis() - this.start) > timeout) {
 			this.stauts = Status.TIMEOUT;
 		}
 	}
 
 	private void waiting(long timeout) throws InterruptedException {
 		synchronized (this) {
-			// 堵塞条件: 未完成且未取消
+			// Block while: not done and not cancelled
 			while (!this.isDone() && !this.isCancelled()) {
 				try {
 					this.wait(timeout);
 				} finally {
-					// 计算是否超时
+					// Check whether timed out
 					this.timeout(timeout);
 				}
 			}
@@ -413,7 +414,7 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	}
 
 	private Object response() throws InterruptedException {
-		// 是否中断, 是否超时, 是否取消, 是否抛出异常
+		// Check interrupted, timed out, cancelled, exception thrown
 		return this.checkInterrupt().checkTimeout().checkCancel().checkException().response.response();
 	}
 
@@ -422,7 +423,7 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 	}
 
 	/**
-	 * 当前耗时
+	 * Elapsed time
 	 * 
 	 * @return
 	 */
@@ -432,7 +433,7 @@ public class AckFuture implements Future<Object>, Runnable, Ack {
 
 	@Override
 	public void run() {
-		// 移除ACK
+		// Remove ACK
 		this.acks.remove(this.request.ack());
 	}
 }

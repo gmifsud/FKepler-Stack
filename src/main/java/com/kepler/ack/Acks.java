@@ -1,7 +1,7 @@
 package com.kepler.ack;
 
 /**
- * Ack集合
+ * Ack collection
  * 
  * @author KimShen
  *
@@ -9,7 +9,7 @@ package com.kepler.ack;
 public interface Acks {
 
 	/**
-	 * 移除ACK
+	 * Remove ACK
 	 * 
 	 * @param ack
 	 * @return

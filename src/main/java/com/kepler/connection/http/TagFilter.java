@@ -18,9 +18,9 @@ import com.kepler.header.HeadersContext;
 import com.kepler.host.Host;
 
 /**
- * HTTP工具, 自动填充Tag
+ * HTTP utility, populates the Tag automatically
  * 
- * @author kim 2015年10月19日
+ * @author kim 2015-10-19
  */
 public class TagFilter implements Filter {
 
@@ -48,7 +48,7 @@ public class TagFilter implements Filter {
 		if (StringUtils.isEmpty(tag)) {
 			tag = HttpServletRequest.class.cast(request).getHeader(TagFilter.KEY);
 		}
-		// 每次请求均重置TAG
+		// Reset the TAG on every request
 		this.context.get().put(Host.TAG_KEY, StringUtils.hasText(tag) ? tag : Host.TAG_DEF);
 	}
 }

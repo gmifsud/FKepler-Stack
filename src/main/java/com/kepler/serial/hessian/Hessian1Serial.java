@@ -9,14 +9,14 @@ import com.kepler.protocol.ResponseFactories;
 import com.kepler.serial.SerialID;
 
 /**
- * 更高压缩比
+ * Higher compression ratio
  * 
- * @author kim 2016年2月2日
+ * @author kim 2016-02-02
  */
 public class Hessian1Serial extends HessianSerial {
 
 	/**
-	 * 缓冲大小
+	 * Buffer size
 	 */
 	private static final int BUFFER = PropertiesUtils.get(Hessian1Serial.class.getName().toLowerCase() + ".buffer", 0x4 << 6);
 

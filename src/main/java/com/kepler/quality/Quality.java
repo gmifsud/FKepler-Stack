@@ -1,57 +1,57 @@
 package com.kepler.quality;
 
 /**
- * 统计当前正在执行的请求数量
+ * Tracks the number of requests currently executing
  * 
  * @author kim
  */
 public interface Quality {
 
 	/**
-	 * 累计闲置
+	 * Accumulate idle count
 	 */
 	public void idle();
 
 	/**
-	 * 累计熔断
+	 * Accumulate circuit-break count
 	 */
 	public void breaking();
 
 	/**
-	 * 累计降级
+	 * Accumulate degradation count
 	 */
 	public void demoting();
 
 	/**
-	 * 最大等待
+	 * Maximum wait
 	 * 
 	 * @param waiting
 	 */
 	public void waiting(long waiting);
 
 	/**
-	 * 累计熔断(重置内置计数)
+	 * Accumulated circuit breaks (resets the internal counter)
 	 * 
 	 * @return
 	 */
 	public long getBreakingAndReset();
 
 	/**
-	 * 累计降级(重置内置计数)
+	 * Accumulated degradations (resets the internal counter)
 	 * 
 	 * @return
 	 */
 	public long getDemotingAndReset();
 
 	/**
-	 * 最大等待(重置内置计数)
+	 * Maximum wait (resets the internal counter)
 	 * 
 	 * @return
 	 */
 	public long getWaitingAndReset();
 
 	/**
-	 * 累计闲置(重置内置计数)
+	 * Accumulated idle count (resets the internal counter)
 	 * 
 	 * @return
 	 */

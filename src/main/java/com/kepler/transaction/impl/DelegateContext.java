@@ -12,7 +12,7 @@ import com.kepler.transaction.Invoker;
 import com.kepler.transaction.Transaction;
 
 /**
- * 事务代理
+ * Transaction proxy
  * 
  * @author KimShen
  *
@@ -32,7 +32,7 @@ public class DelegateContext {
 	}
 
 	private Object invoke(ProceedingJoinPoint point) throws Throwable {
-		// 构造回滚数据
+		// Build the rollback data
 		Rollback rollback = AnnotationUtils.getAnnotation(MethodSignature.class.cast(point.getSignature()).getMethod(), Rollback.class);
 		DefaultRequest request = new DefaultRequest(new DefaultLocation(rollback.clazz(), rollback.method()), point.getArgs());
 		return this.transcation.commit(request, new DefaultInvoker(point));

@@ -3,7 +3,7 @@ package com.kepler.generic;
 import com.kepler.service.Service;
 
 /**
- * 服务导入
+ * Service import
  * 
  * @author KimShen
  *

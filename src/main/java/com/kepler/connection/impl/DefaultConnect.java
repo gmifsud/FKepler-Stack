@@ -58,7 +58,7 @@ import io.netty.util.AttributeKey;
 /**
  * Client 2 Service Connection
  *
- * @author kim 2015年7月10日
+ * @author kim 2015-07-10
  */
 public class DefaultConnect implements Connect {
 
@@ -69,59 +69,59 @@ public class DefaultConnect implements Connect {
 	private static final String LOCK_FIELD = PropertiesUtils.get(DefaultConnect.class.getName().toLowerCase() + ".lock_field", DefaultConnect.LOCK_FIELD_SID);
 
 	/**
-	 * 连接超时
+	 * Connect timeout
 	 */
 	private static final int TIMEOUT = PropertiesUtils.get(DefaultConnect.class.getName().toLowerCase() + ".timeout", 5000);
 
 	/**
-	 * 等待预警
+	 * Wait-time warning threshold
 	 */
 	private static final int WAIT_WARN = PropertiesUtils.get(DefaultConnect.class.getName().toLowerCase() + ".wait_warn", 50);
 
 	/**
-	 * 黏包最大长度
+	 * Maximum frame length
 	 */
 	private static final int FRAGEMENT = PropertiesUtils.get(DefaultConnect.class.getName().toLowerCase() + ".fragement", Integer.MAX_VALUE);
 
 	/**
-	 * 发送/接受缓冲区大小
+	 * Send/receive buffer size
 	 */
 	private static final int BUFFER_SEND = PropertiesUtils.get(DefaultConnect.class.getName().toLowerCase() + ".buffer_send", Integer.MAX_VALUE);
 
 	private static final int BUFFER_RECV = PropertiesUtils.get(DefaultConnect.class.getName().toLowerCase() + ".buffer_recv", Integer.MAX_VALUE);
 
 	/**
-	 * 监听待重连线程数量
+	 * Number of threads watching for hosts to reconnect
 	 */
 	private static final int ESTABLISH_THREAD = PropertiesUtils.get(DefaultConnect.class.getName().toLowerCase() + ".establish_thread", 1);
 
 	/**
-	 * 是否允许本地回路
+	 * Whether to allow the local loopback address
 	 */
 	private static final boolean ESTABLISH_LOOP = PropertiesUtils.get(DefaultConnect.class.getName().toLowerCase() + ".establish_loop", true);
 
 	/**
-	 * 作为客户端与服务端连接错误时是否打印异常信息
+	 * Whether to log only the message (no stack trace) when a client-to-server connection fails
 	 */
 	private static final boolean ESTABLISH_QUIET = PropertiesUtils.get(DefaultConnect.class.getName().toLowerCase() + ".establish_quiet", false);
 
 	/**
-	 * 是否使用共享Shared EventLoopGroup
+	 * Whether to use a shared EventLoopGroup
 	 */
 	private static final boolean EVENTLOOP_SHARED = PropertiesUtils.get(DefaultConnect.class.getName().toLowerCase() + ".eventloop_shared", true);
 
 	/**
-	 * 是否使用EVENT_LOOP线程解码报文
+	 * Whether to decode messages on the EVENT_LOOP thread
 	 */
 	private static final boolean EVENTLOOP_DECODE = PropertiesUtils.get(DefaultConnect.class.getName().toLowerCase() + ".eventloop_decode", false);
 
 	/**
-	 * EventLoopGroup线程数量
+	 * Number of EventLoopGroup threads
 	 */
 	private static final int EVENTLOOP_THREAD = PropertiesUtils.get(DefaultConnect.class.getName().toLowerCase() + ".eventloop_thread", Runtime.getRuntime().availableProcessors() * 2);
 
 	/**
-	 * 可写测试
+	 * Writability check
 	 */
 	private static final boolean WRITE_WATER = PropertiesUtils.get(DefaultConnect.class.getName().toLowerCase() + ".write_water", false);
 
@@ -142,14 +142,14 @@ public class DefaultConnect implements Connect {
 	private static final Log LOGGER = LogFactory.getLog(DefaultConnect.class);
 
 	/**
-	 * 共享EventLoopGroup, 如果没有开启则为Null
+	 * Shared EventLoopGroup, null if sharing is disabled
 	 */
 	private final EventLoopGroup shared = DefaultConnect.EVENTLOOP_SHARED ? new NioEventLoopGroup(DefaultConnect.EVENTLOOP_THREAD) : null;
 
 	private final InitializerFactory inits = new InitializerFactory();
 
 	/**
-	 * 建立连接任务,无状态
+	 * Connection-establishing task, stateless
 	 */
 	private final Runnable establish = new EstablishRunnable();
 
@@ -199,11 +199,11 @@ public class DefaultConnect implements Connect {
 	}
 
 	public void init() {
-		// 开启重连线程
+		// Start the reconnect threads
 		for (int index = 0; index < DefaultConnect.ESTABLISH_THREAD; index++) {
 			this.threads.execute(this.establish);
 		}
-		// 黏包
+		// Framing
 		this.inits.add(new LengthFieldPrepender(CodecHeader.DEFAULT));
 	}
 
@@ -213,7 +213,7 @@ public class DefaultConnect implements Connect {
 	}
 
 	/**
-	 * 关闭共享EventLoopGroup(如果开启)
+	 * Shut down the shared EventLoopGroup (if enabled)
 	 *
 	 * @throws Exception
 	 */
@@ -225,14 +225,14 @@ public class DefaultConnect implements Connect {
 	}
 
 	/**
-	 * 如果非共享EventLoopGroup则关闭当前EventLoopGroup
+	 * If the EventLoopGroup is not shared, shut down the current EventLoopGroup
 	 *
 	 * @param boot
 	 * @param host
 	 * @throws Exception
 	 */
 	private void release4private(Bootstrap boot, Host host) throws Exception {
-		// 私有EventLoop才释放
+		// Release only private EventLoops
 		if (!DefaultConnect.EVENTLOOP_SHARED && !boot.group().isShutdown()) {
 			boot.group().shutdownGracefully().sync();
 			DefaultConnect.LOGGER.warn("Shutdown private eventloop for host: " + host + " ... ");
@@ -240,23 +240,23 @@ public class DefaultConnect implements Connect {
 	}
 
 	/**
-	 * 释放通道(异步), 并将主机加入Ban名单后重连
+	 * Release the channel (asynchronously), then ban the host and reconnect
 	 *
 	 * @param host
 	 * @throws Exception
 	 */
 	private void release(Host host) throws Exception {
-		// 如果多个请求(Request)同时出现故障并关闭导致再次返回Invoker为Null
+		// If several requests fail and close at once, a later lookup may return a null Invoker
 		ChannelInvoker invoker = this.channels.del(host);
 		if (invoker != null) {
 			invoker.release();
 		}
-		// 加入Ban名单(Close并不意味着连接永远移除.只要ZK中未注销, 对应Host将再次尝试重连)
+		// Add to the ban list (closing does not remove the connection permanently: as long as it is not unregistered in ZK, the host will retry the connection)
 		this.context.ban(host);
 	}
 
 	/**
-	 * 获取锁字段
+	 * Get the lock field
 	 */
 	private String lock(Host host) throws Exception {
 		switch (DefaultConnect.LOCK_FIELD) {
@@ -274,7 +274,7 @@ public class DefaultConnect implements Connect {
 	}
 
 	public void connect(Host host) throws Exception {
-		// IP锁. 1个Host仅允许建立1个连接
+		// IP lock: only one connection allowed per host
 		synchronized (this.lock(host)) {
 			if (!this.channels.contain(host)) {
 				this.connect(new InvokerHandler(new Bootstrap(), this.local, host, this.channels));
@@ -282,12 +282,12 @@ public class DefaultConnect implements Connect {
 				DefaultConnect.LOGGER.warn("Host: " + host + " already connected ...");
 			}
 		}
-		// 连接成功或已连接则激活该Host所有服务
+		// On successful or existing connection, activate all services of the host
 		this.context.active(host);
 	}
 
 	/**
-	 * 如果开启共享则使用共享
+	 * Use the shared group if sharing is enabled
 	 *
 	 * @return
 	 */
@@ -297,24 +297,24 @@ public class DefaultConnect implements Connect {
 
 	private void connect(InvokerHandler invoker) throws Exception {
 		try {
-			// 是否为回路IP
+			// Whether this is a loopback IP
 			SocketAddress remote = new InetSocketAddress(invoker.remote().loop(this.local) && DefaultConnect.ESTABLISH_LOOP ? Host.LOOP : invoker.remote().host(), invoker.remote().port());
 			invoker.bootstrap().group(this.eventloop()).option(ChannelOption.CONNECT_TIMEOUT_MILLIS, DefaultConnect.TIMEOUT).channelFactory(DefaultChannelFactory.INSTANCE_CLIENT).handler(DefaultConnect.this.inits.factory(invoker)).remoteAddress(remote).connect().sync();
-			// 连接成功, 加入通道. 异常则跳过
+			// Connected: the channel is added (on channelActive). Skipped on exception
 		} catch (Throwable e) {
 			if (DefaultConnect.ESTABLISH_QUIET) {
 			    DefaultConnect.LOGGER.info("Connect " + invoker.remote().address() + "][sid=" + invoker.remote().sid() + "] failed ..." + e.getMessage());
 			} else {
 				DefaultConnect.LOGGER.info("Connect " + invoker.remote().address() + "][sid=" + invoker.remote().sid() + "] failed ...", e);
 			}
-			// 关闭并尝试重连
+			// Close and attempt to reconnect
 			this.context.ban(invoker.remote());
 			invoker.releaseAtOnce();
 			throw e;
 		}
 	}
 
-	// 非共享
+	// Non-shared
 	private class InvokerHandler extends ChannelInboundHandlerAdapter implements ChannelInvoker {
 
 		private final Host local;
@@ -348,20 +348,20 @@ public class DefaultConnect implements Connect {
 		}
 
 		public void close() {
-			// 仅在通道尚处激活状态时关闭
+			// Close only while the channel is still active
 			if (this.ctx != null && this.ctx.channel().isActive()) {
 				this.ctx.close().addListener(ExceptionListener.listener(this.ctx));
 			}
 		}
 
 		public void release() {
-			// 异步关闭
+			// Asynchronous close
 			DefaultConnect.this.threads.execute(new ReleaseRunnable(this.bootstrap, this.remote));
 		}
 
 		public void releaseAtOnce() {
 			try {
-				// 同步关闭
+				// Synchronous close
 				DefaultConnect.this.release4private(this.bootstrap, this.remote);
 			} catch (Exception e) {
 				DefaultConnect.LOGGER.error(e.getMessage(), e);
@@ -374,20 +374,20 @@ public class DefaultConnect implements Connect {
 		}
 
 		/**
-		 * 通道写入水位检查
+		 * Channel write-watermark check
 		 */
 		private void water4check() {
-			// 通道可读检查, 窗口关闭则抛出异常
+			// Channel writability check: throw if the window is closed
 			if (DefaultConnect.WRITE_WATER && !this.ctx.channel().isWritable()) {
 				throw new KeplerNetworkException("Channel can not writable. [from=" + this.ctx.channel().localAddress() + "][to=" + this.ctx.channel().remoteAddress() + "]");
 			}
 		}
 
 		/**
-		 * 通道写入水位配置
+		 * Channel write-watermark configuration
 		 */
 		private void water4config() {
-			// 指定写入流量上下限
+			// Set the low/high write-traffic limits
 			if (DefaultConnect.WRITE_WATER) {
 				this.ctx.channel().config().setWriteBufferLowWaterMark(DefaultConnect.WRITE_WATERWATER_LOW);
 				this.ctx.channel().config().setWriteBufferHighWaterMark(DefaultConnect.WRITE_WATERWATER_HIGH);
@@ -396,7 +396,7 @@ public class DefaultConnect implements Connect {
 
 		public void channelActive(ChannelHandlerContext ctx) throws Exception {
 			DefaultConnect.LOGGER.info("Connect active (" + this.local + " to " + this.remote + ") ...");
-			// 初始化赋值
+			// Initialise fields
 			(this.ctx = ctx).channel().attr(DefaultConnect.ACKS).set(new AcksImpl());
 			this.water4config();
 			this.channels.put(this.remote(), this);
@@ -412,24 +412,24 @@ public class DefaultConnect implements Connect {
 		public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
 			if (DefaultConnect.IDLE_CLOSE && evt instanceof IdleStateEvent) {
 				DefaultConnect.LOGGER.warn("Idle (" + IdleStateEvent.class.cast(evt).state() + ") connection closed. [local=" + ctx.channel().localAddress() + "][remote=" + ctx.channel().remoteAddress() + "]");
-				// 关闭通道, 并启动Inactive
+				// Close the channel, triggering channelInactive
 				ctx.close().addListener(ExceptionListener.listener(this.ctx));
 			}
 		}
 
 		public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
-			// 框架异常使用Error日志
+			// Framework exceptions are logged at error level
 			if (KeplerException.class.isAssignableFrom(cause.getClass())) {
 				DefaultConnect.LOGGER.error(cause.getMessage(), cause);
 			} else {
 				DefaultConnect.LOGGER.debug(cause.getMessage(), cause);
 			}
-			// 关闭通道, 并启动Inactive
+			// Close the channel, triggering channelInactive
 			ctx.close().addListener(ExceptionListener.listener(this.ctx));
 		}
 
 		public Object invoke(Request request, Method method) throws Throwable {
-			// 增加Token Header
+			// Add the token header
 			AckFuture future = new AckFuture(DefaultConnect.this.analyser, this, DefaultConnect.this.timeout, DefaultConnect.this.collector, this.ctx.channel().eventLoop(), method, DefaultConnect.this.token.set(request, this), DefaultConnect.this.profiles, DefaultConnect.this.quiet);
 			ByteBuf buffer = DefaultConnect.this.encoder.encode(request.service(), request.method(), future.request());
 			this.water4check();
@@ -439,12 +439,12 @@ public class DefaultConnect implements Connect {
 			} else {
 				this.ctx.channel().eventLoop().execute(new InvokeRunnable(this.ctx, future, buffer));
 			}
-			// 如果为Future或@Async则立即返回, 否则线程等待
+			// Return immediately for Future or @Async, otherwise block the thread
 			return future.request().async() ? future : future.get();
 		}
 
 		/**
-		 * 回调, 唤醒线程
+		 * Callback: wake the waiting thread
 		 *
 		 * @param executor
 		 * @param response
@@ -452,7 +452,7 @@ public class DefaultConnect implements Connect {
 		 */
 		private void response(Executor executor, Response response, AcksImpl acks) {
 			AckFuture future = acks.get(response.ack());
-			// 如获取不到ACK表示已超时
+			// A missing ACK means the request has already timed out
 			if (future != null) {
 				future.response(response);
 			} else {
@@ -465,7 +465,7 @@ public class DefaultConnect implements Connect {
 			AcksImpl acks = this.ctx.channel().attr(DefaultConnect.ACKS).get();
 			ByteBuf buffer = ByteBuf.class.cast(message);
 			if (DefaultConnect.EVENTLOOP_DECODE) {
-				// 如果在EventLoop线程执行解码则立即执行
+				// If decoding on the EventLoop thread, process immediately
 				this.response(ctx.channel().eventLoop(), Response.class.cast(DefaultConnect.this.decoder.decode(buffer)), acks);
 			} else {
 				DefaultConnect.this.threads.execute(new ResponseRunnable(this, ctx.channel().eventLoop(), buffer, acks));
@@ -484,11 +484,11 @@ public class DefaultConnect implements Connect {
 		public ChannelInitializer<SocketChannel> factory(final InvokerHandler handler) {
 			return new ChannelInitializer<SocketChannel>() {
 				protected void initChannel(SocketChannel channel) throws Exception {
-					// 指定读写缓存
+					// Set read/write buffers
 					channel.config().setReceiveBufferSize(DefaultConnect.BUFFER_RECV);
 					channel.config().setSendBufferSize(DefaultConnect.BUFFER_SEND);
 					channel.config().setAllocator(PooledByteBufAllocator.DEFAULT);
-					// 检查死连接
+					// Detect dead connections
 					channel.pipeline().addLast(new IdleStateHandler(DefaultConnect.IDLE_READ, DefaultConnect.IDLE_WRITE, DefaultConnect.IDLE_ALL));
 					channel.pipeline().addLast(new LengthFieldBasedFrameDecoder(DefaultConnect.FRAGEMENT, 0, CodecHeader.DEFAULT, 0, CodecHeader.DEFAULT));
 					for (ChannelHandler each : InitializerFactory.this.handlers) {
@@ -523,9 +523,9 @@ public class DefaultConnect implements Connect {
 	}
 
 	/**
-	 * 重连线程
+	 * Reconnect thread
 	 *
-	 * @author kim 2015年7月20日
+	 * @author kim 2015-07-20
 	 */
 	private class EstablishRunnable implements Runnable {
 		@Override
@@ -566,7 +566,7 @@ public class DefaultConnect implements Connect {
 		@Override
 		public void run() {
 			this.running = System.currentTimeMillis();
-			// 线程等待提示
+			// Thread wait warning
 			if ((this.running - this.created) >= DefaultConnect.WAIT_WARN) {
 				DefaultConnect.LOGGER.warn("[wait-warn][time=" + (this.running - this.created) + "][trace=" + this.future.request().get(Trace.TRACE) + "]");
 			}
@@ -596,7 +596,7 @@ public class DefaultConnect implements Connect {
 		@Override
 		public void run() {
 			try {
-				// 解析Response并回调
+				// Decode the Response and invoke the callback
 				Response response = Response.class.cast(DefaultConnect.this.decoder.decode(this.buffer));
 				this.invoker.response(this.executor, response, this.acks);
 			} catch (Throwable e) {
@@ -641,7 +641,7 @@ public class DefaultConnect implements Connect {
 			if (obj == null) {
 				return false;
 			}
-			// Guard case2, 地址相等
+			// Guard case2, same reference
 			if (this == obj) {
 				return true;
 			}

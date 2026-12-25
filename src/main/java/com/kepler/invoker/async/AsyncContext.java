@@ -8,14 +8,14 @@ import com.kepler.thread.FutureDelegate;
 /**
  * @author kim
  *
- * 2016年2月15日
+ * 2016-02-15
  */
 public class AsyncContext {
 
 	private static final ThreadLocal<AsyncDelegate> DELEGATE = new ThreadLocal<AsyncDelegate>();
 
 	/**
-	 * 级联激活
+	 * Cascading activation check
 	 */
 	private static void valid() {
 		if (!AsyncInvoker.ACTIVED) {
@@ -24,7 +24,7 @@ public class AsyncContext {
 	}
 
 	/**
-	 * 新建并绑定到当前上下文
+	 * Create and bind to the current context
 	 * 
 	 * @param blocking
 	 * @return
@@ -36,20 +36,20 @@ public class AsyncContext {
 	}
 
 	/**
-	 * 绑定当前上下文异步转换器
+	 * Bind async converter to the current context
 	 * 
-	 * @param blocking 原调用是否等待结果
+	 * @param blocking whether the original call waits for the result
 	 * @return
 	 */
 	public static Future<Object> binding(boolean blocking) {
 		AsyncContext.valid();
-		// 已绑定则修改Blocking策略后返回, 否则创建
+		// If already bound, update Blocking strategy and return; otherwise create
 		AsyncDelegate delegate = AsyncContext.DELEGATE.get();
 		return delegate != null ? delegate.blocking(blocking).future() : AsyncContext.create(blocking).future();
 	}
 
 	/**
-	 * 获取并释放
+	 * Get and release
 	 * 
 	 * @return
 	 */

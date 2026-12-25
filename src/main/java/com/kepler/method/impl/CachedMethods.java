@@ -19,7 +19,7 @@ public class CachedMethods implements Methods {
 	private static final Log LOGGER = LogFactory.getLog(CachedMethods.class);
 
 	/**
-	 * 缓存方法
+	 * Cached methods
 	 */
 	private final Map<CacheKeys, MethodInfo> c_classes = new HashMap<CacheKeys, MethodInfo>();
 
@@ -97,7 +97,7 @@ public class CachedMethods implements Methods {
 	}
 
 	/**
-	 * 类型及扩展
+	 * Type and extension
 	 * 
 	 * @author KimShen
 	 *
@@ -114,14 +114,14 @@ public class CachedMethods implements Methods {
 		}
 
 		/**
-		 * 常规构造
+		 * Standard constructor
 		 * 
 		 * @param method
 		 * @param service
 		 * @param classes
 		 */
 		private CacheKeys(String method, Class<?> service, Object[] addition) {
-			// 检查是否存在参数
+			// Check whether arguments exist
 			this.addition = addition;
 			this.service = service;
 			this.method = method;
@@ -146,7 +146,7 @@ public class CachedMethods implements Methods {
 				return false;
 			}
 			CacheKeys target = CacheKeys.class.cast(ob);
-			// Guard case2, 服务或方法不一致
+			// Guard case2, service or method differs
 			if (!this.service.equals(target.service) || !this.method.equals(target.method)) {
 				return false;
 			}
@@ -169,7 +169,7 @@ public class CachedMethods implements Methods {
 		}
 
 		/**
-		 * 常规构造
+		 * Standard constructor
 		 * 
 		 * @param method
 		 * @param service
@@ -196,7 +196,7 @@ public class CachedMethods implements Methods {
 				return false;
 			}
 			CacheKey target = CacheKey.class.cast(ob);
-			// Guard case2, 服务或方法不一致
+			// Guard case2, service or method differs
 			if (!this.service.equals(target.service) || !this.method.equals(target.method)) {
 				return false;
 			}

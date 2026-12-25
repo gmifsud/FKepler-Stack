@@ -25,7 +25,7 @@ public class DelegateArray extends DefaultDelegate implements GenericDelegate {
 
 	@Override
 	protected MethodInfo method(Object instance, String method, Request request) throws Exception {
-		// 根据参数匹配的真实方法(使用Instance.class)
+		// Actual method matched by arguments (using Instance.class)
 		GenericArgs args = GenericArgs.class.cast(request.args()[0]);
 		return args.guess() ? this.methods.method(instance.getClass(), method, args.args().length) : this.methods.method(instance.getClass(), method, args.classes());
 	}

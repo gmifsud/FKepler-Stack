@@ -32,51 +32,51 @@ import com.kepler.org.apache.commons.lang.StringUtils;
 public class PropertiesUtils {
 
 	/**
-	 * 动态配置文件物理路径(优先级2)
+	 * Physical path of the dynamic config file (priority 2)
 	 */
 	public static final String FILE_DYNAMIC = System.getProperty("dynamic", "classpath:kepler.dynamic");
 
 	/**
-	 * Version文件物理路径(优先级1)
+	 * Physical path of the version file (priority 1)
 	 */
 	public static final String FILE_VERSION = System.getProperty("version", "classpath:kepler.version");
 
 	/**
-	 * 框架配置文件物理路径(优先级0)
+	 * Physical path of the framework config file (priority 0)
 	 */
 	public static final String FILE_CONFIG = System.getProperty("conf", "classpath:kepler.conf");
 
 	/**
-	 * 是否在新配置生效前对当前配置备份
+	 * Whether to back up the current config before a new config takes effect
 	 */
 	private static final boolean BACKUP = Boolean.valueOf(System.getProperty("backup", "false"));
 
 	/**
-	 * 是否在新配置生效前对当前配置更新
+	 * Whether to write the config back to disk when a new config takes effect
 	 */
 	private static final boolean UPDATE = Boolean.valueOf(System.getProperty("update", "false"));
 
 	private static final Log LOGGER = LogFactory.getLog(PropertiesUtils.class);
 
 	/**
-	 * 当前配置数据(内存快照)
+	 * Current config data (in-memory snapshot)
 	 */
 	volatile private static Map<String, String> PROPERTIES;
 
 	/**
-	 * 标记位, 是否已初始
+	 * Flag: whether already initialised
 	 */
 	private static boolean INITED = false;
 
 	/**
-	 * 初始化配置, 被动
+	 * Initialise config, implicitly
 	 */
 	static {
 		PropertiesUtils.init();
 	}
 
 	/**
-	 * 初始化配置(手动预留)
+	 * Initialise config (reserved for manual use)
 	 */
 	public static void init() {
 		if (!PropertiesUtils.INITED) {
@@ -86,7 +86,7 @@ public class PropertiesUtils {
 	}
 
 	/**
-	 * 从配置文件读取数据至指定Map, Config(0) -> Version(1) -> Dynamic(2). 高优先配置覆盖低优先配置.
+	 * Read config files into the given Map, Config(0) -> Version(1) -> Dynamic(2). Higher-priority config overrides lower-priority config.
 	 * 
 	 * @param to
 	 * @return
@@ -100,13 +100,13 @@ public class PropertiesUtils {
 		PropertiesUtils.LOGGER.info("Loading dynamic file: " + PropertiesUtils.FILE_DYNAMIC);
 		PropertiesUtils.loading(PropertiesUtils.FILE_DYNAMIC, properties);
 		PropertiesUtils.convert(to, properties);
-		// System Properties覆盖配置文件
+		// System Properties override the config files
 		PropertiesUtils.convert(to, System.getProperties());
 		return to;
 	}
 
 	/**
-	 * Hashtable转换为HashMap
+	 * Convert Hashtable to HashMap
 	 * 
 	 * @param from
 	 */
@@ -121,7 +121,7 @@ public class PropertiesUtils {
 	}
 
 	/**
-	 * 加载指定配置至Properties
+	 * Load the given config into Properties
 	 * 
 	 * @param file
 	 * @param properties
@@ -137,7 +137,7 @@ public class PropertiesUtils {
 	}
 
 	/**
-	 * 将Config中剩余配置合并至Properties
+	 * Merge the remaining entries of Config into Properties
 	 * 
 	 * @param config
 	 * @param current
@@ -150,14 +150,14 @@ public class PropertiesUtils {
 	}
 
 	/**
-	 * 将Config中交集配置合并至Properties
+	 * Merge the intersecting entries of Config into Properties
 	 * 
 	 * @param config
 	 * @param current
 	 */
 	private static void merge2intersection(Map<String, String> config, Properties current) {
 		for (Object key : current.keySet()) {
-			// Not null, 包含Key并且Value为Null也将被忽略
+			// Not null: a present key whose value is null is also ignored
 			if (config.get(key) != null) {
 				// Remove
 				current.put(key, config.remove(key));
@@ -169,7 +169,7 @@ public class PropertiesUtils {
 	/**
 	 * @param config
 	 * @param properties
-	 * @param intersection 本次操作为交集操作还是合并操作
+	 * @param intersection whether this is an intersection or a full merge
 	 */
 	private static void merge(Map<String, String> config, Properties properties, boolean intersection) {
 		if (intersection) {
@@ -180,13 +180,13 @@ public class PropertiesUtils {
 	}
 
 	/**
-	 * 备份历史配置
+	 * Back up historical config
 	 * 
 	 * @param files
 	 */
 	private static void backup(String... files) {
 		if (PropertiesUtils.BACKUP) {
-			// 备份后缀
+			// Backup suffix
 			long suffix = System.currentTimeMillis();
 			for (String current : files) {
 				try {
@@ -201,24 +201,24 @@ public class PropertiesUtils {
 	}
 
 	/**
-	 * 磁盘存储当前配置
+	 * Persist the current config to disk
 	 * 
 	 * @param files
 	 */
 	private static void update(String... files) {
 		if (PropertiesUtils.UPDATE) {
-			// 获取内存快照(防止Merge迭代时修改导致的并发冲突)
+			// Take an in-memory snapshot (avoids concurrent modification during the merge iteration)
 			Map<String, String> memory = PropertiesUtils.memory();
 			for (int index = 0; index < files.length; index++) {
 				String current = files[index];
-				// 排序Properties
+				// Sorted Properties
 				Properties properties = new OrderedProperties();
-				// 从磁盘加载历史配置
+				// Load historical config from disk
 				PropertiesUtils.loading(current, properties);
-				// 历史配置合并当前配置, 最后的文件(index == files.length - 1)采用MergeAll
+				// Merge current config into historical config; the last file (index == files.length - 1) uses MergeAll
 				PropertiesUtils.merge(memory, properties, index == files.length - 1);
 				try (OutputStream output = new FileOutputStream(new File(ResourceUtils.getURL(current).getFile()))) {
-					// 物理存储
+					// Write to disk
 					properties.store(output, null);
 					PropertiesUtils.LOGGER.warn("Update properties file: " + current);
 				} catch (Throwable throwable) {
@@ -233,7 +233,7 @@ public class PropertiesUtils {
 	}
 
 	/**
-	 * 1, 内存快照 -> 3, 默认值
+	 * 1, in-memory snapshot -> 3, default value
 	 * 
 	 * @param key
 	 * @param def
@@ -244,7 +244,7 @@ public class PropertiesUtils {
 	}
 
 	/**
-	 * 获取Profile相关配置
+	 * Get profile-specific config
 	 * 
 	 * @param profile
 	 * @param key
@@ -329,7 +329,7 @@ public class PropertiesUtils {
 	}
 
 	/**
-	 * 获取当前配置快照
+	 * Get a snapshot of the current config
 	 * @return
 	 */
 	public static Map<String, String> memory() {
@@ -339,27 +339,27 @@ public class PropertiesUtils {
 	}
 
 	/**
-	 * 更新配置
+	 * Update config
 	 * 
 	 * @param properties
 	 */
 	public static void properties(Map<String, String> properties) {
 		Map<String, String> replace = new HashMap<String, String>(PropertiesUtils.PROPERTIES);
 		replace.putAll(new FormatedMap(properties));
-		// 替换
+		// Replace
 		PropertiesUtils.PROPERTIES = replace;
-		// 备份
+		// Back up
 		PropertiesUtils.backup(PropertiesUtils.FILE_CONFIG, PropertiesUtils.FILE_VERSION, PropertiesUtils.FILE_DYNAMIC);
-		// 持久化
+		// Persist
 		PropertiesUtils.update(PropertiesUtils.FILE_CONFIG, PropertiesUtils.FILE_VERSION, PropertiesUtils.FILE_DYNAMIC);
 	}
 
 	/**
-	 * 对Key,Value做Trim修正
+	 * Trim keys and values
 	 * 
 	 * @author kim
 	 *
-	 * 2016年3月9日
+	 * 2016-03-09
 	 */
 	private static class FormatedMap extends HashMap<String, String> {
 
@@ -373,9 +373,9 @@ public class PropertiesUtils {
 	}
 
 	/**
-	 * 有序Properties
+	 * Ordered Properties
 	 * 
-	 * @author kim 2016年1月11日
+	 * @author kim 2016-01-11
 	 */
 	private static class OrderedProperties extends Properties {
 

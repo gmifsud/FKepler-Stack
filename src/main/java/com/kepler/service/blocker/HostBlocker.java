@@ -8,9 +8,9 @@ import com.kepler.service.InstanceBlocker;
 import com.kepler.service.ServiceInstance;
 
 /**
- * 根据IP地址进行阻断通知
+ * Blocks change notifications by IP address
  * 
- * @author longyaokun  2016年6月30日
+ * @author longyaokun  2016-06-30
  */
 public class HostBlocker implements InstanceBlocker {
 

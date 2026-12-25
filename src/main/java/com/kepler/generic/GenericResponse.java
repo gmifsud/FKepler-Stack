@@ -7,14 +7,14 @@ package com.kepler.generic;
 public interface GenericResponse {
 
 	/**
-	 * 获取Response
+	 * Get the Response
 	 * 
 	 * @return
 	 */
 	public Object response();
 
 	/**
-	 * 是否为有效Response
+	 * Whether the Response is valid
 	 * 
 	 * @return
 	 */

@@ -6,7 +6,7 @@ import com.kepler.service.Exported;
 import com.kepler.service.Service;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public class ChainedExported implements Exported {
 

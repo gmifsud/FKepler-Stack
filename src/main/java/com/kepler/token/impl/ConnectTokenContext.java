@@ -11,7 +11,7 @@ import com.kepler.token.TokenContext;
 /**
  * @author kim
  *
- * 2016年2月18日
+ * 2016-02-18
  */
 public class ConnectTokenContext implements TokenContext {
 
@@ -23,7 +23,7 @@ public class ConnectTokenContext implements TokenContext {
 	}
 
 	/*
-	 * Headers.ENABLED强依赖
+	 * Hard dependency on Headers.ENABLED
 	 */
 	@Override
 	public Request set(Request request, ChannelInvoker invoker) {
@@ -33,7 +33,7 @@ public class ConnectTokenContext implements TokenContext {
 
 	@Override
 	public Request valid(Request request) throws KeplerValidateException {
-		// 如果开启校验
+		// If validation is enabled
 		if (!Host.TOKEN_VAL.equals(request.get(Host.TOKEN_KEY))) {
 			throw new KeplerValidateException("Unvalid connect token for Request: " + request);
 		}

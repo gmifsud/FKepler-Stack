@@ -3,7 +3,7 @@ package com.kepler.generic;
 import com.kepler.header.Headers;
 
 /**
- * 泛化代理标记
+ * Generic proxy marker
  * 
  * @author KimShen
  *
@@ -11,7 +11,7 @@ import com.kepler.header.Headers;
 public interface GenericMarker {
 
 	/**
-	 * 标记使用泛化
+	 * Mark as using generic invocation
 	 * 
 	 * @param headers
 	 * @return

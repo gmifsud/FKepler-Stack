@@ -23,7 +23,7 @@ import com.kepler.serial.SerialOutput;
 import com.kepler.service.Service;
 
 /**
- * @author kim 2016年2月2日
+ * @author kim 2016-02-02
  */
 abstract public class HessianSerial implements SerialOutput, SerialInput {
 
@@ -34,7 +34,7 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 	private final HessianAdapter adapter = new HessianAdapter();
 
 	/**
-	 * 序列化分类
+	 * Serialisers by category
 	 */
 	private final Serializers serializers = new Serializers();
 
@@ -107,12 +107,12 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 
 		@Override
 		public void close() throws IOException {
-			// Hessian级联关闭
+			// Hessian closes the underlying stream in cascade
 			this.input.close();
 		}
 
 		public Object readObject() throws Exception {
-			// 获取指定类型特定编码器
+			// Get the type-specific serialiser
 			return HessianSerial.this.serializers.get(this.clazz).read(this.input, this.clazz);
 		}
 	}
@@ -140,7 +140,7 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 		}
 
 		/**
-		 * 如果底层为字节数组则返回,否则返回空数组
+		 * Return the underlying byte array if there is one, otherwise an empty array
 		 * 
 		 * @return
 		 */
@@ -150,14 +150,14 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 
 		@Override
 		public void close() throws IOException {
-			// Output不会级联关闭
+			// Output does not close in cascade
 			this.output.close();
 			IOUtils.closeQuietly(this.arrays);
 			IOUtils.closeQuietly(this.stream);
 		}
 
 		public SegmentOutput writeObject(Object ob) throws Exception {
-			// 获取指定类型特定解码器
+			// Get the type-specific serialiser
 			HessianSerial.this.serializers.get(this.clazz).write(this.output, ob);
 			this.output.flush();
 			return this;
@@ -165,9 +165,9 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 	}
 
 	/**
-	 * Request/Response降级适配器, Hessian序列化需要对某些属性特殊处理
+	 * Request/Response demotion adapter; Hessian serialisation needs special handling for some properties
 	 * 
-	 * @author kim 2016年1月11日
+	 * @author kim 2016-01-11
 	 */
 	private class HessianAdapter {
 
@@ -188,7 +188,7 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 		}
 
 		/**
-		 * 基础类型降级(Byte/Short/Float)
+		 * Primitive type demotion (narrowing) (Byte/Short/Float)
 		 * 
 		 * @param clazz
 		 * @param instance
@@ -223,7 +223,7 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 
 		@Override
 		public Object[] args() {
-			// 返回前降级
+			// Demote (narrow) before returning
 			for (int index = 0; index < this.actual.args().length; index++) {
 				this.actual.args()[index] = this.demotion(this.types()[index], this.actual.args()[index]);
 			}
@@ -283,7 +283,7 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 		}
 
 		private HessianResponse checkThrowable() {
-			// Throwable是否反序列化失败(Hessian如果当前Classload不存在Exception类型将强转为Map造成后续调用异常栈静默)
+			// Check whether Throwable deserialisation failed (if the Exception type is missing from the current Classload, Hessian coerces it to a Map, silencing the stack trace in later calls)
 			if (!this.actual.valid() && !Throwable.class.isAssignableFrom(this.actual.throwable().getClass())) {
 				throw new KeplerSerialException(this.actual.throwable().toString());
 			}
@@ -331,7 +331,7 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 		private final Map<Class<?>, Serializer> serializers = new HashMap<Class<?>, Serializer>();
 
 		/**
-		 * 默认,如果无法获取指定序列化器则使用默认
+		 * Default, used when no specific serialiser can be found
 		 */
 		private final Serializer object = new ObjectSerializer();
 
@@ -341,7 +341,7 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 		}
 
 		/**
-		 * 获取指定Class(精确匹配)对应编码/解码器,不存在则使用默认Object编码器
+		 * Get the codec for the given Class (exact match), falling back to the default Object codec
 		 * 
 		 * @param clazz
 		 * @return
@@ -360,9 +360,9 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 	}
 
 	/**
-	 * 完整Object序列化
+	 * Full Object serialisation
 	 * 
-	 * @author kim 2016年2月1日
+	 * @author kim 2016-02-01
 	 */
 	private class ObjectSerializer implements Serializer {
 
@@ -378,16 +378,16 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 	}
 
 	/**
-	 * Request序列化
+	 * Request serialisation
 	 * 
-	 * @author kim 2016年2月1日
+	 * @author kim 2016-02-01
 	 */
 	private class RequestSerializer implements Serializer {
 
 		private final Map<String, Class<?>> primitives = new HashMap<String, Class<?>>();
 
 		/**
-		 * Class.forname无法获取原生类型Class, 需要映射
+		 * Class.forname cannot resolve primitive type Classes, so they must be mapped
 		 */
 		private RequestSerializer() {
 			this.primitives.put(boolean.class.getName(), boolean.class);
@@ -398,7 +398,7 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 		}
 
 		/**
-		 * Byte/Short/Float需要强制标注类型, Hessian无此类型
+		 * Byte/Short/Float must have their type written explicitly; Hessian has no such types
 		 * 
 		 * @param arg
 		 * @return
@@ -412,19 +412,19 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 		}
 
 		/**
-		 * [Header|Args长度][Header实际数据][Args实际数据][元数据]
+		 * [Header|Args length][Header data][Args data][metadata]
 		 * 
 		 * @param output
 		 * @param request
 		 * @throws Exception
 		 */
 		private void write4request(HessianOutputProxy output, Request request) throws Exception {
-			// 原数据最后写提供预留空间
+			// Metadata is written last to leave reserved space
 			this.write4length(output, request).write4header(output, request).write4args(output, request).write4metadata(output, request);
 		}
 
 		/**
-		 * 高4位为Headers长度,低4位为Args长度
+		 * Low 4 bits hold the Args length; the bits above them hold the Headers length
 		 * 
 		 * @param output
 		 * @param request
@@ -446,9 +446,9 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 		}
 
 		private HessianOutputProxy write4type(HessianOutputProxy output, Request request, Class<?> clazz, Object arg) throws Exception {
-			// this.force(clazz) 强制需要写入Type的类型
-			// clazz.isPrimitive() 原生类型
-			// arg !=null && arg.getClass().equals(clazz), 传递参数与声明类型完全一致
+			// this.force(clazz) types whose Type must be written
+			// clazz.isPrimitive() primitive type
+			// arg !=null && arg.getClass().equals(clazz), argument type exactly matches the declared type
 			if (!this.force(clazz) && (clazz.isPrimitive() || (arg != null && arg.getClass().equals(clazz)))) {
 				output.writeBoolean(true);
 			} else {
@@ -483,16 +483,16 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 		}
 
 		private Request read4request(HessianInputProxy input) throws Exception {
-			// 计算长度
+			// Compute lengths
 			Integer len = input.readInt();
 			Integer len4args = len & 0xf;
 			Integer len4headers = len >> 0x4;
-			// 初始化Header/Args
+			// Initialise Header/Args
 			Headers headers = this.read4header(input, len4headers);
 			Class<?>[] types = new Class[len4args];
 			Object[] args = new Object[len4args];
 			this.read4args(input, types, args, len4args);
-			// 元数据
+			// Metadata
 			Service service = new Service(input.readString(), input.readString(), input.readString());
 			String method = input.readString();
 			// ACK
@@ -502,11 +502,11 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 
 		private void read4args(HessianInputProxy input, Class<?>[] types, Object[] args, int length) throws Exception {
 			for (int index = 0; index < length; index++) {
-				// 是否Class/Object类型精确一致
+				// Whether the Class/Object types match exactly
 				if (input.readBoolean()) {
 					types[index] = (args[index] = input.readObject()).getClass();
 				} else {
-					// 首先查找基础类型
+					// Look up primitive types first
 					String clazz = input.readString();
 					types[index] = this.primitives.containsKey(clazz) ? this.primitives.get(clazz) : Class.forName(clazz);
 					args[index] = input.readObject();
@@ -527,9 +527,9 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 	}
 
 	/**
-	 * Response序列化
+	 * Response serialisation
 	 * 
-	 * @author kim 2016年2月1日
+	 * @author kim 2016-02-01
 	 */
 	private class ResponseSerializer implements Serializer {
 
@@ -552,15 +552,15 @@ abstract public class HessianSerial implements SerialOutput, SerialInput {
 		}
 
 		private Response read4response(HessianInputProxy input) throws Exception {
-			// 读取ACK
+			// Read the ACK
 			byte[] ack = input.readBytes();
 			if (input.readBoolean()) {
-				// 正常返回
+				// Normal return
 				return HessianSerial.this.response.factory(HessianSerial.this.serial()).response(ack, input.readObject(), HessianSerial.this.serial());
 			} else {
-				// 读取异常
+				// Read the exception
 				Object throwable = input.readObject();
-				// 尝试解析异常, 如果为Throwable类型则直接抛出, 包装为类型错误
+				// Try to resolve the exception: use it directly if it is a Throwable, otherwise wrap it as a type error
 				Throwable actual = Throwable.class.isAssignableFrom(throwable.getClass()) ? Throwable.class.cast(throwable) : new ClassNotFoundException("Class not found when service throw exception, " + throwable.toString());
 				return HessianSerial.this.response.factory(HessianSerial.this.serial()).throwable(ack, actual, HessianSerial.this.serial());
 			}

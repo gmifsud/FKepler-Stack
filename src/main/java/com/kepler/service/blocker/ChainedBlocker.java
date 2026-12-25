@@ -6,9 +6,9 @@ import com.kepler.service.InstanceBlocker;
 import com.kepler.service.ServiceInstance;
 
 /**
- * ZK节点变更通知阻断器责任链
+ * Chain of responsibility of blockers for ZK node change notifications
  * 
- * @author longyaokun 2016年6月30日
+ * @author longyaokun 2016-06-30
  */
 public class ChainedBlocker implements InstanceBlocker {
 

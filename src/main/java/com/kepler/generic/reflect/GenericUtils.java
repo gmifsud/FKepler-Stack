@@ -10,7 +10,7 @@ import java.util.Map;
 abstract public class GenericUtils {
 
 	/**
-	 * 原生类型映射
+	 * Primitive type mapping
 	 */
 	private static final Map<String, Class<?>> PRIMITIVE = new HashMap<String, Class<?>>();
 

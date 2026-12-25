@@ -3,9 +3,9 @@ package com.kepler.invoker.forkjoin.impl;
 import com.kepler.invoker.forkjoin.Forker;
 
 /**
- * 使用相同Args
+ * Use identical Args
  * 
- * @author kim 2016年1月18日
+ * @author kim 2016-01-18
  */
 public class Forker4Equals implements Forker {
 

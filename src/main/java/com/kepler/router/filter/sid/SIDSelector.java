@@ -5,9 +5,9 @@ import com.kepler.host.HostsContext;
 import com.kepler.service.Service;
 
 /**
- * 定向过滤
+ * Targeted (SID) filtering
  * 
- * @author kim 2015年11月24日
+ * @author kim 2015-11-24
  */
 public class SIDSelector {
 
@@ -25,7 +25,7 @@ public class SIDSelector {
 	}
 
 	public void set(Service service, String sid) {
-		// 保存Service-Host
+		// Bind service to host
 		SIDSelector.BIND.get().reset(service, this.context.getOrCreate(service).select(sid));
 	}
 
@@ -37,7 +37,7 @@ public class SIDSelector {
 			}
 			return null;
 		} finally {
-			// 释放
+			// Release
 			bind.reset();
 		}
 	}

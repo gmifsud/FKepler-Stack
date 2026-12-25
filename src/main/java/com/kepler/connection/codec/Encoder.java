@@ -34,29 +34,29 @@ import io.netty.util.ReferenceCountUtil;
 public class Encoder implements Imported, Exported {
 
 	/**
-	 * 是否预估分配大小
+	 * Whether to estimate the allocation size
 	 */
 	private static final boolean ESTIMATE = PropertiesUtils.get(Encoder.class.getName().toLowerCase() + ".estimate", true);
 
 	/**
-	 * 是否使用内存池分配
+	 * Whether to allocate from the pooled allocator
 	 */
 	private static final boolean POOLED = PropertiesUtils.get(Encoder.class.getName().toLowerCase() + ".pooled", true);
 
 	/**
-	 * 调整因子
+	 * Adjustment factor
 	 */
 	private static final double ADJUST = PropertiesUtils.get(Encoder.class.getName().toLowerCase() + ".adjust", 0.75);
 
 	private static final Log LOGGER = LogFactory.getLog(Encoder.class);
 
 	/**
-	 * 内存分配
+	 * Memory allocator
 	 */
 	private final ByteBufAllocator allocator = Encoder.POOLED ? PooledByteBufAllocator.DEFAULT : UnpooledByteBufAllocator.DEFAULT;
 
 	/**
-	 * 缓存大小分配
+	 * Buffer-size estimators
 	 */
 	private final Map<ServiceAndMethod, Handle> estimates = new HashMap<ServiceAndMethod, Handle>();
 
@@ -83,7 +83,7 @@ public class Encoder implements Imported, Exported {
 	}
 
 	/**
-	 * 加载服务-方法级别的分配器(不考虑方法重载)
+	 * Install per service-method allocators (method overloads are not distinguished)
 	 * 
 	 * @param service
 	 * @throws Exception
@@ -122,7 +122,7 @@ public class Encoder implements Imported, Exported {
 	}
 
 	/**
-	 * 分配预估缓存
+	 * Allocate a buffer of the estimated size
 	 * 
 	 * @param service_method
 	 * @return
@@ -138,18 +138,18 @@ public class Encoder implements Imported, Exported {
 	}
 
 	/**
-	 * @param output  序列化工厂
+	 * @param output  serialisation factory
 	 * @param stream 
-	 * @param buffer  缓存大小
-	 * @param message 实际报文
-	 * @param clazz 序列化类型
+	 * @param buffer  buffer size
+	 * @param message actual message
+	 * @param clazz serialisation type
 	 * @return
 	 */
 	private WrapOutputStream stream(SerialOutput output, WrapOutputStream stream, Integer buffer, Class<?> clazz, Object message) throws KeplerSerialException {
 		try {
 			output.output(message, clazz, stream, buffer);
 		} catch (KeplerSerialException e) {
-			// 如果为序列化错误检查是否需要重发
+			// On a serialisation error, check whether the message should be resent
 			if (SerialResend.class.isAssignableFrom(message.getClass())) {
 				Encoder.LOGGER.error(e.getMessage(), e);
 				output.output(SerialResend.class.cast(message).resend(e), clazz, stream.reset(), buffer);
@@ -161,12 +161,12 @@ public class Encoder implements Imported, Exported {
 	}
 
 	public ByteBuf encode(Service service, String method, Object message) throws Exception {
-		// 序列化策略
+		// Serialisation strategy
 		byte serial_id = SerialID.class.cast(message).serial();
-		// 序列化实现类
+		// Serialisation implementation
 		SerialOutput serial_output = this.serials.output(serial_id);
 		ServiceAndMethod service_method = new ServiceAndMethod(service, method);
-		// 分配缓存
+		// Allocate the buffer
 		ByteBuf buffer = this.estimate(service_method);
 		try (WrapOutputStream stream = new WrapOutputStream(buffer.writeByte(serial_id))) {
 			WrapOutputStream output = this.stream(serial_output, stream, (int) (buffer.capacity() * Encoder.ADJUST), this.protocols.protocol(serial_id), message);
@@ -175,7 +175,7 @@ public class Encoder implements Imported, Exported {
 			}
 			return output.buffer();
 		} catch (Exception exception) {
-			// 异常, 释放ByteBuf
+			// On exception, release the ByteBuf
 			if (buffer.refCnt() > 0) {
 				ReferenceCountUtil.release(buffer);
 			}
@@ -205,7 +205,7 @@ public class Encoder implements Imported, Exported {
 				return false;
 			}
 			ServiceAndMethod target = ServiceAndMethod.class.cast(ob);
-			// Guard case2, 服务或方法不一致
+			// Guard case2, service or method differs
 			if (!this.service.equals(target.service) || !this.method.equals(target.method)) {
 				return false;
 			}

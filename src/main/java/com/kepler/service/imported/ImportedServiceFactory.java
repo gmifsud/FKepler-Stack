@@ -27,7 +27,7 @@ import com.kepler.service.Imported;
 import com.kepler.service.Service;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public class ImportedServiceFactory<T> implements FactoryBean<T> {
 
@@ -65,22 +65,22 @@ public class ImportedServiceFactory<T> implements FactoryBean<T> {
 		this(clazz, profile, service.version(), catalog, invoker, validation, factory, header, processor, generators, profiles, serials, imported);
 	}
 
-	// 使用@Service获取信息, 并使用默认Profile
+	// Take metadata from @Service and use the default profile
 	public ImportedServiceFactory(Class<T> clazz, Invoker invoker, RequestValidation validation, RequestFactories factory, HeadersContext header, HeadersProcessor processor, IDGenerators generators, Profile profiles, Serials serials, Imported imported) {
 		this(clazz, AnnotationUtils.findAnnotation(clazz, com.kepler.annotation.Service.class), null, invoker, validation, factory, header, processor, generators, profiles, serials, imported);
 	}
 
-	// 使用@Service获取信息, 并指定Profile
+	// Take metadata from @Service with the given profile
 	public ImportedServiceFactory(Class<T> clazz, String profile, Invoker invoker, RequestValidation validation, RequestFactories factory, HeadersContext header, HeadersProcessor processor, IDGenerators generators, Profile profiles, Serials serials, Imported imported) {
 		this(clazz, AnnotationUtils.findAnnotation(clazz, com.kepler.annotation.Service.class), profile, invoker, validation, factory, header, processor, generators, profiles, serials, imported);
 	}
 
-	// 使用@Service获取信息, 并指定Profile和Catalog
+	// Take metadata from @Service with the given profile and catalog
 	public ImportedServiceFactory(Class<T> clazz, String profile, String catalog, Invoker invoker, RequestValidation validation, RequestFactories factory, HeadersContext header, HeadersProcessor processor, IDGenerators generators, Profile profiles, Serials serials, Imported imported) {
 		this(clazz, AnnotationUtils.findAnnotation(clazz, com.kepler.annotation.Service.class), profile, catalog, invoker, validation, factory, header, processor, generators, profiles, serials, imported);
 	}
 
-	// 不使用@Service
+	// Without @Service
 	public ImportedServiceFactory(Class<T> clazz, String profile, String version, String catalog, Invoker invoker, RequestValidation validation, RequestFactories factory, HeadersContext header, HeadersProcessor processor, IDGenerators generators, Profile profiles, Serials serials, Imported imported) {
 		super();
 		this.clazz = clazz;
@@ -122,16 +122,36 @@ public class ImportedServiceFactory<T> implements FactoryBean<T> {
 		}
 
 		public Object intercept(Object obj, Method method, Object[] args, MethodProxy proxy) throws Throwable {
-			// 如果为Service(Interface)方法则使用代理
-			return ImportedServiceFactory.this.methods.contains(method) ? this.invoke(method, args) : proxy.invokeSuper(obj, args);
+			// Proxy service (interface) methods
+			if (ImportedServiceFactory.this.methods.contains(method)) {
+				return this.invoke(method, args);
+			}
+			return Object.class.equals(method.getDeclaringClass()) ? this.local(obj, method, args, proxy) : proxy.invokeSuper(obj, args);
+		}
+
+		/**
+		 * Object methods of an interface proxy, with the results Object itself gives. invokeSuper would make CGLIB define a helper class in
+		 * java.lang, which JDK 16+ refuses.
+		 */
+		private Object local(Object obj, Method method, Object[] args, MethodProxy proxy) throws Throwable {
+			switch (method.getName()) {
+			case "equals":
+				return obj == args[0];
+			case "hashCode":
+				return System.identityHashCode(obj);
+			case "toString":
+				return obj.getClass().getName() + "@" + Integer.toHexString(System.identityHashCode(obj));
+			default:
+				return proxy.invokeSuper(obj, args);
+			}
 		}
 
 		private Object invoke(Method method, Object[] args) throws Throwable {
-			// 从当前上下文获取Headers并进行合并
+			// Get headers from the current context and merge them
 			Headers headers = Headers.ENABLED ? ImportedServiceFactory.this.processor.process(ImportedServiceFactory.this.service, ImportedServiceFactory.this.header.get()) : null;
-			// PropertiesUtils.profile(ImportedServiceFactory.this.profile.profile(service), SerialID.Serial.SERIAL_KEY, SerialID.Serial.SERIAL_VAL)), 获取与Service相关的序列化策略, 并将String转换为对应Byte
+			// PropertiesUtils.profile(ImportedServiceFactory.this.profile.profile(service), SerialID.Serial.SERIAL_KEY, SerialID.Serial.SERIAL_VAL)): get the service's serialisation strategy and convert the String to its byte ID
 			byte serial = SerialID.DYAMIC ? ImportedServiceFactory.this.serials.output(PropertiesUtils.profile(ImportedServiceFactory.this.profile.profile(ImportedServiceFactory.this.service), SerialID.SERIAL_KEY, SerialID.SERIAL_VAL)) : ImportedServiceFactory.this.serials.output(SerialID.SERIAL_VAL);
-			// 如果返回类型为Future(Future.class.isAssignableFrom(method.getReturnType()))则标记为Async
+			// If the return type is a Future (Future.class.isAssignableFrom(method.getReturnType())), mark the request as async
 			return ImportedServiceFactory.this.invoker.invoke(ImportedServiceFactory.this.validation.valid(ImportedServiceFactory.this.factory.factory(serial).request(headers, ImportedServiceFactory.this.service, method, Future.class.isAssignableFrom(method.getReturnType()), args, ImportedServiceFactory.this.generators.get(ImportedServiceFactory.this.service, method).generate(), serial)), method);
 		}
 	}

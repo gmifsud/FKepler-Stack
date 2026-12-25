@@ -23,7 +23,7 @@ import com.kepler.trace.TraceCauses;
  */
 public class DefaultCauses implements TraceCauses {
 
-	// Trace数量记录, 最多30条, 默认15条
+	// Number of Trace records: at most 30, default 15
 	private static final int MAX = Math.max(Integer.valueOf(PropertiesUtils.get(DefaultCauses.class.getName().toLowerCase() + ".max", "15")), 30);
 
 	private static final Log LOGGER = LogFactory.getLog(DefaultCauses.class);
@@ -31,7 +31,7 @@ public class DefaultCauses implements TraceCauses {
 	private final Quiet quiet;
 
 	/**
-	 * 周期性缓存池 
+	 * Periodic cache pool
 	 */
 	volatile private List<TraceCause> causes_one = new ArrayList<TraceCause>(DefaultCauses.MAX);
 
@@ -49,7 +49,7 @@ public class DefaultCauses implements TraceCauses {
 
 	@Override
 	public List<TraceCause> get() {
-		// 交换并重置缓存
+		// Swap and reset the cache
 		List<TraceCause> current = this.causes_one;
 		this.causes_two.clear();
 		this.causes_one = this.causes_two;
@@ -59,7 +59,7 @@ public class DefaultCauses implements TraceCauses {
 	}
 
 	/**
-	 * 超过限制则跳过
+	 * Skip once the limit is exceeded
 	 * 
 	 * @return
 	 */
@@ -72,7 +72,7 @@ public class DefaultCauses implements TraceCauses {
 		if (!this.allow(service, method, cause)) {
 			return;
 		}
-		// 开启收集, 并且为非静默异常
+		// Collection enabled and not a quiet exception
 		if (PropertiesUtils.profile(this.profile.profile(service), TraceTask.ENABLED_KEY, TraceTask.ENABLED_DEF)) {
 			this.causes_one.add(new DefaultCause(cause, service, method, TraceContext.getTrace()));
 		}
@@ -83,7 +83,7 @@ public class DefaultCauses implements TraceCauses {
 		if (!this.allow(request.service(), request.method(), throwable.toString())) {
 			return;
 		}
-		// 开启收集, 并且为非静默异常
+		// Collection enabled and not a quiet exception
 		if (PropertiesUtils.profile(this.profile.profile(request.service()), TraceTask.ENABLED_KEY, TraceTask.ENABLED_DEF) && !this.quiet.quiet(request, throwable.getClass())) {
 			this.causes_one.add(new DefaultCause(throwable, request.service(), request.method(), TraceContext.getTrace()));
 		}

@@ -25,17 +25,17 @@ import com.kepler.config.PropertiesUtils;
 import com.kepler.org.apache.commons.lang.reflect.MethodUtils;
 
 /**
- * @author kim 2015年12月27日
+ * @author kim 2015-12-27
  */
 public class DefaultConfig implements Config, BeanPostProcessor {
 
 	/**
-	 * 是否所有Spring托管Bean均允许回调
+	 * Whether every Spring-managed bean may receive callbacks
 	 */
 	private static final boolean ALL = PropertiesUtils.get(DefaultConfig.class.getName().toLowerCase() + ".all", true);
 
 	/**
-	 * 基础/包装类映射(byte -> Byte)
+	 * Primitive/wrapper type mapping (byte -> Byte)
 	 */
 	private static final Map<Class<?>, Class<?>> MAPPING = new HashMap<Class<?>, Class<?>>();
 
@@ -75,7 +75,7 @@ public class DefaultConfig implements Config, BeanPostProcessor {
 	}
 
 	/**
-	 * (@Async)创建同步回调或异步回调(Invoker, RunnableInvoker)
+	 * (@Async) create a synchronous or asynchronous callback (Invoker, RunnableInvoker)
 	 * 
 	 * @param bean
 	 * @param method
@@ -90,9 +90,9 @@ public class DefaultConfig implements Config, BeanPostProcessor {
 			com.kepler.annotation.Config config = AnnotationUtils.findAnnotation(method, com.kepler.annotation.Config.class);
 			if (config != null) {
 				Invoker invoker = this.generate(bean, method);
-				// 注册监听指定Key回调
+				// Register the callback for the given key
 				this.invokers.get(config.value()).add(invoker);
-				// 是否立即初始化
+				// Whether to initialise immediately
 				if (config.init()) {
 					invoker.invoker(PropertiesUtils.get(config.value()));
 				}
@@ -103,12 +103,12 @@ public class DefaultConfig implements Config, BeanPostProcessor {
 	}
 
 	private Object binding(Object bean, Class<?> clazz) {
-		// 仅标记@Service(服务),@Internal(内部Bean)或开启ALL
+		// Only beans marked @Service (service) or @Internal (internal bean), or when ALL is enabled
 		return AnnotationUtils.findAnnotation(clazz, Service.class) != null || AnnotationUtils.findAnnotation(clazz, Internal.class) != null || DefaultConfig.ALL ? this.binding(bean, clazz.getMethods()) : bean;
 	}
 
 	/**
-	 * 仅当配置变化时进行回调
+	 * Invoke callbacks only when the config has changed
 	 * 
 	 * @param configs
 	 */
@@ -126,11 +126,11 @@ public class DefaultConfig implements Config, BeanPostProcessor {
 	@Override
 	public void config(Map<String, String> configs) {
 		this.config4compare(configs);
-		// 获取内存快照
+		// Get the in-memory snapshot
 		Map<String, String> current = PropertiesUtils.memory();
-		// 内存同步及持久化
+		// Synchronise memory and persist
 		PropertiesUtils.properties(configs);
-		// 全局通知
+		// Global notification
 		this.aware.changed(current, configs);
 	}
 
@@ -144,15 +144,15 @@ public class DefaultConfig implements Config, BeanPostProcessor {
 			super();
 			this.object = object;
 			this.method = method;
-			// 单参方法
+			// Single-parameter method
 			Assert.state(this.method.getParameterTypes().length == 1, "Method: " + method + " must only one parameter ... ");
 		}
 
 		public void invoker(String value) {
 			try {
-				// Method首个参数
+				// First parameter of the Method
 				Class<?> request = this.method.getParameterTypes()[0];
-				// 如果能使用ConfigParser解析则使用ConfigParser解析, 否则尝试使用基础类型静态ValueOf解析
+				// Parse with ConfigParser if supported, otherwise try the primitive type's static valueOf
 				this.method.invoke(this.object, DefaultConfig.this.parser.support(request) ? DefaultConfig.this.parser.parse(request, value) : MethodUtils.invokeStaticMethod(DefaultConfig.MAPPING.containsKey(request) ? DefaultConfig.MAPPING.get(request) : request, "valueOf", value));
 			} catch (Throwable throwable) {
 				DefaultConfig.LOGGER.error("Parameter only allowed byte, short, int, long, boolean, String or using ConfigParser ... ", throwable);
@@ -164,7 +164,7 @@ public class DefaultConfig implements Config, BeanPostProcessor {
 	private class RunnableInvoker extends Invoker implements Runnable {
 
 		/**
-		 * 配置快照
+		 * Config snapshot
 		 */
 		private String value;
 

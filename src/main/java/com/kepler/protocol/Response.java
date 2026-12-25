@@ -6,16 +6,16 @@ import com.kepler.serial.SerialID;
 import com.kepler.serial.SerialResend;
 
 /**
- * SerialID, 序列化策略
+ * SerialID, serialisation strategy
  * 
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public interface Response extends SerialID, SerialResend, Serializable {
 
 	public byte[] ack();
 
 	/**
-	 * 是否存在Exception
+	 * Whether an Exception is present
 	 * 
 	 * @return
 	 */

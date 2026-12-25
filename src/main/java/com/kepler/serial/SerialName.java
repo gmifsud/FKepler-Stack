@@ -1,14 +1,14 @@
 package com.kepler.serial;
 
 /**
- * @author kim 2016年2月2日
+ * @author kim 2016-02-02
  */
 public interface SerialName {
 
 	public boolean actived();
 	
 	/**
-	 * 序列化策略名称
+	 * Serialisation strategy name
 	 * 
 	 * @return
 	 */

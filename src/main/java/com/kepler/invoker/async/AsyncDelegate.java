@@ -5,12 +5,12 @@ import com.kepler.thread.FutureDelegate;
 /**
  * @author kim
  *
- * 2016年2月15日
+ * 2016-02-15
  */
 class AsyncDelegate {
 
 	/**
-	 * 实际代理Future
+	 * Actual delegated Future
 	 */
 	private FutureDelegate delegate;
 
@@ -18,14 +18,14 @@ class AsyncDelegate {
 
 	/**
 	 * @param delegate
-	 * @param blocking 原调用是否等待结果
+	 * @param blocking whether the original call waits for the result
 	 */
 	AsyncDelegate(FutureDelegate delegate) {
 		this.delegate = delegate;
 	}
 
 	/**
-	 * 修改blocking策略
+	 * Change blocking strategy
 	 * 
 	 * @param blocking
 	 * @return
@@ -36,7 +36,7 @@ class AsyncDelegate {
 	}
 
 	/**
-	 * 原调用是否等待结果
+	 * Whether the original call waits for the result
 	 * 
 	 * @return
 	 */

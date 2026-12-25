@@ -8,9 +8,9 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.kepler.org.apache.commons.lang.StringUtils;
 
 /**
- * 服务
+ * Service
  * 
- * @author kim 2015年7月24日
+ * @author kim 2015-07-24
  */
 public final class Service implements Serializable {
 
@@ -83,7 +83,7 @@ public final class Service implements Serializable {
 	}
 
 	/**
-	 * 获取Service对应的Class
+	 * Get the class for the service
 	 */
 	public static Class<?> clazz(Service service) throws Exception {
 		return Class.forName(service.service());

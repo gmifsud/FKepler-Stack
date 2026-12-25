@@ -5,16 +5,16 @@ import java.lang.reflect.Method;
 import com.kepler.protocol.Request;
 
 /**
- * 静默服务列表
+ * Quiet service registry
  * 
- * @author kim 2015年12月15日
+ * @author kim 2015-12-15
  */
 public interface Quiet {
 
 	public boolean quiet(Request request, Method method, Class<? extends Throwable> throwable);
 
 	/**
-	 * 是否为静默异常
+	 * Whether the exception is quiet
 	 * 
 	 * @param request
 	 * @param throwable
@@ -25,7 +25,7 @@ public interface Quiet {
 	public boolean print(Request request, Method method, Throwable throwable);
 
 	/**
-	 * 如果为非静默异常则输出日志
+	 * Log the exception if it is not quiet
 	 * 
 	 * @param request
 	 * @param throwable

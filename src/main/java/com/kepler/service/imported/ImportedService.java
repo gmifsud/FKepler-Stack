@@ -6,11 +6,11 @@ import com.kepler.host.Host;
 import com.kepler.service.Service;
 
 /**
- * 服务依赖 
+ * Service dependency 
  *
  * @author kim
  *
- * 2016年3月4日
+ * 2016-03-04
  */
 public class ImportedService implements Serializable {
 
@@ -27,8 +27,8 @@ public class ImportedService implements Serializable {
 	private final String versionAndCatalog;
 
 	/**
-	 * @param host 依赖服务的实例
-	 * @param service 被依赖服务
+	 * @param host instance of the dependent (consuming) service
+	 * @param service service depended upon
 	 */
 	public ImportedService(Host host, Service service) {
 		this.sid = host.sid();
@@ -39,7 +39,7 @@ public class ImportedService implements Serializable {
 	}
 
 	/**
-	 * 依赖服务的实例SID
+	 * SID of the dependent service instance
 	 * 
 	 * @return
 	 */
@@ -48,7 +48,7 @@ public class ImportedService implements Serializable {
 	}
 
 	/**
-	 * 依赖服务的实例名称
+	 * Name of the dependent service instance
 	 * 
 	 * @return
 	 */
@@ -57,7 +57,7 @@ public class ImportedService implements Serializable {
 	}
 
 	/**
-	 * 依赖服务的实例分组
+	 * Group of the dependent service instance
 	 * 
 	 * @return
 	 */
@@ -66,7 +66,7 @@ public class ImportedService implements Serializable {
 	}
 
 	/**
-	 * 被依赖的服务
+	 * Service depended upon
 	 * 
 	 * @return
 	 */
@@ -75,7 +75,7 @@ public class ImportedService implements Serializable {
 	}
 
 	/**
-	 * 被依赖的服务版本
+	 * Version of the service depended upon
 	 * 
 	 * @return
 	 */

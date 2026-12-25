@@ -12,7 +12,7 @@ import com.kepler.protocol.Response;
 import com.kepler.trace.Trace;
 
 /**
- * @author kim 2015年12月24日
+ * @author kim 2015-12-24
  */
 public class Traces implements Trace, Extension {
 

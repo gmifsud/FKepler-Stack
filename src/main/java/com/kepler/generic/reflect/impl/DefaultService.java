@@ -29,12 +29,12 @@ public class DefaultService extends DefaultImported implements GenericService {
 	private static final boolean GENERIC_SERIAL = PropertiesUtils.get(DefaultService.class.getName().toLowerCase() + ".generic_serial", false);
 
 	/**
-	 * 是否自动加载服务
+	 * Whether to load services automatically
 	 */
 	private static final boolean AUTOMATIC = PropertiesUtils.get(DefaultService.class.getName().toLowerCase() + ".automatic", true);
 
 	/**
-	 * 泛化恒定Class
+	 * Fixed Classes for generic invocation
 	 */
 	private static final Class<?>[] CLASSES = new Class<?>[] { DelegateArgs.class };
 
@@ -66,20 +66,20 @@ public class DefaultService extends DefaultImported implements GenericService {
 	private Object invoke(Service service, String method, Object[] args) throws Throwable {
 		this.prepare(service);
 		byte serial = DefaultService.GENERIC_SERIAL ? GenericSerial.SERIAL : this.serials.def4output().serial();
-		// 强制同步调用
+		// Force a synchronous call
 		return this.invoker.invoke(this.factory.factory(serial).request(this.headers(service), service, method, false, args, DefaultService.CLASSES, this.gener.get(service, method).generate(), serial), null);
 	}
 
 	private DefaultService prepare(Service service) throws Exception {
 		if (DefaultService.AUTOMATIC) {
-			// 尝试Import服务(如果未注册)
+			// Try to Import the service (if not registered)
 			super.imported(service);
 		}
 		return this;
 	}
 
 	private Headers headers(Service service) throws Throwable {
-		// 获取Header并标记为泛型(隐式开启Header)
+		// Get the Header and mark it as generic (implicitly enables Headers)
 		return this.marker.mark(this.processor.process(service, this.header.get()));
 	}
 

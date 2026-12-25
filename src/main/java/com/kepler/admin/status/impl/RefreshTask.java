@@ -13,7 +13,7 @@ import com.kepler.config.PropertiesUtils;
 public class RefreshTask extends PeriodTask {
 
 	/**
-	 * 默认10秒, 最大15秒
+	 * Default 10 s, maximum 15 s
 	 */
 	private static final int PERIOD = Math.min(15000, PropertiesUtils.get(RefreshTask.class.getName().toLowerCase() + ".period", 10000));
 

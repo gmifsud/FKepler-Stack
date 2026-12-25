@@ -12,7 +12,7 @@ import com.kepler.KeplerLocalException;
 import com.kepler.config.PropertiesUtils;
 
 /**
- * @author kim 2015年7月8日
+ * @author kim 2015-07-08
  */
 public class ZkFactory implements FactoryBean<ZkClient> {
 
@@ -64,7 +64,7 @@ public class ZkFactory implements FactoryBean<ZkClient> {
 	}
 
 	/**
-	 * 创建ZooKeeper物理连接并绑定至当前使用客户端
+	 * Create the physical ZooKeeper connection and bind it to the client in use
 	 * 
 	 * @throws Exception
 	 */
@@ -72,7 +72,7 @@ public class ZkFactory implements FactoryBean<ZkClient> {
 		this.connection.reset();
 		this.zoo.bind(new ZooKeeper(this.address, ZkFactory.TIMEOUT_SESSION, this.watcher));
 		this.zoo.zoo().addAuthInfo(this.scheme, this.auth.getBytes());
-		// 堵塞直到激活
+		// Block until activated
 		this.connection.await();
 	}
 
@@ -92,14 +92,14 @@ public class ZkFactory implements FactoryBean<ZkClient> {
 	}
 
 	/**
-	 * 最大重试次数内重试
+	 * Retry up to the maximum number of retries
 	 */
 	public void reset() {
 		synchronized (this) {
 			for (int times = 0; times < ZkFactory.RETRY_TIMES; times++) {
 				try {
 					this.reset(times);
-					// 成功(无异常)则返回否则继续重试
+					// Return on success (no exception), otherwise keep retrying
 					return;
 				} catch (Throwable e) {
 					ZkFactory.LOGGER.error(e.getMessage(), e);

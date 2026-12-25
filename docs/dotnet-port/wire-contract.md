@@ -1,0 +1,189 @@
+---
+title: Wire and registry contract
+type: contract
+status: descriptive (what Java peers send and accept)
+date: 2026-12-23
+revision: ddec6bf
+tags: [kepler, dotnet-port, wire, hessian, zookeeper]
+---
+
+# Wire and registry contract
+
+What a .NET node must read and write to work with unmodified Java nodes. The bytes are in [golden-vectors.txt](golden-vectors.txt); names in `CAPITALS` below refer to them.
+
+**Paths:** `H/` is `com/caucho/hessian/io/`. All Java paths are relative to `src/main/java/com/kepler/`.
+
+**Evidence:** *(vector)* means captured from live nodes. *(measured)* means observed in the [runtime runs](../build-and-run.md#measured-behaviour-worth-knowing). Anything else was read in the cited source.
+
+## 1. Frame
+
+```text
+frame   := length serial payload
+length  := 4 bytes, unsigned big-endian = 1 + len(payload)
+serial  := 1 byte
+```
+
+- There is no magic number, version or message type. Direction is implied by the side of the connection.
+- The width is configurable (1, 2, 4 or 8 bytes, `connection/codec/CodecHeader.java:20`) and is not negotiated. The port supports 4 only.
+- The server answers with the request's serial (`connection/impl/DefaultServer.java:325`, `:328`).
+
+| Serial | Format | Port |
+|---|---|---|
+| 0 | Hessian 1. **Java's default**, and the registry format | Yes, first |
+| 1 | Hessian 2 | Yes |
+| 2 | Jackson JSON | Later slice |
+| 10 | Generic. Broken in Java: the request is written as `{"serial":10}` | No |
+
+## 2. Hessian envelope (serials 0 and 1)
+
+Bare consecutive Hessian values. The Hessian call and reply envelopes are never used.
+
+```text
+request  := int(headers << 4 | args) header{headers} arg{args} service version catalog method ack
+header   := string (string | null)
+arg      := true  value                    declared type = runtime type
+          | false string(type) value       declared type sent by name
+response := ack true  (value | null)
+          | ack false throwable
+```
+
+Source: `serial/hessian/HessianSerial.java:421-487`, `:544-567`. *(vectors `H1-REQ-ECHO`, `H1-REQ-HEADERS`, `H1-RSP-VOID`)*
+
+**Rules for a writer**
+
+1. At most 15 arguments: the count has 4 bits. Reject more at registration.
+2. Send `false` plus the declared Java type name for `byte`, `short`, `float`, their boxes, interfaces, superclasses, and any `null` argument. Send `true` otherwise.
+   - **Primitive `float`: send `java.lang.Float`.** Java's own clients send `float`, which the server cannot resolve, so it never replies. The boxed name works *(measured)*.
+   - **`char`:** no encoding reaches a Java provider. `java.lang.Character` at least gets an error reply instead of a timeout *(measured)*.
+   - **`null` for `Float` or `Byte`:** Java replies with `NullPointerException` *(measured)*.
+3. Never send `true` followed by null, or `false` followed by null in a response. Both throw `NullPointerException` in Java.
+4. The ACK is opaque bytes that the server echoes. Java's default is a 4-byte big-endian counter.
+5. `void` and `null` results are identical on the wire.
+
+**The service and method come after the arguments.** Java therefore instantiates every argument before it knows what is being called or who is calling. The port reads the envelope in two passes:
+
+1. **Scan.** Walk the values without creating objects. Hessian is self-describing, so the scan needs no type knowledge. It must keep the class-definition table, because a Hessian 2 object takes its field count from an earlier definition (`H/Hessian2Input.java:2139-2145`). It must bound depth and size, and never allocate from a length the peer declared. It yields the headers, service, method, declared type names and ACK.
+2. **Materialise.** After authentication and method lookup, decode the arguments into the method's parameter types.
+
+This meets SEC-001, and SEC-002 for everything except the scan itself. The scan still reads unauthenticated bytes, so it is the remaining attack surface and is fuzzed in S1. The exception is recorded in [ADR 0002](../adr/0002-dotnet-port-architecture.md#exceptions-to-standards). It also fixes the `float`, `char` and `Set` cases, because the target type is known.
+
+## 3. Hessian values
+
+The grammar equals upstream Hessian 4.0.51. The traps are:
+
+| # | Rule | Consequence of getting it wrong |
+|---|---|---|
+| 1 | **Reference, class and type tables span the whole payload.** Every list, map and object takes the next index, from 0. Strings, dates, binary and numbers take none *(vectors `H1-REQ-SHARED-REF`, `H2-REQ-SHARED-REF`)*. **Exception:** on Hessian 2, `byte`, `short` and `float` travel as handle objects and do take an index *(measured)* | Wrong object graphs |
+| 2 | **Strings count UTF-16 units and encode each surrogate as its own 3-byte sequence** (CESU-8). Java rejects 4-byte UTF-8 (`H/Hessian2Input.java:2633-2655`) *(vectors `*-EMOJI`)* | `Encoding.UTF8` breaks on every emoji, both ways |
+| 3 | String chunks hold at most 32,768 units and never split a surrogate pair | Corrupt text |
+| 4 | Fields match **by name**, in any order. Unknown fields are dropped and missing ones stay zero (`H/UnsafeDeserializer.java:194-224`) | None: it is what makes additive change safe |
+| 5 | Java binary names are the type identity: `oracle.Order$State`, `[Ljava.lang.String;` | `Map` where an object was expected |
+| 6 | A top-level argument is decoded by Java with **no declared type**. A `Set` parameter needs a typed `java.util.HashSet` list, not an untyped list | `IllegalArgumentException` when the declared type is sent by name, as rule 2 above requires. `NoSuchMethodException` when it is not |
+| 7 | Hessian 1 writes booleans as `T`/`F` only, and never null into a primitive field | Hessian 1 reads a numeric boolean inverted (`H/HessianInput.java:480-482`) |
+| 8 | Hessian 2 doubles use `5f` (thousandths) when exact. Java's `(int)` cast saturates, so clamp before casting | Different bytes, or wrong values for large doubles |
+| 9 | Accept any chunking of strings and binary. Do not compare bytes of large values | False test failures |
+
+### Type mapping
+
+| Java | On the wire | .NET |
+|---|---|---|
+| `int`, `long`, `double`, `boolean`, `String` | Native values | `int`, `long`, `double`, `bool`, `string` |
+| `byte`, `short`, `float` | Hessian 1: int or double. Hessian 2, boxed: object `com.kepler.com.caucho.hessian.io.{Byte,Short,Float}Handle` with field `_value` *(vectors `H2-REQ-BYTE`, `H2-RSP-FLOAT`)* | `sbyte`, `short`, `float`. Also read the names without the `com.kepler.` prefix |
+| `char`, `Character` | One-character string | `char` |
+| `byte[]` | Binary | `byte[]` |
+| `BigDecimal` | Object, field `value` = `toString()`, for example `1E+3` | `decimal`. Outside its range or precision: fail, do not round |
+| `BigInteger` | Private fields `signum` and `mag`, plus JDK-specific ones | `System.Numerics.BigInteger`. Send only `signum` and `mag`: JDK 8 and 17 readers rebuild an equal value |
+| `Date` | Milliseconds since the epoch, UTC | `DateTimeOffset` |
+| `LocalDateTime` | Object, field `value` = date computed with a **fixed +8 offset** (`H/LocalDateTimeSerializer.java:14-38`) | `DateTime` (unspecified kind). Keep +8 on the wire. Read milliseconds correctly: Java treats them as microseconds, so 500 ms arrives as 0.5 ms *(measured)*. **Writing to Java:** refuse a value whose epoch milliseconds are negative and have a fraction, because the Java server never replies to it. With the +8 offset, that means before 1970-01-01T08:00 |
+| Other `java.time` types | Cannot be sent *(measured)* | Reject at registration |
+| Enum | Object, field `name` | `enum`, by member name or a mapped name |
+| `ArrayList`, `HashMap` | Untyped list, untyped map | `List<T>`, `Dictionary<K,V>` |
+| Other collections | Typed with the Java class name, for example `java.util.Arrays$ArrayList` | Read as the target collection type |
+| Bean | Object with the class name | Class registered under that Java name |
+
+## 4. Failures
+
+**From the service method, on an ordinary call,** the server sends the root cause. It goes as it is when its class name starts with `java` or the method declares it; otherwise it becomes `com.kepler.KeplerRemoteException` with the text `class X (message) ` (`service/exported/DefaultContext.java:143-146`, `:185-208`). *(vectors `H1-RSP-FAIL-JDK`, `H1-RSP-FAIL-KEPLER`)*
+
+**Every other failure is sent unfiltered** (`connection/impl/DefaultServer.java:327-328`). A reader must recognise these:
+
+| Failure | Type sent | Source |
+|---|---|---|
+| Unknown service | `KeplerRoutingException` | `connection/impl/DefaultServer.java:322-323` |
+| Unknown method | `NoSuchMethodException` | `method/impl/ActualMethods.java:53-56` |
+| Argument validation | Whatever the validator throws | `service/exported/DefaultContext.java:124` |
+| **Any failure of a generic call** | `KeplerGenericException` | `generic/reflect/impl/DefaultDelegate.java:89-98` |
+| Result or exception that cannot be serialised | `KeplerSerialException` | `connection/codec/Encoder.java:151-155` |
+
+Failures before the request is decoded, and rejected or expired requests, get no reply at all.
+
+**Reading.** Expect `cause` to be a reference to the exception itself when there is no cause. `suppressedExceptions` can carry JDK-specific collection types. JDK 9+ adds fields to `StackTraceElement`. An unknown exception type becomes a remote failure that keeps the Java type name and message.
+
+**Writing.** Send `com.kepler.KeplerRemoteException` with these fields:
+
+| Field | Value |
+|---|---|
+| `detailMessage` | A safe message |
+| `code` | A stable error code (see [spec § Failure model](spec.md#failure-model)) |
+| `stackTrace` | Empty list typed `[java.lang.StackTraceElement` |
+
+`code` is new. I checked that unmodified Java decoders ignore it, on Hessian 1 and 2: the caller gets a normal `KeplerRemoteException` with the message. A declared exception that has a registered Java name is sent under that name instead.
+
+## 5. Headers
+
+A string-to-string map on requests only. Java sends headers only when `com.kepler.header.headers.enabled=true`, but it always reads them. Generic calls always send them.
+
+| Key | Meaning |
+|---|---|
+| `com.kepler.host.host.tag` | Requested host tag |
+| `com.kepler.host.host.token` | Connect token |
+| `token_header` (name configurable) | Access token |
+| `com.kepler.ack.impl.ackfuture.timeout_propagate` | Absolute deadline, epoch ms on the caller's clock. **Read a negative value as no deadline:** Java overflows when its timeout is 0 or less (`ack/impl/AckFuture.java:173-176`). Never send or forward one, because Java servers treat it as expired and do not reply. Omit the header instead |
+| `com.kepler.generic.reflect.impl.defaultdelegate.delegate` = `generic_reflect` | Generic call marker |
+| `trace`, `span`, `start_time`, `trace_to_cover` | Legacy tracing |
+| `user` | Application user |
+
+## 6. Generic calls
+
+An ordinary request with the marker header and one argument: `DelegateArgs` (`classes`, `args`) for positional calls, or `DelegateBean` (`args` map) for named ones. For `DelegateBean` the declared type name is still `DelegateArgs`. *(vectors `H1-REQ-GENERIC-ARRAY`, `H1-REQ-GENERIC-MAP`)*
+
+A Java method accepts generic calls only if it has `@Generic`, or if `...defaultanalyser.automatic=true`. A client needs no DTO classes, so this is the cheapest first interop test.
+
+## 7. JSON (serial 2)
+
+One UTF-8 object per payload. *(vectors `JS-*`)*
+
+- `types` lists declared Java type names, primitives included, so `float` and `char` work.
+- Values other than string, boolean, `int` and `double` are wrapped once: `{"java.lang.Short":7}`. Inside a request argument, collection elements are not typed. In a `List`, `Set` or `Map` **result** they are: `[{"java.lang.Long":5}]` *(measured)*.
+- `Map` results: `{"com.kepler.protocol.impl.JacksonInnerMap":{"clazz":…,"key":[…],"value":[…]}}`.
+- **`List` and `Set` results cannot be read by Java clients** *(measured)*. Java writes `elememnt` but its setter is `setElement` (`protocol/impl/JacksonInner.java:71-75`). The port reads both names, and writes `element`.
+- **Writing `element` helps only for elements that are strings, booleans, `int` or `double`.** Java's setter ignores type wrappers, so a wrapped `Long` or bean arrives as a map, and an unwrapped `Long` arrives as an `Integer` *(measured)*. No form works, so a .NET server fails such a result with a clear error. Use Hessian for them.
+- Old Java providers send a failure as a null result, so it cannot be told apart from success. See [testing.md](../testing.md#known-gaps).
+
+## 8. Registry
+
+Path: `/kepler/<service>/<version>[(<catalog>)]/<sequence>`. The last node is ephemeral-sequential, with a 10-digit name and a bare **Hessian 1** payload. *(vector `ZK-INSTANCE`)*
+
+```text
+com.kepler.zookeeper.ZkSerial        { version, catalog, service, host }
+  com.kepler.host.impl.ServerHost    { sid, local }
+    com.kepler.host.impl.DefaultHost { port, feature, priority, pid, tag, host, name, token, group, location }
+```
+
+**A .NET node must**
+
+1. Use these three type names exactly. A wrong nested name is not a clean error in Java: it stores a `HashMap` in a typed field.
+2. Send `sid`, `pid`, `host` and `tag` as non-null strings. Use `""` for no tag.
+3. Make `service`, `version` and `catalog` match the path. Java trusts the payload over the path.
+4. Create persistent parents first, and tolerate another node creating them at the same time. **Leave them open to everyone for create, read and delete.** Java nodes connect without a credential, and ZooKeeper checks the parent when a child is added or removed. A restricted parent would lock Java providers out. This is the default; a setting restricts them later. Only the node's own data is restricted.
+5. Publish a `pid` that is unique for each process start, not the real one. Java tells hosts apart by host, pid and port only (`host/impl/DefaultHost.java:127`), and ignores `sid`. A restarted container usually keeps all three, so Java clients would drop the new instance when the old node expires.
+6. Publish an address that other hosts can reach. Java publishes `localhost` when it finds no private address.
+
+**Risk to live Java nodes.** One node that Java cannot decode aborts the 10 s refresh of **every** service in each consumer that imports that service (`zookeeper/ZkContext.java:1090-1107`). A .NET build may join a shared registry only after a real Java reader has decoded its payload.
+
+**Sibling trees:** `/kepler_status/<sid>` and `/kepler_configs/<sid>`, both ephemeral. They are siblings of `/kepler`, not children. A configuration push is a `setData` on the target's own configuration node with a Hessian 1 string map; the node merges it, then recreates the node with the result.
+
+## 9. Not known
+
+- What Kepler-Admin requires of the status and configuration nodes. Its source is not here.
+- Whether deployed Java nodes match this revision. Compare class names with a live registry before the first shared deployment.

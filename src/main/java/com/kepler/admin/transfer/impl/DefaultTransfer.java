@@ -15,19 +15,19 @@ import com.kepler.trace.TraceCauses;
 public class DefaultTransfer implements Transfer {
 
 	/**
-	 * 冻结状态阈值(127次默认)
+	 * Freeze threshold (default 127 rounds)
 	 */
 	private static final int FREEZE = PropertiesUtils.get(DefaultTransfer.class.getName().toLowerCase() + ".freeze", Byte.MAX_VALUE);
 
 	/**
-	 * 超过指定阈值则记录Max Trace(默认5倍)
+	 * Record a max trace when the threshold is exceeded (default 5x)
 	 */
 	private static final double THRESHOLD = PropertiesUtils.get(DefaultTransfer.class.getName().toLowerCase() + ".threshold", 5);
 
 	private static final long serialVersionUID = 1L;
 
 	/**
-	 * 不做序列化
+	 * Not serialised
 	 */
 	transient private final TraceCauses trace;
 
@@ -52,7 +52,7 @@ public class DefaultTransfer implements Transfer {
 	private long exception;
 
 	/**
-	 * 实际首次收集时间
+	 * Actual first collection time
 	 */
 	volatile private long timestamp;
 
@@ -67,7 +67,7 @@ public class DefaultTransfer implements Transfer {
 	}
 
 	/**
-	 * 如果当前Max大于平均耗时指定阈值则记录Trace
+	 * Record a trace if the current max exceeds the average elapsed time by the threshold factor
 	 */
 	private void max4trace() {
 		double max = new Double(this.max);
@@ -78,7 +78,7 @@ public class DefaultTransfer implements Transfer {
 	}
 
 	/**
-	 * 如果连续N次没有请求量则进入冻结状态,用于主机永久性离线后的Transfer清理
+	 * Freeze after N consecutive rounds with no requests; used to clean up transfers once a host goes permanently offline
 	 * 
 	 * @return
 	 */
@@ -86,7 +86,7 @@ public class DefaultTransfer implements Transfer {
 		if (this.total == 0) {
 			return (this.freeze++) > DefaultTransfer.FREEZE;
 		} else {
-			// 任一请求有效则重置计数
+			// Any valid request resets the counter
 			this.freeze = 0;
 			return false;
 		}
@@ -137,7 +137,7 @@ public class DefaultTransfer implements Transfer {
 
 	public DefaultTransfer rtt(long rtt) {
 		this.rtt += rtt;
-		// 更新最大耗时
+		// Update the maximum elapsed time
 		if (this.max < this.rtt) {
 			this.max = this.rtt;
 			this.max4trace();

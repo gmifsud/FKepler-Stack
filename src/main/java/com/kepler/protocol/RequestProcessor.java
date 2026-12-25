@@ -3,14 +3,14 @@ package com.kepler.protocol;
 /**
  * @author kim
  *
- * 2016年3月16日
+ * 2016-03-16
  */
 public interface RequestProcessor {
 
 	public Request process(Request request);
 
 	/**
-	 * 排序号
+	 * Sort order
 	 * 
 	 * @return
 	 */

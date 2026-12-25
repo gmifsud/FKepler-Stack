@@ -5,7 +5,7 @@ import java.io.OutputStream;
 import com.kepler.KeplerSerialException;
 
 /**
- * @author kim 2015年10月13日
+ * @author kim 2015-10-13
  */
 public interface SerialOutput extends SerialID, SerialName {
 

@@ -7,7 +7,7 @@ import com.kepler.service.Service;
 /**
  * @author kim
  *
- * 2016年2月3日
+ * 2016-02-03
  */
 public interface IDGenerators {
 

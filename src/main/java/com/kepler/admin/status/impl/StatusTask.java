@@ -12,14 +12,14 @@ import com.kepler.host.Host;
 /**
  * @author kim
  *
- * 2016年2月10日
+ * 2016-02-10
  */
 public class StatusTask extends PeriodTask {
 
 	public static final boolean ENABLED = PropertiesUtils.get(StatusTask.class.getName().toLowerCase() + ".enabled", false);
 
 	/**
-	 * 默认45秒, 最小30秒
+	 * Default 45 s, minimum 30 s
 	 */
 	private static final int PERIOD = Math.max(30000, PropertiesUtils.get(StatusTask.class.getName().toLowerCase() + ".period", 45000));
 

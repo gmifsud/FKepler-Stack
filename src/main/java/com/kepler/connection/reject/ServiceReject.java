@@ -9,11 +9,11 @@ import com.kepler.connection.Reject;
 import com.kepler.protocol.Request;
 
 /**
- * 指定服务是否拒绝访问
+ * Whether access to the given service is rejected
  * 
  * @author kim
  *
- * 2016年3月9日
+ * 2016-03-09
  */
 public class ServiceReject implements Reject {
 
@@ -32,7 +32,7 @@ public class ServiceReject implements Reject {
 
 	@Override
 	public void reject(Request request, SocketAddress address) throws KeplerValidateException {
-		// 如果指定服务开启拒绝请求则抛出异常
+		// Throw if request rejection is enabled for the service
 		if (PropertiesUtils.profile(this.profile.profile(request.service()), ServiceReject.REJECT_KEY, ServiceReject.REJECT_VAL)) {
 			throw new KeplerValidateException("Reject: " + request.service() + " from " + address + " ... ");
 		}

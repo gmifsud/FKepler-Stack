@@ -1,7 +1,7 @@
 package com.kepler.service;
 
 /**
- * @author kim 2015年7月10日
+ * @author kim 2015-07-10
  */
 public interface Imported {
 

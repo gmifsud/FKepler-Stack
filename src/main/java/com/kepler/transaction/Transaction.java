@@ -1,7 +1,7 @@
 package com.kepler.transaction;
 
 /**
- * 事务上下文
+ * Transaction context
  * 
  * @author KimShen
  *
@@ -9,12 +9,12 @@ package com.kepler.transaction;
 public interface Transaction {
 
 	/**
-	 * 提交事务
+	 * Commit the transaction
 	 * 
-	 * @param request 事务请求
-	 * @param invoker 执行器
+	 * @param request transaction request
+	 * @param invoker invoker
 	 * @return 
- 	 * @throws Exception 执行异常
+ 	 * @throws Exception on execution failure
 	 */
 	public Object commit(Request request, Invoker invoker) throws Exception;
 }
