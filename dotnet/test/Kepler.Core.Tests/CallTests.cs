@@ -844,8 +844,8 @@ public sealed class CallTests : IAsyncDisposable
     /// </summary>
     [Theory, Parity("KP-RES-06")]
     [InlineData(null, "250", FailureCode.Unavailable)]
-    // In the middle between two attempts
-    [InlineData(FailureCode.ResourceExhausted, "250", FailureCode.ResourceExhausted)]
+    // Between the attempts after 0 and 600 ms and the next one
+    [InlineData(FailureCode.ResourceExhausted, "900", FailureCode.ResourceExhausted)]
     [InlineData(FailureCode.ConnectionLost, "250", FailureCode.DeadlineExceeded)]
     [InlineData(null, "10000", FailureCode.DeadlineExceeded)]
     public async Task A_call_that_runs_out_of_time_says_whether_it_can_have_run(FailureCode? attempt, string timeout, FailureCode expected)
@@ -863,7 +863,7 @@ public sealed class CallTests : IAsyncDisposable
             return new TaskCompletionSource<FakeReply?>().Task;
         });
         Know(attempt is null ? [] : ["h1"]);
-        var shop = Client(("com.kepler.ack.impl.ackfuture.timeout", timeout), ("com.kepler.invoker.impl.actualinvoker.timeout", "5000"));
+        var shop = Client(("com.kepler.ack.impl.ackfuture.timeout", timeout), ("com.kepler.invoker.impl.actualinvoker.timeout", "5000"), (KeplerKeys.RetryInterval.Name, "600"));
 
         // The last one has no more time than its own caller
         using (new CallContext { Deadline = timeout == "10000" ? new Deadline(TimeSpan.FromMilliseconds(100), TimeProvider.System) : null }.Use())
