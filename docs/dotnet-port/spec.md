@@ -225,7 +225,7 @@ Data layer first, as you prefer. **Sign-off covers S0 to S9, apart from S8c.** *
 | S8c JSON. **Not built** | [Plan](plan-s8.md#s8c-json-only-if-needed). Only if a node uses it | — |
 | **S9a** Fork/join and broadcast. **Done** | [Plan](plan-s9.md#s9a-all-of-them) | A missing tag or instance is a failure, never a result with a gap |
 | **S9b** Compensation. **Done** | [Plan](plan-s9.md#s9b-compensation) | After `kill -9` at any point: a call whose success the application has seen is never undone, and any whose success is not on the disk is undone at least once |
-| **S9c** Compete | [Plan](plan-s9.md#s9c-the-fastest) | One slow instance does not slow down the call |
+| **S9c** Compete. **Done** | [Plan](plan-s9.md#s9c-the-fastest) | One slow instance does not slow down the call |
 
 Each slice is test-first, reviewed independently and pushed separately.
 

@@ -217,6 +217,12 @@ public static class KeplerKeys
     /// <summary>The same as <see cref="ForkJoinEnabled"/>, for a <see cref="KeplerBroadcastAttribute"/>.</summary>
     public static SettingKey<bool> BroadcastEnabled { get; } = SettingKey.Flag("com.kepler.invoker.impl.broadcastinvoker.actived", false);
 
+    /// <summary>Whether operations with a <see cref="KeplerCompeteAttribute"/> go to several instances. They are ordinary calls otherwise.</summary>
+    public static SettingKey<bool> CompeteEnabled { get; } = SettingKey.Flag("com.kepler.invoker.impl.competeinvoker.actived", false);
+
+    /// <summary>How many instances compete. Zero for what the operation says.</summary>
+    public static SettingKey<int> CompeteSpan { get; } = SettingKey.Whole("com.kepler.invoker.impl.competeinvoker.span", 0);
+
     /// <summary>Whether steps with a compensation can run. They fail otherwise. In Java as well, but there the record stays for ever.</summary>
     public static SettingKey<bool> CompensationEnabled { get; } = SettingKey.Flag("com.kepler.transaction.impl.defaulttransaction.actived", false);
 
@@ -269,7 +275,7 @@ public static class KeplerKeys
         DeadlineForJava, Routing, LocationEnabled, LocationWeight, BlockedHosts,
         Binding, Port, PortRange, PortIsFixed, MaxConnections,
         RejectEnabled, RejectRule, RejectService, RejectAddress,
-        ForkJoinEnabled, ForkTags, BroadcastEnabled,
+        ForkJoinEnabled, ForkTags, BroadcastEnabled, CompeteEnabled, CompeteSpan,
         CompensationEnabled, CompensationInterval, CompensationAttempts, CompensationSlots, CompensationDirectory,
         QueueEnabled, QueueRunning, QueueWaiting,
         GenericEnabled, GenericAutomatic, GenericDateFormat,

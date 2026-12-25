@@ -10,7 +10,7 @@ namespace Kepler.Core.Tests;
 public partial class ParityCoverageTests
 {
     /// <summary>Add a slice here when it is delivered. They need not come in order.</summary>
-    private static readonly int[] Delivered = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+    private static readonly int[] Delivered = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
     private sealed record Row(string Id, string Disposition, int? Slice);
 

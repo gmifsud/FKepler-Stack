@@ -12,6 +12,8 @@ public class ClusterImpl implements Cluster {
 
 	private static final String SID = PropertiesUtils.get("com.kepler.host.impl.serverhost.sid", "");
 
+	private static final long LATE = 4000;
+
 	private final List<String> told = Collections.synchronizedList(new ArrayList<String>());
 
 	public List<String> seen(String text) {
@@ -30,5 +32,16 @@ public class ClusterImpl implements Cluster {
 		if (text.equals(ClusterImpl.SID)) {
 			throw new IllegalStateException("not me");
 		}
+	}
+
+	public String ask(String text) {
+		if (text.equals(ClusterImpl.SID)) {
+			try {
+				Thread.sleep(ClusterImpl.LATE);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+			}
+		}
+		return ClusterImpl.SID;
 	}
 }

@@ -15,27 +15,53 @@ public static class Router
     /// Whether the call has been tried before. It does not use up a turn then, or the same instances could fail first each time.
     /// </param>
     /// <param name="needsTag">Whether one without a tag will not do if a tag is wanted.</param>
+    /// <param name="isTaken">Which candidates are taken by others for now. Unlike those that are left out, they do not make way for ones with a tag that suits less.</param>
     /// <returns>Null if no candidate may receive the call.</returns>
-    public static T? Choose<T>(IReadOnlyList<T> candidates, Func<T, Instance> instanceOf, string tag, Balancer balancer, Func<T, bool>? leavesOut = null, bool isRepeated = false, bool needsTag = false) where T : class
+    public static T? Choose<T>(IReadOnlyList<T> candidates, Func<T, Instance> instanceOf, string tag, Balancer balancer, Func<T, bool>? leavesOut = null, bool isRepeated = false, bool needsTag = false, Func<T, bool>? isTaken = null) where T : class
     {
         ArgumentNullException.ThrowIfNull(candidates);
         ArgumentNullException.ThrowIfNull(tag);
         ArgumentNullException.ThrowIfNull(balancer);
         foreach (var (group, matching) in Matching(candidates, instanceOf, tag, needsTag))
         {
-            if (leavesOut is not null)
+            if (leavesOut is not null || isTaken is not null)
             {
-                var weighted = matching.Exists(candidate => balancer.WeightOf(instanceOf(candidate)) > 0);
-                matching.RemoveAll(candidate => leavesOut(candidate) || (weighted && balancer.WeightOf(instanceOf(candidate)) == 0));
+                Remain(matching, instanceOf, balancer, leavesOut);
             }
 
             if (matching.Count > 0)
             {
+                if (isTaken is not null && matching.RemoveAll(candidate => isTaken(candidate)) > 0 && matching.Count == 0)
+                {
+                    return null;
+                }
+
                 return ByWeight(matching, instanceOf, balancer, isRepeated ? null : group);
             }
         }
 
         return null;
+    }
+
+    /// <summary>How many processes <see cref="Choose"/> decides between. One that was killed and is back is listed twice for a while.</summary>
+    internal static int Count<T>(IReadOnlyList<T> candidates, Func<T, Instance> instanceOf, string tag, Balancer balancer, Func<T, bool>? leavesOut = null) where T : class
+    {
+        foreach (var (_, matching) in Matching(candidates, instanceOf, tag))
+        {
+            Remain(matching, instanceOf, balancer, leavesOut);
+            if (matching.Count > 0)
+            {
+                return matching.DistinctBy(candidate => (instanceOf(candidate).Id.Host, instanceOf(candidate).Id.Port)).Count();
+            }
+        }
+
+        return 0;
+    }
+
+    private static void Remain<T>(List<T> matching, Func<T, Instance> instanceOf, Balancer balancer, Func<T, bool>? leavesOut)
+    {
+        var weighted = matching.Exists(candidate => balancer.WeightOf(instanceOf(candidate)) > 0);
+        matching.RemoveAll(candidate => leavesOut?.Invoke(candidate) == true || (weighted && balancer.WeightOf(instanceOf(candidate)) == 0));
     }
 
     /// <summary>All that calls with this tag can get to while nobody is missing, whatever their weight. Empty if there are none.</summary>

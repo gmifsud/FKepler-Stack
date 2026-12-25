@@ -15,4 +15,7 @@ public interface Cluster {
 
 	/** Fails on the node whose sid is the text. */
 	void tell(String text);
+
+	/** The sid of the node. Late, if it is the text. */
+	String ask(String text);
 }

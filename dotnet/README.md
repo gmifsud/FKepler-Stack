@@ -75,7 +75,7 @@ builder.Services.AddKepler(kepler => kepler.UseZooKeeper().AddClient<IOrderServi
 
 ### Calls to several instances
 
-Two attributes on an operation of the contract. The provider needs neither, and can be a Java node.
+Three attributes on an operation of the contract. The provider needs none of them, and can be a Java node. Two follow here, and the third is [compete](#the-fastest-of-several-instances).
 
 ```csharp
 [KeplerForkJoin]                       // one instance for each tag, and one result out of all
@@ -117,6 +117,30 @@ kepler.AddFork("by-region", (arguments, tag, index) => [arguments[0], tag])
 [KeplerForkJoin(Fork = "by-region", Join = "sum")]
 Task<int> CountAsync(string customer, string region);
 ```
+
+### The fastest of several instances
+
+```csharp
+[KeplerCompete(Span = 2), KeplerIdempotent]
+Task<Price> QuoteAsync(string article);
+```
+
+The call goes to two different instances at once, and the first **answer** counts: a result, or an exception that the operation declares. Any other failure counts only if all have failed. So an instance that hangs does not slow the call down, as long as another one answers.
+
+**It multiplies the load by `Span`,** also when nothing is slow. If your providers are slow because they are busy, it makes that worse.
+
+| Setting | Effect |
+|---|---|
+| `com.kepler.invoker.impl.competeinvoker.actived` | Allows it. Without it, this is an ordinary call: the result is the same |
+| `com.kepler.invoker.impl.competeinvoker.span` | Goes before the `Span` of every operation. It can have a value per profile. `1` makes the calls ordinary ones |
+
+- **Only instances compete that the call could get to by itself:** those with its tag, or else the untagged ones, and none that has the priority `0` or is [suspended](#when-a-provider-fails). If there are fewer than `Span`, those do. If there is only one, or if you set `CallContext.Instance`, it is an ordinary call.
+- **If all fail, you get one of the failures:** one after which something may have run, if there is any. Else `UNAVAILABLE`, if there is any, so that a [fallback](#when-a-provider-fails) can answer.
+- **A node that has the service itself answers alone,** unless `com.kepler.invoker.impl.actualinvoker.local` is off.
+- **All instances run the operation, and the losers are not told that they have lost.** So it must be `[KeplerIdempotent]`, and it cannot be one-way, or the node does not start.
+- **Losing is not a failure of the instance.** So one that always hangs is never suspended by such calls, and gets its share of them for ever.
+- **With [`roundrobin`](#which-instance-gets-a-call), only the first branch uses a turn.** Chance picks the others.
+- **For the caller it is one call,** with one deadline and one place in the client limit. Each branch has its own attempts, and shows as a call of its own in [traces and metrics](#traces-and-metrics), the losers as `CANCELLED`.
 
 ### Undoing a step that failed
 

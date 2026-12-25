@@ -14,6 +14,10 @@ public interface ICluster
     /// <summary>Fails on the node whose sid is the text.</summary>
     [KeplerBroadcast]
     Task TellAsync(string text);
+
+    /// <summary>The sid of the node. Late, if it is the text.</summary>
+    [KeplerCompete(Span = 2), KeplerIdempotent]
+    Task<string> AskAsync(string text);
 }
 
 public sealed class ClusterService(Settings settings, ClusterService.Memory memory) : ICluster
@@ -33,5 +37,11 @@ public sealed class ClusterService(Settings settings, ClusterService.Memory memo
     {
         memory.Texts.Enqueue(text);
         return text == _sid ? throw new InvalidOperationException("not me") : Task.CompletedTask;
+    }
+
+    public async Task<string> AskAsync(string text)
+    {
+        await Task.Delay(text == _sid ? TimeSpan.FromSeconds(4) : TimeSpan.Zero);
+        return _sid;
     }
 }

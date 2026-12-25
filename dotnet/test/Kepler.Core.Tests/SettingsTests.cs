@@ -138,6 +138,8 @@ public partial class SettingsTests
             // The same meaning: empty is the tag of any other call
             [KeplerKeys.ForkTags] = ("value", ""),
             [KeplerKeys.CompensationDirectory] = ("null", ""),
+            // The same meaning: zero is what the operation says
+            [KeplerKeys.CompeteSpan] = ("@Compete.span()", "0"),
             // The same formula: it depends on the processors
             [KeplerKeys.QueueRunning] = ("core", $"{2 * Math.Max(2 * Environment.ProcessorCount, 16)}"),
         };

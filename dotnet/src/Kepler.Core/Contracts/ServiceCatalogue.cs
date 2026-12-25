@@ -48,6 +48,9 @@ public sealed class Operation
 
     internal bool IsBroadcast { get; init; }
 
+    /// <summary>How many instances compete. Null if the operation does not ask for it.</summary>
+    internal int? CompeteSpan { get; init; }
+
     /// <summary>The Java names of <see cref="Parameters"/>. Only generic calls and messages use them. Empty without a contract.</summary>
     public IReadOnlyList<string> ParameterNames { get; internal init; } = [];
 
@@ -202,6 +205,20 @@ public sealed class ServiceCatalogue
             problems.Add($"{place} is a broadcast, so it must not return anything");
         }
 
+        var competeSpan = method.GetCustomAttribute<KeplerCompeteAttribute>()?.Span;
+        if (competeSpan is not null && (forkJoin is not null || isBroadcast))
+        {
+            problems.Add($"{place} cannot compete and be a fork/join or a broadcast");
+        }
+        else if (competeSpan is not null && (isOneWay || !method.IsDefined(typeof(KeplerIdempotentAttribute))))
+        {
+            problems.Add($"{place} runs on several instances, so it must be idempotent, and it cannot be one-way");
+        }
+        else if (competeSpan < 1)
+        {
+            problems.Add($"{place} must compete on one instance at least");
+        }
+
         var expected = method.GetCustomAttribute<KeplerExpectedAttribute>()?.Failures;
         if (expected is { Count: 0 } || expected?.Any(failure => !typeof(Exception).IsAssignableFrom(failure)) == true)
         {
@@ -215,6 +232,7 @@ public sealed class ServiceCatalogue
                 IsOneWay = isOneWay,
                 ForkJoin = forkJoin,
                 IsBroadcast = isBroadcast,
+                CompeteSpan = competeSpan,
                 ParameterNames = names,
                 AcceptsGenericCalls = method.GetCustomAttribute<KeplerGenericAttribute>()?.IsOpen,
                 ExpectedFailures = expected ?? [],

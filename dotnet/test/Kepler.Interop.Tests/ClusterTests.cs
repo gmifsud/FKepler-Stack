@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Kepler.Calls;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -63,6 +64,33 @@ public sealed class ClusterTests(Oracle oracle)
         Assert.Equal(["news", "two", "more"], three.Get<ClusterService.Memory>().Texts);
     }
 
+    /// <summary>S9c-1 with real processes.</summary>
+    [Theory, Parity("KP-INV-08")]
+    [InlineData("one")]
+    [InlineData("two")]
+    public async Task No_call_waits_for_a_node_that_is_late(string late)
+    {
+        await using var one = await oracle.ServerAsync(_root, [(Sid, "one")], "cluster");
+        await using var two = await ServeAsync("two", "");
+        await using var three = await ServeAsync("three", "");
+        await using var client = await ClientAsync("");
+        var cluster = client.Get<ICluster>();
+        foreach (var sid in (string[])["one", "two", "three"])
+        {
+            using var context = new CallContext { Instance = sid }.Use();
+            Assert.Equal(sid, await cluster.AskAsync("x"));
+        }
+
+        var started = Stopwatch.StartNew();
+        for (var i = 0; i < 15; i++)
+        {
+            Assert.NotEqual(late, await cluster.AskAsync(late));
+        }
+
+        // Alone, two of three calls would do without the late one, and five would take 4 s each
+        Assert.InRange(started.ElapsedMilliseconds, 0, 3900);
+    }
+
     private Task<Node> ServeAsync(string sid, string tag) => Node.StartAsync(
         oracle,
         _root,
@@ -80,5 +108,6 @@ public sealed class ClusterTests(Oracle oracle)
         kepler => kepler.AddClient<ICluster>(),
         (Tags, tags),
         ("com.kepler.invoker.forkjoin.impl.forkjoininvoker.actived", "true"),
-        ("com.kepler.invoker.impl.broadcastinvoker.actived", "true"));
+        ("com.kepler.invoker.impl.broadcastinvoker.actived", "true"),
+        ("com.kepler.invoker.impl.competeinvoker.actived", "true"));
 }

@@ -87,6 +87,18 @@ public sealed class KeplerForkJoinAttribute : Attribute
 public sealed class KeplerBroadcastAttribute : Attribute;
 
 /// <summary>
+/// Sends a call to several instances at once, and takes the first answer: a result, or an exception that the operation declares. It
+/// multiplies the load by <see cref="Span"/>, also when nothing is slow. Needs <c>com.kepler.invoker.impl.competeinvoker.actived</c>,
+/// and is an ordinary call otherwise. Several instances run it, so it needs a <see cref="KeplerIdempotentAttribute"/>, too.
+/// </summary>
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class KeplerCompeteAttribute : Attribute
+{
+    /// <summary>How many different instances, if there are so many. <c>com.kepler.invoker.impl.competeinvoker.span</c> goes first.</summary>
+    public required int Span { get; init; }
+}
+
+/// <summary>
 /// Lets callers without the contract call the operation. They can find it by the names of its parameters, so to rename one
 /// breaks them.
 /// </summary>

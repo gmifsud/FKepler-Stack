@@ -12,7 +12,7 @@ tags: [kepler, dotnet-port, plan]
 
 # Plan: S9 fork/join, broadcast, compete and compensation
 
-**Status:** [signed off](#sign-off) on 2026-12-25, with D18 to D21 as recommended. S9a and S9b are built.
+**Status:** [signed off](#sign-off) on 2026-12-25, with D18 to D21 as recommended. All three slices are built.
 
 This refines the outline slice S9 of the [PRD](spec.md#build-plan). It covers the last five open rows of the [parity matrix](parity-matrix.md) that belong to a slice: INV-06, INV-07, INV-08, TXN-01 and TXN-02.
 
@@ -245,6 +245,17 @@ Task<Price> QuoteAsync(string article, CancellationToken cancellationToken = def
 | S9c-2 | A failure never beats a result that still comes. If all fail, the call does | Property test over all orders |
 | S9c-3 | Two branches never go to the same instance | Property test |
 | S9c-4 | Losing opens no breaker, and leaves no waiting call behind | Unit |
+
+**What differs from the plan**
+
+- **A branch owns every instance it has tried, until the call ends,** by address. Otherwise a repeated attempt could go where another branch already is, and a provider that is listed twice after a crash would compete with itself.
+- **A branch that finds everything taken gives up, unless it is the last one.** The last does what an ordinary call would: it waits for an instance, and may go wherever those that gave up have been. The review found that otherwise the loss of all connections ended the call at once, while an ordinary one survives it. No branch goes to instances with a tag that suits less because the better ones are taken.
+- **There are never more branches than suitable instances,** so there are no branches that must fail, and none that show up as failures in the metrics.
+- **If all fail, the caller gets the first failure that does not promise that nothing has run.** Such a promise speaks for one instance only. If all promise it, it holds. `UNAVAILABLE` then goes first, whatever the order was, so a fallback can answer, as with a broadcast.
+- **Losing is no failure even at the last moment.** A cancellation within 50 ms of the deadline looks like a timeout to the breaker, so losers are left out before it judges.
+- **With `roundrobin`, only the first branch uses a turn.** If each did, one of three instances would get every call, and another a third of them.
+- **An instance that always hangs is never suspended by these calls,** because they always end before its time is over. The README says so.
+- **`Span` cannot be [pushed](plan-s6.md#s6b-push),** as with the tags of fork/join.
 
 ## Formal skeleton
 

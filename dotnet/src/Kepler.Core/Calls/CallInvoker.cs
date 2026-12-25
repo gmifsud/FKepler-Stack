@@ -17,6 +17,15 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
     /// <summary>Java, too, tries an instance again after the delay for connections.</summary>
     private readonly Backoff _suspensions = new(connections.Reconnect.Longest, 12 * connections.Reconnect.Longest);
 
+    /// <summary>How many instances a call could get to now.</summary>
+    internal int CountFor(Invocation invocation, CallRules rules)
+    {
+        var service = invocation.Operation.Service;
+        var hasNoLimit = rules.Policy.FailureLimit == int.MaxValue;
+        return Router.Count(table.Active(service) ?? [], candidate => candidate.Instance, rules.Policy.TagOf(invocation.Context), rules.Balancer,
+            hasNoLimit ? null : candidate => candidate.Breakers.TryGetValue(service, out var breaker) && breaker.IsOpen);
+    }
+
     internal override Task<object?> InvokeAsync(Invocation invocation, CallRules rules, CancellationToken cancellationToken) =>
         telemetry.ObservesCalls ? ObserveAsync(invocation, rules, cancellationToken) : RunAsync(invocation, rules, null, cancellationToken);
 
@@ -51,21 +60,38 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
             Candidate? chosen;
             Breaker? breaker;
             Breaker.Pass? pass;
+            bool isTaken;
             do
             {
                 chosen = Choose() ?? Choose(evenTried: true);
+                if (chosen is not null && rules.Branch is { Claims: { } claims } branch && !claims.TryTake(chosen.Instance.Id, branch))
+                {
+                    // Another branch was faster. This one sees that when it chooses again
+                    (breaker, pass) = (null, null);
+                    isTaken = true;
+                    continue;
+                }
+
+                isTaken = false;
                 breaker = chosen is null ? null : BreakerOf(chosen);
                 pass = breaker?.TryEnter();
             }
             // Another call was faster, and tries the instance now. If it must be this one, it is tried twice
-            while (breaker is not null && pass is null && rules.Branch?.Target is null);
+            while (isTaken || (breaker is not null && pass is null && rules.Branch?.Target is null));
 
             KeplerException? failure = null;
             // Another instance can be tried at once, unless the provider is overloaded: its peers will not be better off
             Task? pause = null;
             if (chosen is null)
             {
-                pause = policy.FailureLimit == int.MaxValue ? changed : Task.WhenAny(changed, Task.Delay(policy.RetryInterval, connections.Time, cancellationToken));
+                // The others are asking already whom there is to ask
+                if (rules.Branch is { Claims: { } claims } branch && claims.TryGiveUp(branch))
+                {
+                    throw mayHaveRun ?? last ?? GiveUp();
+                }
+
+                // What another part gives up is no change of the table
+                pause = policy.FailureLimit == int.MaxValue && rules.Branch?.Claims is null ? changed : Task.WhenAny(changed, Task.Delay(policy.RetryInterval, connections.Time, cancellationToken));
             }
             else
             {
@@ -73,7 +99,7 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
                 try
                 {
                     // Without a breaker, a call must cost no more than it did before there were any
-                    var attempt = trial is null ? ExchangeAsync(chosen.Link, invocation, Prepare(chosen, last), null, cancellationToken) : TryAsync(chosen, trial);
+                    var attempt = trial is null ? ExchangeAsync(chosen.Link, invocation, Prepare(chosen, last), null, cancellationToken) : TryAsync(chosen, trial, given);
                     return await (rules.Branch?.FollowAsync(attempt) ?? attempt).ConfigureAwait(false);
                 }
                 catch (KeplerException again) when (!again.IsFinal && (again.Code.ProvesNothingRan() || (mayRunAgain && again.Code.LeavesItOpen())))
@@ -130,13 +156,15 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
                     ? null
                     : candidate => (!evenTried && tried.Contains(candidate.Instance.Id)) || BreakerOf(candidate) is { IsOpen: true };
                 return pinned is null
-                    ? Router.Choose(candidates, candidate => candidate.Instance, tag, rules.Balancer, leavesOut, isRepeated: tried.Count > 0, needsTag: rules.Branch is { NeedsTag: true })
+                    // Of the parts of a call, one uses a turn, or their number would decide who gets the calls
+                    ? Router.Choose(candidates, candidate => candidate.Instance, tag, rules.Balancer, leavesOut, isRepeated: tried.Count > 0 || rules.Branch?.HasRivals == true, needsTag: rules.Branch is { NeedsTag: true },
+                        isTaken: rules.Branch?.TakenByRivals)
                     : candidates.FirstOrDefault(candidate => candidate.Instance.Id.Sid == pinned && leavesOut?.Invoke(candidate) != true);
             }
         }
 
         // Ends the trial whatever happens, also if the call cannot even be prepared
-        async Task<object?> TryAsync(Candidate chosen, Trial trial)
+        async Task<object?> TryAsync(Candidate chosen, Trial trial, CancellationToken given)
         {
             try
             {
@@ -144,7 +172,13 @@ public sealed class CallInvoker(InstanceTable table, IPayloadCodec codec, Connec
             }
             catch (Exception failure)
             {
-                trial.Judge(failure);
+                // Another part was faster. That can be at the very end of the time, and says nothing about this instance
+                var hasLost = rules.Branch?.Claims is not null && given.IsCancellationRequested && failure is OperationCanceledException;
+                if (!hasLost)
+                {
+                    trial.Judge(failure);
+                }
+
                 throw;
             }
             finally

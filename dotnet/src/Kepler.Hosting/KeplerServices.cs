@@ -98,9 +98,11 @@ public static class KeplerServices
             rules,
             telemetry);
         var time = provider.GetRequiredService<TimeProvider>();
+        // Below the local short cut: a node that has the service itself answers alone
+        var competing = new CompetingInvoker(remote, rules, time);
         RuledInvoker nearest = settings.Get(KeplerKeys.LocalCalls)
-            ? new LocalInvoker(remote, provider.GetRequiredService<ServiceExports>(), rules, provider.GetRequiredService<Admission>(), provider.GetRequiredService<IServerObserver>(), time, telemetry)
-            : remote;
+            ? new LocalInvoker(competing, provider.GetRequiredService<ServiceExports>(), rules, provider.GetRequiredService<Admission>(), provider.GetRequiredService<IServerObserver>(), time, telemetry)
+            : competing;
         var branching = new BranchingInvoker(nearest, provider.GetRequiredService<InstanceTable>(), provider.GetRequiredService<ForkJoinStrategies>(), rules, time, telemetry);
         var guarded = new GuardedInvoker(branching, provider.GetRequiredService<Fallbacks>().Services, rules, time, telemetry);
         return provider.GetRequiredService<Validations>().For(ValidatedCalls.Made) is { } validation ? new ValidatingInvoker(guarded, validation, time, telemetry) : guarded;

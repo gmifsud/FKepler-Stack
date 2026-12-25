@@ -39,6 +39,8 @@ public sealed class ClusterNodeTests : IAsyncDisposable
         public Task<IReadOnlyList<string>> SeenAsync(string text) => Task.FromResult<IReadOnlyList<string>>(["local"]);
 
         public Task TellAsync(string text) => Task.CompletedTask;
+
+        public Task<string> AskAsync(string text) => Task.FromResult("local");
     }
 
     public async ValueTask DisposeAsync()
@@ -69,6 +71,34 @@ public sealed class ClusterNodeTests : IAsyncDisposable
 
         Assert.Equal(["a", "all"], node.GetRequiredService<ClusterService.Memory>().Texts);
         Assert.Equal(["b", "all"], other.GetRequiredService<ClusterService.Memory>().Texts);
+    }
+
+    /// <summary>It answers alone, and does not compete with itself.</summary>
+    [Theory, Parity("KP-INV-08")]
+    [InlineData("true")]
+    [InlineData("false")]
+    public async Task A_node_that_provides_the_service_itself_competes_only_over_the_network(string local)
+    {
+        await StartAsync("other", "", Both);
+        var node = await StartAsync("own", "", Both, (KeplerKeys.LocalCalls.Name, local), (KeplerKeys.CompeteEnabled.Name, "true"));
+        await UntilAsync(() => node.GetRequiredService<InstanceTable>().Known is [(_, 2, 2)]);
+
+        var started = Stopwatch.StartNew();
+        // It is late itself
+        Assert.Equal(local == "true" ? "own" : "other", await node.GetRequiredService<ICluster>().AskAsync("own"));
+
+        Assert.Equal(local == "true", started.Elapsed > TimeSpan.FromSeconds(3.9));
+
+        // One that has the short cut, but not the service
+        var client = await StartAsync("client", "", kepler => kepler.AddClient<ICluster>(), (KeplerKeys.LocalCalls.Name, local), (KeplerKeys.CompeteEnabled.Name, "true"));
+        await UntilAsync(() => client.GetRequiredService<InstanceTable>().Known is [(_, 2, 2)]);
+        started.Restart();
+        for (var i = 0; i < 8; i++)
+        {
+            Assert.Equal("other", await client.GetRequiredService<ICluster>().AskAsync("own"));
+        }
+
+        Assert.InRange(started.Elapsed.TotalSeconds, 0, 3.9);
     }
 
     /// <summary>S9a-5 within one node: a branch that never leaves it has run as well.</summary>
