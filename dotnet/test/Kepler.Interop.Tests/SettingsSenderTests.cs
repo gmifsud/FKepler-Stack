@@ -52,7 +52,9 @@ public sealed class SettingsSenderTests(Oracle oracle)
         ];
 
         // Three want the impossible. They must neither take the others with them nor keep each other from hearing the answer
-        var results = await Task.WhenAll([.. all.Select(change => PushAsync(change)), .. Enumerable.Range(0, 3).Select(_ => PushAsync(("com.kepler.unknown", "1")))]);
+        // They take turns, which needs 4 s, but over 13 s on a busy machine. This is not about how long it takes
+        var enough = TimeSpan.FromMinutes(1);
+        var results = await Task.WhenAll([.. all.Select(change => PushAsync(isOpen: false, enough, change)), .. Enumerable.Range(0, 3).Select(_ => PushAsync(isOpen: false, enough, ("com.kepler.unknown", "1")))]);
 
         Assert.Equal([.. all.Select(_ => PushResult.Applied), PushResult.Refused, PushResult.Refused, PushResult.Refused], results);
         var shown = node.Get<CurrentSettings>().Now.Shown();
