@@ -6,5 +6,7 @@
     <ProjectReference Include="../../src/Kepler.Hessian/Kepler.Hessian.csproj" />
     <ProjectReference Include="../../src/Kepler.Hosting/Kepler.Hosting.csproj" />
     <ProjectReference Include="../../src/Kepler.ZooKeeper/Kepler.ZooKeeper.csproj" />
+    <!-- Not used from code. The tests start it as a process of its own, and kill it -->
+    <ProjectReference Include="../Kepler.CrashingNode/Kepler.CrashingNode.csproj" />
   </ItemGroup>
 </Project>

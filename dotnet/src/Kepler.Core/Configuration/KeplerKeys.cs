@@ -217,6 +217,21 @@ public static class KeplerKeys
     /// <summary>The same as <see cref="ForkJoinEnabled"/>, for a <see cref="KeplerBroadcastAttribute"/>.</summary>
     public static SettingKey<bool> BroadcastEnabled { get; } = SettingKey.Flag("com.kepler.invoker.impl.broadcastinvoker.actived", false);
 
+    /// <summary>Whether steps with a compensation can run. They fail otherwise. In Java as well, but there the record stays for ever.</summary>
+    public static SettingKey<bool> CompensationEnabled { get; } = SettingKey.Flag("com.kepler.transaction.impl.defaulttransaction.actived", false);
+
+    /// <summary>Milliseconds before a step is undone, at least. Doubles for each further attempt, up to a minute.</summary>
+    public static SettingKey<int> CompensationInterval { get; } = SettingKey.Whole("com.kepler.transaction.impl.defaulttransaction.delay_interval", 500);
+
+    /// <summary>The most attempts to undo a step, until the node starts again.</summary>
+    public static SettingKey<int> CompensationAttempts { get; } = SettingKey.Whole("com.kepler.transaction.impl.defaulttransaction.delay_times", int.MaxValue);
+
+    /// <summary>The most attempts at once.</summary>
+    public static SettingKey<int> CompensationSlots { get; } = SettingKey.Whole("com.kepler.transaction.impl.defaulttransaction.thread", 1);
+
+    /// <summary>The directory of the records. There is no default: Java's is the working directory, which a container loses.</summary>
+    public static SettingKey<string> CompensationDirectory { get; } = SettingKey.Text("com.kepler.transaction.impl.filepersistent.dir", "");
+
     /// <summary>Whether operations accept calls without a contract, if they have a <see cref="KeplerGenericAttribute"/>.</summary>
     public static SettingKey<bool> GenericEnabled { get; } = SettingKey.Flag("com.kepler.generic.reflect.analyse.impl.defaultanalyser.enabled", true);
 
@@ -255,6 +270,7 @@ public static class KeplerKeys
         Binding, Port, PortRange, PortIsFixed, MaxConnections,
         RejectEnabled, RejectRule, RejectService, RejectAddress,
         ForkJoinEnabled, ForkTags, BroadcastEnabled,
+        CompensationEnabled, CompensationInterval, CompensationAttempts, CompensationSlots, CompensationDirectory,
         QueueEnabled, QueueRunning, QueueWaiting,
         GenericEnabled, GenericAutomatic, GenericDateFormat,
         AccessTokenEnabled, AccessTokenHeader, AccessToken, ConnectTokenEnabled, Trace,

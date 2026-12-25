@@ -9,6 +9,7 @@
     <ProjectReference Include="../Kepler.Sockets/Kepler.Sockets.csproj" />
     <ProjectReference Include="../Kepler.ZooKeeper/Kepler.ZooKeeper.csproj" />
     <InternalsVisibleTo Include="Kepler.Core.Tests" />
+    <InternalsVisibleTo Include="Kepler.CrashingNode" />
     <InternalsVisibleTo Include="Kepler.Interop.Tests" />
   </ItemGroup>
 </Project>

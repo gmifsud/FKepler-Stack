@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Kepler.Calls;
+using Kepler.Compensation;
 using Kepler.Messages;
 using Kepler.Routing;
 using Kepler.Serving;
@@ -32,6 +33,8 @@ public sealed class NodeTelemetry(Meter meter) : IDisposable
     private readonly Counter<long> _fallbacks = meter.CreateCounter<long>("kepler.client.fallbacks", "{call}", "Calls that went to a local implementation");
     private readonly Counter<long> _lost = meter.CreateCounter<long>("kepler.server.lost", "{request}", "Requests that could not be answered, because they do not say which call they belong to");
     private readonly Counter<long> _abandoned = meter.CreateCounter<long>("kepler.server.abandoned", "{request}", "Requests that were cancelled because the node had to stop");
+
+    private readonly Counter<long> _compensations = meter.CreateCounter<long>("kepler.compensation.attempts", "{attempt}", "Attempts to undo a step");
 
     /// <summary>Whether <see cref="CallAsync"/> does anything besides calling.</summary>
     internal bool ObservesCalls => _made.Enabled || Source.HasListeners();
@@ -102,6 +105,17 @@ public sealed class NodeTelemetry(Meter meter) : IDisposable
     internal void Lost() => _lost.Add(1);
 
     internal void Abandoned(int requests) => _abandoned.Add(requests);
+
+    /// <param name="name">Of the handler. Null if the record could not be read.</param>
+    internal void Compensated(string? name, bool hasSucceeded) =>
+        _compensations.Add(1, new("kepler.compensation", name ?? ObservedCall.OtherMethod), new("kepler.outcome", hasSucceeded ? "undone" : "failed"));
+
+    /// <summary>Reports the steps that have begun from now on.</summary>
+    internal void Watch(Compensator compensator)
+    {
+        meter.CreateObservableUpDownCounter("kepler.compensation.open", () => (long)compensator.Open, "{step}", "Steps that are neither done nor undone");
+        meter.CreateObservableGauge("kepler.compensation.oldest_age", () => compensator.OldestAge.TotalSeconds, "s", "How long the oldest of them has been so");
+    }
 
     /// <summary>Reports the state of a client from now on.</summary>
     public void Watch(InstanceTable table)

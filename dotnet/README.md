@@ -118,6 +118,56 @@ kepler.AddFork("by-region", (arguments, tag, index) => [arguments[0], tag])
 Task<int> CountAsync(string customer, string region);
 ```
 
+### Undoing a step that failed
+
+For work in several steps where a later one can fail: record what is needed to undo a step, run it, and undo it if it did not succeed, also after a crash.
+
+```csharp
+public sealed class CancelPayment(IPaymentService payments) : ICompensation<Payment>
+{
+    public Task CompensateAsync(Payment payment, CompensationContext context, CancellationToken cancellationToken) =>
+        payments.CancelAsync(context.Id, cancellationToken);
+}
+
+builder.Services.AddKepler(kepler => kepler.AddClient<IPaymentService>()
+    .AddCompensation<Payment, CancelPayment>("cancel-payment"));   // stands in the files, so it must stay the same
+
+public sealed class Checkout(Undoable<Payment, CancelPayment> step, IPaymentService payments)
+{
+    public Task<Receipt> PayAsync(Payment payment, CancellationToken cancellationToken) =>
+        step.RunAsync(payment, (id, ct) => payments.PayAsync(id, payment, ct), cancellationToken);
+}
+```
+
+- **A step whose success the application has seen is never undone.**
+- **Every step whose success is not noted in its file is undone at least once,** as long as the file is there and the handler can succeed. Any exception counts as "did not succeed", a timeout and a cancellation included. The application gets it at once, and undoing follows in the background.
+
+If the process dies after the note and before the answer, the step stands, although nobody has heard of it. Nobody can promise "exactly once" here: a process can always die between the end of a step and the note of it. **So a handler must cope with three things:**
+
+| It must cope with | Because |
+|---|---|
+| Being run twice | The process can die after the handler has finished, and before the file is gone |
+| A step that never ran | The call may never have reached the provider |
+| **A step that is still running** | After a timeout, the provider may still be working. `delay_interval` makes that less likely, but no more. The provider should remember the `id` as cancelled, and then refuse the step |
+
+| Setting | Effect |
+|---|---|
+| `com.kepler.transaction.impl.defaulttransaction.actived` | Allows such steps. Without it, they fail and name the setting. Files that are still there wait until it is on again |
+| `com.kepler.transaction.impl.filepersistent.dir` | The directory of the files. There is no default, and without it the node does not start. **It must outlast the container** |
+| `com.kepler.transaction.impl.defaulttransaction.delay_interval` | Milliseconds before a step is undone, at least (`500`). It doubles for each further attempt, up to a minute, or stays the same if it is longer. Up to the same again is added at random |
+| `com.kepler.transaction.impl.defaulttransaction.delay_times` | The most attempts for each step until the node starts again. No limit by default |
+| `com.kepler.transaction.impl.defaulttransaction.thread` | The most attempts at once (`1`). A pause takes no place. **A handler that hangs keeps its place,** so give the calls that it makes a timeout |
+
+- **If the file cannot be written, the step does not run,** and the call fails with `UNAVAILABLE`. If the note of a success cannot be written, the call fails with `INTERNAL`, and the step is undone. One case is left: the disk takes the note, reports an error, refuses every correction, and the process dies before the step is undone. The next start then takes it for a success.
+- **The files hold the arguments, the headers and the tag of the call in plain text.** Kepler's tokens are left out, under the header names that this node is set to. A secret of yours in an argument or a header is not. On Linux and macOS only the owner can read them. On Windows they have the rights of the directory.
+- **Arguments are written with System.Text.Json, as the type that is registered.** If they do not come back the same, the step does not run. Four losses go unnoticed: what a derived class adds, what is private or has `[JsonIgnore]`, the type of a value in an `object`, and the comparer of a dictionary or a set.
+- **Each node needs a directory of its own.** A second process with the same one does not start. Some network drives cannot keep it out, and `DOTNET_SYSTEM_IO_DISABLEFILELOCKING` lets it in.
+- **Whoever can write to the directory chooses what this node undoes.** On Linux and macOS, a node does not start if everybody can, and warns if the group can. It does not look at the owner, or at the directories above. So create it yourself, for the user of the node alone.
+- **A file that is damaged, does not fit its type,** or has a name that nobody has registered, stays. The log has an error at each start. Move it away once you have dealt with it. The metrics count it until the next start.
+- **The handler has a scope of its own,** and the headers and the tag that the step was called with, but not its deadline. When the node stops, its token ends. The next start goes on. **A handler that returns has undone the step,** so it must throw if it gives up because of its token.
+- **It costs two `fsync`s before the step and one after it.** Here that is 0.5 ms (median).
+- **A Java node's files cannot be read.** Let it finish them before you replace it. The node warns if there are any.
+
 ### Which instance gets a call
 
 Chance decides, in proportion to the weight that each instance publishes (`com.kepler.host.host.priority`). These settings change that, under Java's names:
@@ -312,6 +362,9 @@ Then add an exporter. Garbage collection, memory and threads come from .NET's `S
 | `kepler.client.fallbacks` | `rpc.method`. The call itself counts as failed with `UNAVAILABLE` in `rpc.client.call.duration`: the service has not answered |
 | `kepler.client.pending_calls` | None |
 | `kepler.client.instances` | `kepler.service`, `kepler.state`: `connected` or `disconnected` |
+| `kepler.compensation.open` | None. Steps that are neither done nor [undone](#undoing-a-step-that-failed) |
+| `kepler.compensation.oldest_age` | None. Seconds since the oldest of them began. **The one to put an alert on** |
+| `kepler.compensation.attempts` | `kepler.compensation`, the name of the handler, and `kepler.outcome`: `undone` or `failed` |
 | `kepler.server.connections`, `.requests`, `.request_bytes`, `.reply_bytes` | None. Results below 4 KiB do not count |
 | `kepler.server.waiting_calls` | `kepler.service`. Calls in the [queue](#limits) of a service, if it has one |
 | `kepler.server.lost`, `.abandoned` | None. Requests that could not be answered, and calls cancelled because the node had to stop |

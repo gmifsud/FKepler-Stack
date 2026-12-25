@@ -11,13 +11,13 @@ internal sealed class IsolatedCancellation : IDisposable
     // Not disposed: it has no timer, and its callbacks may still run
     private readonly CancellationTokenSource _source = new();
     private readonly CancellationTokenRegistration _parent;
-    private readonly IServerObserver _observer;
+    private readonly ICancellationObserver _observer;
     private readonly ITimer? _timer;
 
     /// <param name="observer">Hears of the exceptions instead.</param>
     /// <param name="parent">Cancels this one as well.</param>
     /// <param name="deadline">Cancels it as well.</param>
-    public IsolatedCancellation(IServerObserver observer, CancellationToken parent, Deadline? deadline = null)
+    public IsolatedCancellation(ICancellationObserver observer, CancellationToken parent, Deadline? deadline = null)
     {
         _observer = observer;
         _parent = parent.UnsafeRegister(static self => ((IsolatedCancellation)self!).Cancel(), this);

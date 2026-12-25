@@ -12,7 +12,7 @@ tags: [kepler, dotnet-port, plan]
 
 # Plan: S9 fork/join, broadcast, compete and compensation
 
-**Status:** [signed off](#sign-off) on 2026-12-25, with D18 to D21 as recommended. S9a is built.
+**Status:** [signed off](#sign-off) on 2026-12-25, with D18 to D21 as recommended. S9a and S9b are built.
 
 This refines the outline slice S9 of the [PRD](spec.md#build-plan). It covers the last five open rows of the [parity matrix](parity-matrix.md) that belong to a slice: INV-06, INV-07, INV-08, TXN-01 and TXN-02.
 
@@ -163,7 +163,7 @@ public sealed class Checkout(IPaymentService payments, Undoable<Payment, CancelP
 Between "the provider has finished" and "the note is on the disk" there is always a moment in which the process can die. No protocol on one side closes that gap: it is the two generals' problem. So the promise has two halves:
 
 - **Safety:** a step whose success the application has seen is never undone.
-- **Liveness:** every other step that began is undone at least once, as long as the file is there and the handler can succeed.
+- **Liveness:** every step without a note of its success is undone at least once, as long as the file is there and the handler can succeed.
 
 **What that asks of a handler.** The README will say so in these words:
 
@@ -205,6 +205,21 @@ Between "the provider has finished" and "the note is on the disk" there is alway
 | S9b-5 | A handler that fails for ever has at most one attempt a minute in the end, and holds up no other | Unit, on a manual clock |
 | S9b-6 | A file cannot make the node create a type that nobody registered | Unit, security review |
 | S9b-7 | No secret header is in a file, and nobody else can read it | Unit, on Linux for the rights |
+
+**What differs from the plan**
+
+- **The last pause is one to two minutes,** not up to one. The setting is the least that a pause takes, and as much again is added at random. S9b-5 asks for at most one attempt a minute.
+- **A test cannot show that `fsync` is called.** What a process has written survives `kill -9` without it. I traced the system calls of one step once: write, `fsync`, rename, `fsync` of the directory, the step, the note, `fsync`, deletion, and only then the answer.
+- **If the application has seen a step fail, it is undone, whatever the file says.** The disk can refuse a note and keep it all the same.
+- **What the application saw fail is what counts, so a note that fails must not stay.** It is cut off, and if any part of that fails, `failed` is written behind whatever is there. If the disk refuses that as well, and the process dies before the step is undone, the next start takes it for a success. The reviews found that the first version only cut, and that the second wrote the note again if only the `fsync` after the cut had failed.
+- **The second half of the promise is about the note, not about the application.** If the process dies between the note and the answer, the step stands.
+- **An interval of more than a minute stays as it is,** instead of being cut to a minute.
+- **A handler cannot hold up the shutdown,** neither by what it registers for its cancellation nor by hanging. A disk that hangs cannot do so for ever: the attempts and the store each wait 5 s at most when the container is disposed, and the lock then ends with the process.
+- **The log gets no text of an exception about a file's content,** only its type. The text can quote arguments.
+- **The owner of the directory is not checked,** and links are followed. Whoever can write there chooses what the node undoes. .NET has no call for the owner, and the README asks for a directory that belongs to the node alone.
+- **Files are written on threads of the pool.** A slow disk with many steps at once keeps those threads from other calls. Not measured.
+- **A handler can be registered under one name only.** `Undoable<TArguments, TCompensation>` could not tell two apart.
+- **`delay_max` of Java is not used.** It limits how many steps may wait to be undone, without a limit by default. Java forgets the others until the next start. Here, a step that waits costs an identifier and a timer, and its data stays on the disk.
 
 ## S9c: The fastest
 

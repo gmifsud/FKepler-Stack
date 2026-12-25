@@ -10,6 +10,7 @@
     <Project Path="src/Kepler.ZooKeeper/Kepler.ZooKeeper.csproj" />
   </Folder>
   <Folder Name="/test/">
+    <Project Path="test/Kepler.CrashingNode/Kepler.CrashingNode.csproj" />
     <Project Path="test/Kepler.Contract.Tests/Kepler.Contract.Tests.csproj" />
     <Project Path="test/Kepler.Core.Tests/Kepler.Core.Tests.csproj" />
     <Project Path="test/Kepler.Interop.Tests/Kepler.Interop.Tests.csproj" />

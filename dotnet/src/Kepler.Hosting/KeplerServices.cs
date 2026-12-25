@@ -2,6 +2,7 @@ using System.Collections.Frozen;
 using System.Diagnostics.Metrics;
 using System.Net;
 using Kepler.Calls;
+using Kepler.Compensation;
 using Kepler.Configuration;
 using Kepler.Contracts;
 using Kepler.Hessian;
@@ -209,6 +210,33 @@ public sealed class KeplerBuilder
     public KeplerBuilder AddJoin(string name, Func<object, object, object?> combine)
     {
         Services.AddSingleton(new JoinStrategy(name, combine));
+        return this;
+    }
+
+    /// <summary>
+    /// Registers what undoes a step that did not succeed. The application runs such steps with <see cref="Undoable{TArguments, TCompensation}"/>.
+    /// Needs <c>com.kepler.transaction.impl.defaulttransaction.actived</c>, and a directory in <c>com.kepler.transaction.impl.filepersistent.dir</c>.
+    /// </summary>
+    /// <typeparam name="TArguments">What the step works on. System.Text.Json must be able to write it and to read it again.</typeparam>
+    /// <typeparam name="TCompensation">Registered as a scoped service, unless the application has registered it.</typeparam>
+    /// <param name="name">Stands in the files, so it must stay the same as long as there are any.</param>
+    public KeplerBuilder AddCompensation<TArguments, TCompensation>(string name)
+        where TArguments : notnull
+        where TCompensation : class, ICompensation<TArguments>
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (Services.Any(service => service.ServiceType == typeof(Undoable<TArguments, TCompensation>)))
+        {
+            throw new InvalidOperationException($"{typeof(TCompensation).Name} has a name already, so a step could not tell which one it means");
+        }
+
+        Services.TryAddScoped<TCompensation>();
+        Services.AddSingleton(provider => CompensationNode.HandlerOf<TArguments, TCompensation>(name, provider.GetRequiredService<IServiceScopeFactory>()));
+        Services.AddSingleton(provider => new Undoable<TArguments, TCompensation>(provider.GetRequiredService<Compensator>(), name));
+        Services.TryAddSingleton<ICompensationObserver, CompensationLog>();
+        Services.TryAddSingleton<ICompensationStore, FileCompensationStore>();
+        Services.TryAddSingleton(CompensationNode.CreateCompensator);
+        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, CompensationNode>());
         return this;
     }
 

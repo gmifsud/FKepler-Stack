@@ -25,6 +25,18 @@ public sealed class ManualTime : TimeProvider
         }
     }
 
+    /// <summary>When the first of them is due. Null if none waits.</summary>
+    public TimeSpan? Next
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _timers.Min(timer => timer.Due) is { } due ? TimeSpan.FromTicks(due - GetTimestamp()) : null;
+            }
+        }
+    }
+
     public override long GetTimestamp() => Volatile.Read(ref _now);
 
     public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddTicks(GetTimestamp());

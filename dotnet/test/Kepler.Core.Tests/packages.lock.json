@@ -132,6 +132,12 @@
       "kepler.core": {
         "type": "Project"
       },
+      "kepler.crashingnode": {
+        "type": "Project",
+        "dependencies": {
+          "Kepler.Hosting": "[1.0.0, )"
+        }
+      },
       "kepler.hessian": {
         "type": "Project",
         "dependencies": {
