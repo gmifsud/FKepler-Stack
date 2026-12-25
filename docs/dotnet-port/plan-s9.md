@@ -57,7 +57,7 @@ By the code, compete would also take the first instance to *finish*, even if it 
 | Imported, but not switched on | The call fails, and its file stays for ever. Nobody reads it |
 | Switched on, the call fails | Undone after 0.5 s. If that fails: again after 0.6, 0.7, 0.8 s and so on, up to 1.5 s, without an end |
 | Killed during the call | Undone after the restart |
-| **Its file survives a successful call** (killed in between, or the deletion failed) | **Undone after the restart,** although the caller has seen the success |
+| **Its file survives a successful call.** I put a copy back. By the code, this happens if the deletion fails, which nobody checks, or if the process dies just before it | **Undone after the restart.** After a failed deletion, the caller has seen the success |
 | **The record cannot be written:** no directory, or an argument that is not `Serializable` | The call does not run, **and is undone all the same** |
 | **A second node starts in the same directory,** which by default is the working directory | **It undoes a call that is still running in the first one.** That call then succeeds |
 | `delay_times=2`, and undoing keeps failing | Two attempts, then silence. The file stays, so each restart makes two more |
