@@ -21,9 +21,9 @@ public sealed class BreakerTests(Oracle oracle)
     [Fact, Parity("KP-RES-09")]
     public async Task A_provider_that_hangs_gets_only_trials_until_it_goes_on()
     {
-        var starting = new[] { oracle.ProviderAsync(_root, (Sid, "one")), oracle.ProviderAsync(_root, (Sid, "two")) };
-        await using var first = await starting[0];
-        await using var second = await starting[1];
+        // Not at once: of two Java nodes that create the same path together, one can fail to start
+        await using var first = await oracle.ProviderAsync(_root, (Sid, "one"));
+        await using var second = await oracle.ProviderAsync(_root, (Sid, "two"));
         var watch = new Watch();
         await using var node = await Node.StartAsync(
             oracle,

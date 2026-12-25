@@ -243,13 +243,15 @@ public sealed class CallTests : IAsyncDisposable
     public async Task The_deadline_ends_further_attempts_too()
     {
         Provide("h1", (_, _) => Failure(FailureCode.Unavailable));
-        using var scope = new CallContext { Timeout = TimeSpan.FromMilliseconds(RetryTime / 4) }.Use();
+        // The second attempt is at 600 ms and the third would be at 1200, so the time ends in a pause. During an attempt, it would be DeadlineExceeded
+        var shop = Client(("com.kepler.invoker.impl.actualinvoker.interval", "600"), ("com.kepler.invoker.impl.actualinvoker.timeout", "10000"));
+        using var scope = new CallContext { Timeout = TimeSpan.FromMilliseconds(1000) }.Use();
         var started = Stopwatch.StartNew();
 
         // Of what the provider said and that the time is over, the first tells the caller more
-        Assert.Equal(FailureCode.Unavailable, (await Assert.ThrowsAsync<KeplerException>(() => _shop.EchoAsync("x", Cancel))).Code);
+        Assert.Equal(FailureCode.Unavailable, (await Assert.ThrowsAsync<KeplerException>(() => shop.EchoAsync("x", Cancel))).Code);
 
-        Assert.InRange(started.ElapsedMilliseconds, 0, RetryTime * 0.8);
+        Assert.InRange(started.ElapsedMilliseconds, 990, 8000);
     }
 
     [Fact, Parity("KP-RES-06")]
