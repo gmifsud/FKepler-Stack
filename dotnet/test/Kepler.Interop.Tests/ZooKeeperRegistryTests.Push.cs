@@ -194,6 +194,25 @@ public sealed partial class ZooKeeperRegistryTests
         await UntilAsync(async () => await SettingsAsync(operators) is { Count: 2 });
     }
 
+    /// <summary>A sender would send again what somebody has overwritten, so only the node can tell.</summary>
+    [Fact, Parity("KP-CFG-04")]
+    public async Task Senders_do_not_overwrite_each_other()
+    {
+        const int Senders = 20;
+        var log = new WarningLog();
+        await using var registry = new ZooKeeperRegistry(Options(oracle.ZooKeeper), log);
+        var node = new Pushed();
+        registry.Show(Status, node.Settings, node.Take);
+        await ShownAsync();
+        var sender = new SettingsSender(Options(oracle.ZooKeeper));
+
+        var results = await Task.WhenAll(Enumerable.Range(0, Senders).Select(index => sender.PushAsync(Status.Sid, new Dictionary<string, string> { [$"{index}"] = "x" }, cancellationToken: Cancel)));
+
+        Assert.All(results, result => Assert.Equal(PushResult.Applied, result));
+        Assert.Equal(Senders + 1, node.Settings.Count);
+        Assert.DoesNotContain(log.Warnings, warning => warning.Contains("were overwritten", StringComparison.Ordinal));
+    }
+
     [Fact, Parity("KP-CFG-04")]
     public async Task What_is_no_map_of_texts_is_replaced_by_what_is_in_force()
     {

@@ -210,6 +210,16 @@ It reads the node, writes the changes with the version it has read, repeats that
 | S6c-2 | It changes a setting of a live Java node. A Java node never refuses, so the answer is "applied" even for `abc` | Interop |
 | S6c-3 | Ten senders at once with different settings: all ten are applied | Real ZooKeeper |
 
+**What differs from the plan**
+
+- **Whoever sends to a Java node says so with `isOpen: true`.** Anyone can write there, and forge the answer. Otherwise the sender accepts only an entry that nobody but the owner of the credential can write.
+- **An answer counts only in the entry that the push went to.** Anyone can delete an entry below an open parent and put a copy there, with the same rights, which shows what the sender hopes for. The result is then `NotConfirmed`.
+- **The sender marks its push** by the class name of the map, `java.util.LinkedHashMap`, which no node uses for what it shows. Other senders then wait for the answer instead of overwriting the push. Every node can read it.
+- **A Java node can miss a push,** because it begins to watch its entry only after it has created it. If a push stays unanswered for 2 s and `isOpen` is set, the next sender writes it again together with its own.
+- **A refusal takes half a second longer.** What another tool writes over the push without a version looks the same until the node has answered.
+- **A sender that writes again first waits for 0.7 s without a change.** Otherwise two senders whose pushes are refused would keep each other from seeing that. The first attempt is immediate, so ten senders at once do not wait for each other.
+- **It refuses to send secrets.** The node would refuse them as well, but by then everyone could have read them.
+
 ## Formal skeleton
 
 - **A push is a right-biased union of partial maps:** `s ⊕ p`. Partial maps under `⊕` are an idempotent monoid (a band). `(s ⊕ p) ⊕ p = s ⊕ p`, so reading the same push twice is harmless, and watches may fire as often as they like.

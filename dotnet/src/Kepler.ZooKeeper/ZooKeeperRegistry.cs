@@ -767,7 +767,7 @@ public sealed partial class ZooKeeperRegistry : IServiceRegistry, INodeBoard
     private Task Call(Task call) => call.WaitAsync(_stopping.Token);
 
     /// <summary>Whether the same request can succeed later without anyone changing anything.</summary>
-    private static bool IsTransient(Exception failure) => failure
+    internal static bool IsTransient(Exception failure) => failure
         is KeeperException.ConnectionLossException or KeeperException.SessionExpiredException or KeeperException.SessionMovedException or KeeperException.OperationTimeoutException
         or OperationCanceledException
         // Somebody has just deleted a parent that did exist

@@ -8,7 +8,7 @@ public sealed class Settings
 {
     private const string KeplerPrefix = "com.kepler.";
 
-    /// <summary>What Java's <c>String.trim</c> removes. .NET's also removes characters such as U+00A0.</summary>
+    // What Java's String.trim removes. .NET's also removes characters such as U+00A0
     private static readonly char[] JavaBlanks = [.. Enumerable.Range(0, ' ' + 1).Select(code => (char)code)];
 
     private readonly FrozenDictionary<string, string> _values;
@@ -78,6 +78,14 @@ public sealed class Settings
         return shown;
     }
 
+    /// <summary>A name and a value as every node reads them.</summary>
+    public static (string Name, string Value) Plain(string name, string value)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(value);
+        return (name.Trim(JavaBlanks).ToLowerInvariant(), value.Trim(JavaBlanks));
+    }
+
     /// <summary>These settings with those that differ from what is <see cref="Shown"/>.</summary>
     /// <param name="names">Which ones do.</param>
     /// <exception cref="InvalidSettingException">One of them has no effect while the node runs, or not that value.</exception>
@@ -87,7 +95,7 @@ public sealed class Settings
         var changes = new SortedDictionary<string, string>(StringComparer.Ordinal);
         foreach (var (given, untrimmed) in pushed)
         {
-            var (name, value) = (given.Trim(JavaBlanks).ToLowerInvariant(), untrimmed.Trim(JavaBlanks));
+            var (name, value) = Plain(given, untrimmed);
             if (shown.GetValueOrDefault(name) == value)
             {
                 continue;

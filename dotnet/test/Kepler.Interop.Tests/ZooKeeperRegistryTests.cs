@@ -701,12 +701,7 @@ public sealed partial class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegis
         return (await client.Client.getChildrenAsync(OrdersPath)).Children;
     }
 
-    private async Task<RawClient> RawAsync(Client? session = null)
-    {
-        var client = new RawClient(oracle.ZooKeeper, session);
-        await client.Connected.WaitAsync(TimeSpan.FromSeconds(20), Cancel);
-        return client;
-    }
+    private Task<RawClient> RawAsync(Client? session = null) => RawClient.StartAsync(oracle.ZooKeeper, session);
 
     /// <summary>Takes over a session and ends it, which is what the server does to one that it no longer hears from.</summary>
     private async Task ExpireAsync(Client session)
@@ -737,31 +732,5 @@ public sealed partial class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegis
                 Warnings.Enqueue(formatter(state, exception));
             }
         }
-    }
-
-    /// <summary>A peer without a credential, such as a Java node.</summary>
-    private sealed class RawClient : Watcher, IAsyncDisposable
-    {
-        private readonly TaskCompletionSource _connected = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public RawClient(string hosts, Client? session) => Client = session is null
-            ? new Client(hosts, 10_000, this)
-            : new Client(hosts, 10_000, this, session.getSessionId(), session.getSessionPasswd());
-
-        public Client Client { get; }
-
-        public Task Connected => _connected.Task;
-
-        public override Task process(WatchedEvent change)
-        {
-            if (change.getState() == Event.KeeperState.SyncConnected)
-            {
-                _connected.TrySetResult();
-            }
-
-            return Task.CompletedTask;
-        }
-
-        public async ValueTask DisposeAsync() => await Client.closeAsync();
     }
 }

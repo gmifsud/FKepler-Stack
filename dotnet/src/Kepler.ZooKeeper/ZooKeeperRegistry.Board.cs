@@ -10,7 +10,7 @@ namespace Kepler.ZooKeeper;
 public sealed partial class ZooKeeperRegistry
 {
     /// <summary>ZooKeeper ends the connection if a request is larger than a megabyte, and with it everything else that this node does there.</summary>
-    private const int MaxEntry = 512 * 1024;
+    internal const int MaxEntry = 512 * 1024;
 
     // Guarded by the lock
     private IReadOnlyList<BoardEntry> _entries = [];

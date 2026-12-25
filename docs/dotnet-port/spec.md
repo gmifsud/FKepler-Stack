@@ -218,7 +218,7 @@ Data layer first, as you prefer. **Sign-off covers S0 to S7, S8a and S8b.** S9 i
 | **S5c** Protecting the provider. **Done** | [Plan](plan-s7-s5.md#s5c-protecting-the-provider) | A saturated service and a greedy caller cost nobody else a call |
 | **S6a** Status and configuration nodes. **Done** | [Plan](plan-s6.md#s6a-status-and-configuration-nodes) | A Java reader decodes both, and neither has a secret |
 | **S6b** Push. **Done** | [Plan](plan-s6.md#s6b-push) | A bad push changes nothing |
-| S6c Sender | [Plan](plan-s6.md#s6c-sender-if-you-have-none) | It says whether a push was applied or refused |
+| **S6c** Sender. **Done** | [Plan](plan-s6.md#s6c-sender-if-you-have-none) | It says whether a push was applied or refused |
 | **S7** Observability. **Done** | [Plan](plan-s7-s5.md#s7-observability). Came before S5 | One trace spans Java, .NET and Java |
 | **S8a** Generic server. **Done** | [Plan](plan-s8.md#s8a-generic-server) | The generic rows of the table pass for all pairings |
 | **S8b** Validation. **Done** | [Plan](plan-s8.md#s8b-validation) | Invalid arguments never leave a validating caller, and never reach a validating service |

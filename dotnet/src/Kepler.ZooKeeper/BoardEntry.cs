@@ -15,6 +15,11 @@ internal sealed class BoardEntry(string parent, string sid, byte[] content, Func
 
     private volatile bool _isUnfinished = true;
 
+    // A map without the name of a class
+    private static ReadOnlySpan<byte> ShownStart => "Mt\0\0"u8;
+
+    private static ReadOnlySpan<byte> PushStart => "Mt\0\u0017java.util.LinkedHashMap"u8;
+
     // Java always uses its default format here, whatever format its calls use
     private static readonly HessianCodec Codec = new(HessianVersion.Hessian1, Types);
 
@@ -71,6 +76,12 @@ internal sealed class BoardEntry(string parent, string sid, byte[] content, Func
     });
 
     public static byte[] Write(IReadOnlyDictionary<string, string> settings) => Write(settings.ToDictionary());
+
+    /// <summary>The same map under the name of another class, which no node uses for what it shows. All of them read it.</summary>
+    public static byte[] WritePush(IReadOnlyDictionary<string, string> settings) => [.. PushStart, .. Write(settings).AsSpan(ShownStart.Length)];
+
+    /// <summary>Whether the node has not answered yet. Not every sender can be recognised.</summary>
+    public static bool IsPush(ReadOnlySpan<byte> data) => data.StartsWith(PushStart);
 
     /// <exception cref="PayloadException">It is anything else than a map from texts to texts. No object is created then.</exception>
     public static IReadOnlyDictionary<string, string> Read(ReadOnlyMemory<byte> pushed) =>

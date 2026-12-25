@@ -6,7 +6,7 @@ namespace Kepler.ZooKeeper;
 /// <summary>How to reach ZooKeeper, and who may change what this node writes there.</summary>
 public sealed record ZooKeeperOptions
 {
-    private const string DigestScheme = "digest";
+    internal const string DigestScheme = "digest";
 
     private ZooKeeperOptions()
     {

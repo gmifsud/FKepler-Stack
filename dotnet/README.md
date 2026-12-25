@@ -2,7 +2,7 @@
 
 The .NET port of the Kepler RPC stack. It joins a Kepler estate without changes to the Java nodes. The requirements and the plan are in the [PRD](../docs/dotnet-port/spec.md).
 
-**State: slices S7, S5, S8a, S8b, S6a and S6b, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
+**State: slices S7, S5, S8a, S8b and S6, after milestone M1.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
 
 ## Build and test
 
@@ -321,6 +321,24 @@ Whoever has the credential of a node can write to its settings, `/kepler_configs
 - **Write with the version that you have read.** If two write without, the later one wins. The node logs how many it could not read, but not what was in them.
 - **It lasts as long as the process,** also in a new session. What must last longer belongs in the configuration.
 - **With `open_acl` and no credential, a node accepts nothing,** because anyone could switch off its access rules. It puts back what was there within 10 s.
+
+`Kepler.ZooKeeper` has a sender, which needs no node of its own:
+
+```csharp
+var sender = new SettingsSender(ZooKeeperOptions.From(settings)); // zkfactory.host, zkcontext.root and the node's own zkfactory.auth
+var result = await sender.PushAsync(sid, new Dictionary<string, string> { ["com.kepler.ack.impl.ackfuture.timeout"] = "5000" });
+```
+
+| Result | Meaning |
+|---|---|
+| `Applied` | The node shows what you have asked for |
+| `Refused` | The node has kept its settings, all of them. Its log says why |
+| `NotConfirmed` | No answer within the timeout (15 s). The node can still apply it, so look before you send something else. Sending the same again does no harm |
+
+- **It changes one node.** What to do if only some of your nodes accept a push is up to whoever writes the loop.
+- **Java nodes need `isOpen: true`,** because anyone can write their entries, and also forge the answer. They show whatever they are sent, so `Applied` does not mean that it had an effect.
+- **Several senders at once are fine.** Only a node with `open_acl` and no credential, which refuses everything anyway, mostly leaves them with `NotConfirmed`. Other tools should name the version that they have read. Otherwise what they write can pass for the node's answer.
+- **It throws** if there is a secret among the changes, if the credential is not the node's, or if it is no `digest`.
 
 ## Registry
 

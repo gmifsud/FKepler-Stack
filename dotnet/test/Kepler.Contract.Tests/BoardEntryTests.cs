@@ -26,6 +26,17 @@ public class BoardEntryTests
         Assert.Equal(new Dictionary<string, string> { ["a"] = "b" }, BoardEntry.Read("Mt\0\u0011java.util.TreeMapS\0\u0001aS\0\u0001bz"u8.ToArray()));
     }
 
+    [Fact, Parity("KP-CFG-04")]
+    public void A_push_can_be_told_from_what_a_node_shows()
+    {
+        var settings = new Dictionary<string, string> { ["a"] = "é" };
+
+        Assert.Equal("Mt\0\u0017java.util.LinkedHashMapS\0\u0001aS\0\u0001éz"u8.ToArray(), BoardEntry.WritePush(settings));
+        Assert.Equal(settings, BoardEntry.Read(BoardEntry.WritePush(settings)));
+        Assert.True(BoardEntry.IsPush(BoardEntry.WritePush(settings)));
+        Assert.All([BoardEntry.Write(settings), [], "Mt\0\u0011java.util.TreeMapz"u8.ToArray()], shown => Assert.False(BoardEntry.IsPush(shown)));
+    }
+
     [Theory, Parity("KP-CFG-04")]
     [InlineData("")]
     [InlineData("N")]
