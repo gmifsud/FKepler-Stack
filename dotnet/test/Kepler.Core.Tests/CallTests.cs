@@ -242,16 +242,23 @@ public sealed class CallTests : IAsyncDisposable
     [Fact, Parity("KP-RES-07")]
     public async Task The_deadline_ends_further_attempts_too()
     {
-        Provide("h1", (_, _) => Failure(FailureCode.Unavailable));
-        // The second attempt is at 600 ms and the third would be at 1200, so the time ends in a pause. During an attempt, it would be DeadlineExceeded
-        var shop = Client(("com.kepler.invoker.impl.actualinvoker.interval", "600"), ("com.kepler.invoker.impl.actualinvoker.timeout", "10000"));
+        var provider = Provide("h1", (_, _) => Failure(FailureCode.Unavailable));
+        var time = new ManualTime();
+        var shop = Client(time, ("com.kepler.invoker.impl.actualinvoker.interval", "600"), ("com.kepler.invoker.impl.actualinvoker.timeout", "10000"));
         using var scope = new CallContext { Timeout = TimeSpan.FromMilliseconds(1000) }.Use();
-        var started = Stopwatch.StartNew();
+        var call = shop.EchoAsync("x", Cancel);
+
+        // In a pause, three timers wait: for the deadline, for the pause and for the time of all attempts. During an attempt, the end would be DeadlineExceeded
+        await UntilAsync(() => (provider.Requests.Count, time.Waiting) == (1, 3));
+        time.Advance(TimeSpan.FromMilliseconds(600));
+        await UntilAsync(() => (provider.Requests.Count, time.Waiting) == (2, 3));
+        time.Advance(TimeSpan.FromMilliseconds(399));
+        Assert.False(call.IsCompleted);
+        time.Advance(TimeSpan.FromMilliseconds(1));
 
         // Of what the provider said and that the time is over, the first tells the caller more
-        Assert.Equal(FailureCode.Unavailable, (await Assert.ThrowsAsync<KeplerException>(() => shop.EchoAsync("x", Cancel))).Code);
-
-        Assert.InRange(started.ElapsedMilliseconds, 990, 8000);
+        Assert.Equal(FailureCode.Unavailable, (await Assert.ThrowsAsync<KeplerException>(() => call.WaitAsync(TimeSpan.FromSeconds(10), Cancel))).Code);
+        Assert.Equal(2, provider.Requests.Count);
     }
 
     [Fact, Parity("KP-RES-06")]
