@@ -232,7 +232,7 @@ All accepted as recommended on 2026-12-23.
 
 | # | Question | Recommendation | Alternative |
 |---|---|---|---|
-| **D4** | Kepler-Admin feeds (OBS-04): build now? | **No, leave the row open.** This repository has only the client side, so nothing could prove that a feed is accepted, and S7's metrics cover the content | Build them against a fake Java receiver. Needs Java's admin classes mapped by hand. Worth it only if you run Kepler-Admin |
+| **D4** | Kepler-Admin feeds (OBS-04): build now? | **No, leave the row open** (dropped by the user on 2026-12-26). This repository has only the client side, so nothing could prove that a feed is accepted, and S7's metrics cover the content | Build them against a fake Java receiver. Needs Java's admin classes mapped by hand. Worth it only if you run Kepler-Admin |
 | **D7** | Telemetry through .NET's own types instead of an `ICallObserver` port? | **Yes.** Same decoupling, one layer less. Changes the PRD's port table | The port as planned, with one implementation |
 | **D8** | Add the limit per caller, which Java does not have? | **Yes.** It removes two known limits of M1 | Raise the share per connection only. Several connections still defeat it |
 | **D9** | Send time budgets by default? | **Yes,** with a setting to turn them off. Only .NET providers act on them, and the caller has given up by then | Off by default. Safest, but most nodes then never get it |

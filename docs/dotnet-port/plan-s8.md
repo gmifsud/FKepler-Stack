@@ -12,7 +12,7 @@ tags: [kepler, dotnet-port, plan]
 
 # Plan: S8 generic server, validation, JSON
 
-**Status:** S8a and S8b signed off by the user on 2026-12-24, with the [decisions](#decisions) as recommended. Both are built. S8c (JSON) is not built, unless a node turns out to use it. What differs from the plan is noted there.
+**Status:** S8a and S8b signed off by the user on 2026-12-24, with the [decisions](#decisions) as recommended. Both are built. S8c (JSON) was not built, and was dropped on 2026-12-26. What differs from the plan is noted there.
 
 This refines the outline slice S8 of the [PRD](spec.md#build-plan). It covers three rows of the [parity matrix](parity-matrix.md). S6 and S9 stay as they are.
 
@@ -251,5 +251,5 @@ Failures before the operation is looked up, such as a missing credential, stay `
 | Item | State |
 |---|---|
 | S8a, S8b | Signed off, 2026-12-24 |
-| S8c | Not built (D10) |
+| S8c | Not built (D10). Dropped by the user, 2026-12-26 |
 | D10 to D13 | Accepted as recommended, 2026-12-24 |

@@ -51,7 +51,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-WIRE-01 | Length-prefixed frames | 4 bytes by default (`connection/codec/CodecHeader.java:20`) | Yes | **Keep**, 4 bytes only | S3 |
 | KP-WIRE-02 | Hessian 1 | Default serial (`serial/SerialID.java:13-20`, `serial/hessian/Hessian1Serial.java:29-35`) | Yes | **Keep** | S1 |
 | KP-WIRE-03 | Hessian 2 | By name (`serial/hessian/Hessian2Serial.java:22-24`) | No | **Keep** | S1 |
-| KP-WIRE-04 | JSON | List and set results fail in Java clients *M* (`protocol/impl/JacksonInner.java:71-75`) | No | **Fix:** read both spellings, write the one Java can read. Lists of beans or `Long` stay unreadable for Java clients *M*, so fail them clearly | — |
+| KP-WIRE-04 | JSON | List and set results fail in Java clients *M* (`protocol/impl/JacksonInner.java:71-75`) | No | **Drop:** no node is known to use it, and every Java node reads Hessian. A Java caller set to `jackson` gets no reply from a .NET provider, whose log says `There is no payload format 2`. The [design](plan-s8.md#s8c-json-only-if-needed) is kept | — |
 | KP-WIRE-05 | Generic serial 10 | Broken | No | **Drop** | — |
 | KP-WIRE-06 | `float` parameter | Times out *M* (`serial/hessian/HessianSerial.java:392-398`) | — | **Fix:** the client sends the type name `java.lang.Float`, which Java providers accept *M*. The server accepts both names (S4) | S1 |
 | KP-WIRE-07 | `char` parameter | `NoSuchMethodException` *M* | — | **Fix** on the server (S4). Java providers still refuse it, with a clear error *M* | S1 |
@@ -144,7 +144,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-OBS-01 | Trace propagation | Flat `trace` ID. No parent links. Removed by nodes with tracing off (`header/impl/TraceProcessor.java:45-67`) | No | **Enhance:** W3C `traceparent` with `ActivitySource`, plus the legacy headers. Never strip | S7 |
 | KP-OBS-02 | Call metrics | Count, errors, timeouts, time per host pair. `max` holds the sum (`admin/transfer/impl/DefaultTransfer.java:138-145`) | No | **Fix**, as `Meter` instruments | S7 |
 | KP-OBS-03 | Node metrics | GC, memory, threads, queue waits (`admin/status/impl/StatusGC.java:53-64`) | No | **Enhance:** the .NET runtime meters, plus Kepler's queue, pending and undecodable counts | S7 |
-| KP-OBS-04 | Kepler-Admin feeds | Three feeder services at version `0.0.8` (`admin/status/Feeder.java:13-23`) | No | **Keep** as an optional adapter over KP-OBS-01 to 03, once someone runs Kepler-Admin ([D4](plan-s7-s5.md#decisions)) | — |
+| KP-OBS-04 | Kepler-Admin feeds | Three feeder services at version `0.0.8` (`admin/status/Feeder.java:13-23`) | No | **Drop:** nobody is known to run Kepler-Admin, its receiving side is not here to test against, and KP-OBS-01 to 03 cover the content ([D4](plan-s7-s5.md#decisions)) | — |
 | KP-OBS-05 | Status and configuration nodes | One per node (`zookeeper/ZkContext.java:221-255`) | Yes | **Keep**, with KP-SEC-04 applied | S6 |
 | KP-OBS-06 | Rankings, trends, dashboards | Not in this repository (`README.md` diagrams) | — | **External:** any OpenTelemetry backend | — |
 
@@ -167,4 +167,4 @@ Rows are counted by their first disposition.
 
 | Keep | Fix | Enhance | Drop | External | Later candidate | Total |
 |---|---|---|---|---|---|---|
-| 31 | 43 | 7 | 4 | 1 | 1 | 87 |
+| 30 | 42 | 7 | 6 | 1 | 1 | 87 |

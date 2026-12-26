@@ -298,7 +298,7 @@ Task<Price> QuoteAsync(string article, CancellationToken cancellationToken = def
 
 ## After S9
 
-Every row that belongs to a slice then has a test. **Two rows with "Keep" or "Fix" stay open by decision,** and G2 with them: JSON (WIRE-04, [D10](plan-s8.md#decisions)) and the feeds for Kepler-Admin (OBS-04, [D4](plan-s7-s5.md#decisions)). To close G2, build them or mark them as dropped.
+Every row that belongs to a slice then has a test. Two rows with "Keep" or "Fix" had no slice: JSON (WIRE-04, [D10](plan-s8.md#decisions)) and the feeds for Kepler-Admin (OBS-04, [D4](plan-s7-s5.md#decisions)). **The user dropped both on 2026-12-26, so [G2](spec.md#goals-and-success-criteria) is reached.** `ParityCoverageTests` now fails if a row to be ported has no slice.
 
 ## Housekeeping
 

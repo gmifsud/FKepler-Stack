@@ -34,7 +34,7 @@ Kepler's Java stack compiles and runs, but only comfortably on JDK 8. Its transp
 | # | Goal | Measured by |
 |---|---|---|
 | G1 | Interoperate with unmodified Java nodes | All four client and server pairings match the oracle's table of expected results, on Hessian 1 and 2. The table is case × pairing, and it lists the cases Java itself fails, such as `char`. Generic calls **to** a .NET server join the table in S8 |
-| G2 | Parity | Every Keep, Fix and Enhance row in the matrix has a passing test that names its ID. **Reached after S9, not at M1** |
+| G2 | Parity | Every Keep, Fix and Enhance row in the matrix has a passing test that names its ID. **Reached on 2026-12-26,** after S9, when JSON (WIRE-04) and the Kepler-Admin feeds (OBS-04) were dropped |
 | G3 | No silent failures | A property test finds no request with a readable ACK that gets zero or two replies |
 | G4 | Safe by default | Every rule in [standards.md](../standards.md) that applies to the slices delivered has a passing test |
 | G5 | Replaceable edges | An architecture test proves the core references only the .NET base library |
@@ -222,7 +222,7 @@ Data layer first, as you prefer. **Sign-off covers S0 to S9, apart from S8c.** *
 | **S7** Observability. **Done** | [Plan](plan-s7-s5.md#s7-observability). Came before S5 | One trace spans Java, .NET and Java |
 | **S8a** Generic server. **Done** | [Plan](plan-s8.md#s8a-generic-server) | The generic rows of the table pass for all pairings |
 | **S8b** Validation. **Done** | [Plan](plan-s8.md#s8b-validation) | Invalid arguments never leave a validating caller, and never reach a validating service |
-| S8c JSON. **Not built** | [Plan](plan-s8.md#s8c-json-only-if-needed). Only if a node uses it | — |
+| S8c JSON. **Dropped** | [Plan](plan-s8.md#s8c-json-only-if-needed), kept in case a node turns out to use it | — |
 | **S9a** Fork/join and broadcast. **Done** | [Plan](plan-s9.md#s9a-all-of-them) | A missing tag or instance is a failure, never a result with a gap |
 | **S9b** Compensation. **Done** | [Plan](plan-s9.md#s9b-compensation) | After `kill -9` at any point: a call whose success the application has seen is never undone, and any whose success is not on the disk is undone at least once |
 | **S9c** Compete. **Done** | [Plan](plan-s9.md#s9c-the-fastest) | One slow instance does not slow down the call |
@@ -261,7 +261,7 @@ D1 to D4 were accepted on 2026-12-23. D6 was built as recommended. D5 is open. D
 | **D1** | Does parity mean Java's *intended* or *actual* behaviour? `@Broadcast`, `@Async`, `@Compete` and `@Queue` do nothing today | **Intended**, off by default. Anyone who used the annotation wanted the feature, and off-by-default matches Java's own switches | Actual: leave them out. Less work in S5 and S9, but the port ships dead features or silently drops them |
 | **D2** | Must .NET nodes interoperate with live Java nodes? | **Yes.** It is the main reason to port rather than adopt gRPC | No: drop Hessian and the Java registry format. S1 and S2 shrink sharply, but then compare with gRPC first |
 | **D3** | Where does the code live? | **`dotnet/` in this repository.** It shares the vectors, the oracle and the standards | A new repository: cleaner history, but the contract is then split in two |
-| **D4** | Is Kepler-Admin still in use? | **No feeds for now** ([accepted](plan-s7-s5.md#decisions)) | If it is, I need its source or a running instance |
+| **D4** | Is Kepler-Admin still in use? | **No feeds** ([accepted](plan-s7-s5.md#decisions), row dropped on 2026-12-26) | If it is, I need its source or a running instance |
 | **D5** | Will packages be published outside your organisation? | Assume not until the licence is settled | — |
 | **D6** | Which ZooKeeper credential do .NET nodes use, and what happens without one? | **A digest credential** through Java's existing `zkfactory.auth` key. Without one, a node refuses to publish unless open ACLs are switched on explicitly. Shared parent nodes are open by default, with a setting to restrict them once no Java provider is left. For the status and configuration parents, that means no Java node of any kind | Open ACLs by default, as Java does. Simpler, but breaks SEC-003 |
 
@@ -276,6 +276,7 @@ The sign-off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisi
 | PRD, S0 to S4 | Signed off by the user, 2026-12-23 |
 | ADR 0002 | Accepted, 2026-12-23 |
 | [S7, then S5](plan-s7-s5.md) | Signed off by the user, 2026-12-23 |
-| [S8](plan-s8.md) | S8a and S8b signed off by the user, 2026-12-24. S8c is not built |
+| [S8](plan-s8.md) | S8a and S8b signed off by the user, 2026-12-24. S8c dropped by the user, 2026-12-26 |
 | [S6](plan-s6.md) | Signed off by the user, 2026-12-25 |
 | [S9](plan-s9.md) | Signed off by the user, 2026-12-25 |
+| WIRE-04 and OBS-04 | Dropped from the [matrix](parity-matrix.md) by the user, 2026-12-26 |

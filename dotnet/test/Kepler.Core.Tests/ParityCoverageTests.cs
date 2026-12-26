@@ -23,6 +23,8 @@ public partial class ParityCoverageTests
         Assert.Equal(87, rows.Count);
         Assert.Empty(named.Except(rows.Select(row => row.Id)));
         Assert.Empty(Untested(rows, named, Delivered));
+        // Without a slice, nobody would ever miss its test
+        Assert.Empty(rows.Where(row => IsKept(row) && row.Slice is null).Select(row => row.Id));
     }
 
     [Fact]
@@ -43,8 +45,10 @@ public partial class ParityCoverageTests
     [InlineData("[Fact(Skip = \"later\"), Parity(\"KP-AAA-01\")]")]
     public void A_test_that_does_not_run_does_not_count(string source) => Assert.Empty(NamedIds([source]));
 
+    private static bool IsKept(Row row) => row.Disposition is "Keep" or "Fix" or "Enhance";
+
     private static string[] Untested(IEnumerable<Row> rows, IReadOnlySet<string> named, params int[] slices) =>
-        [.. rows.Where(row => row.Disposition is "Keep" or "Fix" or "Enhance" && row.Slice is { } slice && slices.Contains(slice) && !named.Contains(row.Id)).Select(row => row.Id)];
+        [.. rows.Where(row => IsKept(row) && row.Slice is { } slice && slices.Contains(slice) && !named.Contains(row.Id)).Select(row => row.Id)];
 
     private static List<Row> Rows(string matrix) =>
         [.. RowPattern().Matches(matrix).Select(row => new Row(
