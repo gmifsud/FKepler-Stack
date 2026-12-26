@@ -200,7 +200,7 @@ Every key the Java stack reads: 203 in total. The table was generated from the `
 | serial | `com.kepler.serial.jackson.jacksonserial.actived` | boolean | true | S | `serial/jackson/JacksonSerial.java:33` |  |
 | serial | `com.kepler.serial.jackson.jacksonserial.buffer` | int | 256 | S | `serial/jackson/JacksonSerial.java:38` |  |
 | serial | `com.kepler.serial.serialid.dynamic` | boolean | false | S | `serial/SerialID.java:25` |  |
-| serial | `com.kepler.serial.serialid.serial` | String | `default` (Hessian 1) | P if dynamic | `serial/SerialID.java:20` | ImportedServiceFactory.java:133; static unless `serialid.dynamic=true` |
+| serial | `com.kepler.serial.serialid.serial` | String | `default` (Hessian 1) | P if dynamic | `serial/SerialID.java:20` | ImportedServiceFactory.java:153; static unless `serialid.dynamic=true` |
 | service | `com.kepler.service.blocker.hostblocker.blocked_ip` | String | (empty) | S | `service/blocker/HostBlocker.java:22` |  |
 | service | `com.kepler.service.exported.defaultcontext.conflict` | boolean | true | S | `service/exported/DefaultContext.java:34` |  |
 | service | `com.kepler.service.exported.exporteddiscovery.alias_catalog` | String | (empty) | S | `service/exported/ExportedDiscovery.java:32` |  |
@@ -259,6 +259,6 @@ These work only with `-D`. They are not configuration keys.
 | `conf`, `version`, `dynamic`, `backup`, `update` | `config/PropertiesUtils.java:37-57` |
 | `com.kepler.main.prepare.class` | `main/Prepare.java:13` |
 | `kepler.main`, `kepler.plugin.list`, `kepler.plugin.prefix`, `kepler.plugin.suffix` | `main/impl/Start.java:74-97` |
-| `com.caucho.hessian.unsafe` | `com/caucho/hessian/io/UnsafeSerializer.java:557-560` |
+| `com.caucho.hessian.unsafe` | `com/caucho/hessian/io/UnsafeSerializer.java:556-559` |
 
 The environment variable `USER` supplies the default for `host.group` (`host/Host.java:60`).

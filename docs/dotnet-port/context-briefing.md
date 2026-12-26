@@ -89,7 +89,7 @@ Service 1───* ServiceInstance *───1 ServerHost 1───1 DefaultHo
 - **ZooKeeper must be up at start-up.** If it is down, the node waits forever (`zookeeper/ZkFactory.java:165-178`)
 - **The registry payload is Hessian 1 with Java class names.** Any peer that joins must write those names exactly
 - **Nothing is negotiated.** Frame width must match on both ends, and the caller's serialiser must be installed on the server, which answers in kind. Headers are sent only if the sender enables them, and are always read
-- **JDK 16+ needs `--add-opens`** ([details](../build-and-run.md#runtime-flags))
+- **JDK 16+ needs `--add-opens` with Spring older than 5.1.20** ([details](../build-and-run.md#runtime-flags))
 - **There is no `LICENSE` file** in this repository. The Hessian fork carries its own Apache 1.1-style notice
 
 ## Integration Points

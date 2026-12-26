@@ -306,7 +306,9 @@ public class SerializerFactory extends AbstractSerializerFactory
       return new ArraySerializer();
 
     else if (Throwable.class.isAssignableFrom(cl))
-      return new ThrowableSerializer(cl, getClassLoader());
+      return _isEnableUnsafeSerializer
+        ? new UnsafeThrowableSerializer(cl)
+        : new ThrowableSerializer(cl, getClassLoader());
 
     else if (InputStream.class.isAssignableFrom(cl))
       return new InputStreamSerializer();

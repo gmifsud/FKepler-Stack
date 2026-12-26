@@ -480,7 +480,9 @@ public class ContextSerializerFactory
 
     // hessian/3bb5
     _staticDeserializerMap.put(StackTraceElement.class.getName(),
-                               new StackTraceElementDeserializer());
+                               UnsafeDeserializer.isEnabled()
+                               ? new UnsafeStackTraceElementDeserializer()
+                               : new StackTraceElementDeserializer());
 
     ClassLoader systemClassLoader = null;
     try {

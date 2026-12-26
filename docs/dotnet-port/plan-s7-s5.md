@@ -82,7 +82,7 @@ S5 is split because its parts have different risks and can be reviewed alone. Ea
 - **No `kepler.server.refused`.** `rpc.server.call.duration` already counts refused requests by code, so it would be the same number twice.
 - **`kepler.client.pending_calls` has no service.** Calls wait on a connection, and the services of a node share it.
 - **S7-5 is missed by about 40 bytes.** After S7, a remote call allocated 10,976 bytes on both sides together, and 10,936 at M1 (0.4%). The asynchronous methods hold one more reference each. Telemetry itself allocates nothing without a listener, which a test checks. A call within the node allocates 3,031 bytes, and 2,968 at M1.
-- **Expected failures at debug level** depart from ERR-001. [ADR 0003](../adr/0003-expected-failures-at-debug-level.md) records it.
+- **Expected failures at debug level** depart from ERR-001. [ADR 0004](../adr/0004-expected-failures-at-debug-level.md) records it.
 - **The oracle has a chain of nodes** (`Hop.java`) in place of a `relay` operation.
 
 ## S5a: Routing and deadlines
@@ -214,7 +214,7 @@ Callers behind one NAT address share one allowance.
 
 | Assumption | Would be disproved by | Response |
 |---|---|---|
-| Java passes `traceparent` on (`service/imported/ImportedServiceFactory.java:131`, `connection/impl/DefaultServer.java:319`). **Confirmed** on JDK 8 and 17 by S7-1 | — | — |
+| Java passes `traceparent` on (`service/imported/ImportedServiceFactory.java:151`, `connection/impl/DefaultServer.java:319`). **Confirmed** on JDK 8 and 17 by S7-1 | — | — |
 | A legacy ID can be the parent of a .NET activity. **Probed on .NET 10** | **Confirmed** by S7-2 | — |
 | Telemetry that nobody listens to is free. **Confirmed** for telemetry itself | S7-5 | — |
 | Failures in a row work with many calls at once, where the order is that of completion | S5b-2 | A sliding window with a failure ratio. It needs two more settings |

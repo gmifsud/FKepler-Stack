@@ -123,7 +123,27 @@ public class ImportedServiceFactory<T> implements FactoryBean<T> {
 
 		public Object intercept(Object obj, Method method, Object[] args, MethodProxy proxy) throws Throwable {
 			// Proxy service (interface) methods
-			return ImportedServiceFactory.this.methods.contains(method) ? this.invoke(method, args) : proxy.invokeSuper(obj, args);
+			if (ImportedServiceFactory.this.methods.contains(method)) {
+				return this.invoke(method, args);
+			}
+			return Object.class.equals(method.getDeclaringClass()) ? this.local(obj, method, args, proxy) : proxy.invokeSuper(obj, args);
+		}
+
+		/**
+		 * Object methods of an interface proxy, with the results Object itself gives. invokeSuper would make CGLIB define a helper class in
+		 * java.lang, which JDK 16+ refuses.
+		 */
+		private Object local(Object obj, Method method, Object[] args, MethodProxy proxy) throws Throwable {
+			switch (method.getName()) {
+			case "equals":
+				return obj == args[0];
+			case "hashCode":
+				return System.identityHashCode(obj);
+			case "toString":
+				return obj.getClass().getName() + "@" + Integer.toHexString(System.identityHashCode(obj));
+			default:
+				return proxy.invokeSuper(obj, args);
+			}
 		}
 
 		private Object invoke(Method method, Object[] args) throws Throwable {

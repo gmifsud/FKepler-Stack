@@ -1,5 +1,5 @@
 ---
-title: "0003: The .NET port logs expected failures at debug level"
+title: "0004: The .NET port logs expected failures at debug level"
 type: adr
 status: Accepted
 date: 2026-12-23
@@ -9,7 +9,7 @@ supersedes: null
 tags: [adr, dotnet-port]
 ---
 
-# 0003: The .NET port logs expected failures at debug level
+# 0004: The .NET port logs expected failures at debug level
 
 ## Context
 
