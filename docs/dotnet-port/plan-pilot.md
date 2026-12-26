@@ -1,8 +1,9 @@
 ---
 title: "Plan: pilot, one Java consumer moved to .NET"
 type: plan
-status: proposed
+status: accepted
 date: 2026-12-26
+accepted: 2026-12-26
 baseline: 651a8f8
 prd: dotnet-port/spec
 slices: [P1, P2, P3]
@@ -12,7 +13,7 @@ tags: [kepler, dotnet-port, plan, pilot]
 
 # Plan: pilot, one Java consumer moved to .NET
 
-**Status:** proposed. Nothing is built. [Sign-off](#sign-off) covers P1 to P3 and the decisions D22 to D25.
+**Status:** P1 to P3 [signed off](#sign-off) on 2026-12-26, with D23 to D25 as recommended. D22 is open.
 
 **In short:** one service that only **reads** through Kepler moves to .NET. First it runs in the shadow of the Java one, then it takes over in steps. Java stays ready to take back all calls. The pilot needs three small additions to the port, and one answer that only you have: which service.
 
@@ -43,7 +44,7 @@ On 2026-12-26 with a throwaway application, against a live Java provider on JDK 
 | The only connected provider is killed, and another one is there | On each server version one call failed, `CONNECTION_LOST`, and the next one 0.1 s later succeeded. An operation marked `[KeplerIdempotent]` would have been repeated |
 | **The contract lacks a field that Java sends** | **The value is lost. No error, no log entry** |
 | **A field is misspelt in the contract** | **It is null. No error, no log entry** |
-| The class name of a result is wrong | Read all the same, by the names of its fields |
+| The class name of a result is wrong | Read all the same, by the names of its fields. For the same reason, a subclass that is not registered is read as its base class, and what it adds is lost (from the code) |
 | An enum lacks a member that Java sends | The call fails, and names the member |
 | `dotnet pack` with `-p:IsPackable=true` | Works without a change to the code |
 
@@ -61,7 +62,7 @@ I measured results only. For **arguments** the same follows from the code: the w
 | Slice | Delivers | Exit test | Needed for |
 |---|---|---|---|
 | **P1** Contract check | Compares a .NET contract with the Java classes, before any call | Each kind of planted difference is reported, and `OracleContracts.cs` has none | R1 |
-| **P2** Drift report | A running node says which fields it drops or never gets | The two silent cases above each give one warning and one count | R2 |
+| **P2** Drift report | A running node says which fields it drops or never gets, and which classes it does not know | Each silent case above gives one warning and one count | R2 |
 | **P3** Packaging | Versioned packages, and a short guide for consumers | An application outside the repository builds from the packages and calls the oracle | R1 |
 
 ### P1: contract check
@@ -75,7 +76,7 @@ I measured results only. For **arguments** the same follows from the code: the w
 
 ### P2: drift report
 
-- The first time that a payload has a field that the contract lacks, or lacks one that the contract has, there is a warning with the type and the field. The counter `kepler.contract.mismatches` counts each of them once.
+- The first time that a payload has a field that the contract lacks, or lacks one that the contract has, there is a warning with the type and the field. The same for a class that is not registered and is read as another. The counter `kepler.contract.mismatches` counts each of them once.
 - **Why both P1 and P2:** P1 compares with a jar, P2 with what is deployed. Different versions of a provider can run at once.
 - **Limits:** names come from a peer, so their number and length are bounded, and control characters are removed. A call without a mismatch must not allocate more than today; the existing benchmark decides.
 - It sees results only. Java does not say what it ignored in arguments. That is what P1 is for.
@@ -83,7 +84,7 @@ I measured results only. For **arguments** the same follows from the code: the w
 ### P3: packaging
 
 - `dotnet pack` with a version, `0.1.0-pilot.N`, to a feed of your choice ([D24](#decisions)). `IsPackable` stays `false` by default.
-- A page "Moving a Java consumer": contract, settings, what differs for the caller, how to go back.
+- A page, [Moving a Java consumer](moving-a-consumer.md): contract, settings, what differs for the caller, how to go back.
 - The warning about [open parent nodes](../../dotnet/README.md#registry) only where a node creates any. Today a consumer logs it as well, although it does not concern it.
 
 ## Stages
@@ -199,6 +200,7 @@ P3 and P1, then R0 and R1, then P2, then R2 and R3. R0 can start today: it needs
 
 | Item | State |
 |---|---|
-| P1 to P3 | Proposed |
-| D22 to D25 | Open |
+| P1 to P3 | Signed off by the user, 2026-12-26 |
+| D23 to D25 | Accepted as recommended, 2026-12-26 |
+| D22 | Open. Only you can answer it |
 | R0 to R3 | Yours to start |

@@ -27,6 +27,8 @@ Run it from this folder, because `global.json` here selects the test runner. It 
 | `oracle` | The Java side: a service, a client that runs every case, a benchmark | |
 | `bench/Kepler.Bench` | The same benchmark for .NET. `oracle/baseline.sh` runs both | |
 
+**To use the port in another application,** make packages: `dotnet pack Kepler.slnx -p:KeplerPack=true -o <directory>`. [Moving a Java consumer](../docs/dotnet-port/moving-a-consumer.md) goes on from there, and `sample/Consumer` is an example.
+
 ## Rules that the tests enforce
 
 - **Dependencies point inward** (`ArchitectureTests`). To add a project, add it to the rule there.

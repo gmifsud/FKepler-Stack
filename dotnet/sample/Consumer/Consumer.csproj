@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    An application that calls Java providers, with the packages from a feed. PackageTests copies it out of this repository and runs it there.
+    Here it does not build, because the packages have to come from somewhere.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- For the host. A web application has it already -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Kepler.Hosting" Version="$(KeplerVersion)" />
+  </ItemGroup>
+</Project>

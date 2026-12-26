@@ -44,6 +44,7 @@ public sealed partial class ZooKeeperRegistry : IServiceRegistry, INodeBoard
     private Session? _session;
     private long _refreshed;
     private int _uselessSessions;
+    private bool _hasLoggedExceptions;
 
     public ZooKeeperRegistry(ZooKeeperOptions options, ILogger<ZooKeeperRegistry> logger)
     {
@@ -189,7 +190,6 @@ public sealed partial class ZooKeeperRegistry : IServiceRegistry, INodeBoard
 
     private async Task RunAsync()
     {
-        LogExceptions();
         var failures = 0;
         while (!_stopping.IsCancellationRequested)
         {
@@ -344,9 +344,15 @@ public sealed partial class ZooKeeperRegistry : IServiceRegistry, INodeBoard
         }
     }
 
-    /// <summary>The exceptions to the security rules that are in use. See ADR 0002.</summary>
+    /// <summary>The exceptions to the security rules that are in use, once. See ADR 0002. None is as long as this node writes nothing.</summary>
     private void LogExceptions()
     {
+        if (_hasLoggedExceptions)
+        {
+            return;
+        }
+
+        _hasLoggedExceptions = true;
         if (_options.Credential is null && _options.OpenAcl)
         {
             LogOpenAcl(_logger, KeplerKeys.ZooKeeperOpenAcl.Name);
@@ -571,6 +577,7 @@ public sealed partial class ZooKeeperRegistry : IServiceRegistry, INodeBoard
     /// <summary>Creates the path, except for what exists.</summary>
     private async Task CreateParentsAsync(Session session, string path)
     {
+        LogExceptions();
         var parent = "";
         foreach (var name in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {

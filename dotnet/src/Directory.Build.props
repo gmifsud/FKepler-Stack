@@ -1,0 +1,9 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+  <!-- Only when asked: dotnet pack -p:KeplerPack=true -->
+  <PropertyGroup Condition="'$(KeplerPack)' == 'true'">
+    <IsPackable>true</IsPackable>
+    <!-- Raise it with every package that leaves this repository. A feed keeps what it has for a version. Not for other builds, because the lock files name it -->
+    <Version>0.1.0-pilot.1</Version>
+  </PropertyGroup>
+</Project>

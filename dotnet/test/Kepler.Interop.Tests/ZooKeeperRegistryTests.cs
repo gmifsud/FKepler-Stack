@@ -287,6 +287,27 @@ public sealed partial class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegis
         Assert.Contains("token", Assert.Single(await WarningsAsync(("zkcontext.root", $"{_root}/restricted"), ("zkfactory.restrict_parents", "true"))), StringComparison.Ordinal);
     }
 
+    /// <summary>It leaves nothing that anyone could change.</summary>
+    [Fact, Parity("KP-REG-10")]
+    public async Task A_node_that_only_looks_writes_nothing_and_has_no_exception_to_report()
+    {
+        var service = new ServiceKey("a.Orders", "1.0.0", "blue");
+        var log = new WarningLog();
+        await using var registry = new ZooKeeperRegistry(Options(oracle.ZooKeeper, settings: [("zkfactory.auth", "")]), log);
+
+        await registry.ObserveAsync(service, _ => { }, Cancel);
+        registry.Show(new NodeStatus("only-looks", "1", "10.0.0.1", 0, "", "", new Dictionary<string, object>()), new Dictionary<string, string>(), pushed => pushed);
+        // For that to have an effect, if it had one
+        await registry.ObserveAsync(new ServiceKey("a.Other", "1.0.0", ""), _ => { }, Cancel);
+
+        Assert.DoesNotContain(log.Warnings, warning => warning.StartsWith("Anyone who", StringComparison.Ordinal));
+        await using var peer = Registry();
+        await peer.ObserveAsync(service, _ => { }, Cancel);
+        Assert.Null(await peer.Client!.existsAsync(_root));
+        Assert.Null(await peer.Client.existsAsync(_root + "_status"));
+        Assert.Null(await peer.Client.existsAsync(_root + "_configs"));
+    }
+
     [Fact, Parity("KP-REG-05")]
     public async Task Without_ZooKeeper_a_node_fails_after_the_timeout()
     {

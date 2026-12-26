@@ -279,5 +279,5 @@ The sign-off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisi
 | [S8](plan-s8.md) | S8a and S8b signed off by the user, 2026-12-24. S8c dropped by the user, 2026-12-26 |
 | [S6](plan-s6.md) | Signed off by the user, 2026-12-25 |
 | [S9](plan-s9.md) | Signed off by the user, 2026-12-25 |
-| [Pilot](plan-pilot.md) | Proposed, 2026-12-26 |
+| [Pilot](plan-pilot.md) | P1 to P3 signed off by the user, 2026-12-26 |
 | WIRE-04 and OBS-04 | Dropped from the [matrix](parity-matrix.md) by the user, 2026-12-26 |
