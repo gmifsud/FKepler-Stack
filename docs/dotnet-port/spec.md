@@ -244,7 +244,7 @@ Each slice is test-first, reviewed independently and pushed separately.
 |---|---|---|---|
 | Deployed Java nodes differ from this revision | Medium | High | Compare class names with a live registry before the first shared deployment |
 | A bad .NET node stops discovery in Java consumers | Low | **High** | A Java reader decodes every payload in S2. Trial on a separate root path first |
-| `ZooKeeperNetEx` was last released in 2019 | High | Medium | It works on .NET 10 against ZooKeeper 3.4.6 (probed). **It sometimes drops a healthy connection,** above all when two messages arrive at once: `SocketContext.GetResult` takes a completed receive without data for a reset. The session survives and the registry tries again after 0.1 s, so the log has a warning and nothing is lost. It sits behind `IServiceRegistry`, so it can be replaced alone |
+| `ZooKeeperNetEx` was last released in 2019 | High | Medium | It works on .NET 10 against ZooKeeper 3.4.6, 3.5.10, 3.8.4 and 3.9.3 (probed, the later ones as a consumer only). **It sometimes drops a healthy connection,** above all when two messages arrive at once: `SocketContext.GetResult` takes a completed receive without data for a reset. The session survives and the registry tries again after 0.1 s, so the log has a warning and nothing is lost. It sits behind `IServiceRegistry`, so it can be replaced alone |
 | No maintained .NET Hessian library was found | Certain | Medium | Purpose-built codec, tested against Java in both directions |
 | Licence is unclear: this repository has no `LICENSE` file | Certain | High if published | Fine for internal work. Settle it before publishing packages ([D5](#decisions-needed)) |
 | Users rely on a Java defect | Low | Medium | Every deviation is a **Fix** row, and the [M1 notes](m1.md) list the ones that matter |
@@ -279,4 +279,5 @@ The sign-off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisi
 | [S8](plan-s8.md) | S8a and S8b signed off by the user, 2026-12-24. S8c dropped by the user, 2026-12-26 |
 | [S6](plan-s6.md) | Signed off by the user, 2026-12-25 |
 | [S9](plan-s9.md) | Signed off by the user, 2026-12-25 |
+| [Pilot](plan-pilot.md) | Proposed, 2026-12-26 |
 | WIRE-04 and OBS-04 | Dropped from the [matrix](parity-matrix.md) by the user, 2026-12-26 |

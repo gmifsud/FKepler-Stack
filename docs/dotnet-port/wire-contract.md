@@ -31,7 +31,7 @@ serial  := 1 byte
 |---|---|---|
 | 0 | Hessian 1. **Java's default**, and the registry format | Yes, first |
 | 1 | Hessian 2 | Yes |
-| 2 | Jackson JSON | Later slice |
+| 2 | Jackson JSON | No ([dropped](parity-matrix.md)) |
 | 10 | Generic. Broken in Java: the request is written as `{"serial":10}` | No |
 
 ## 2. Hessian envelope (serials 0 and 1)
