@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Kepler.Core/Kepler.Core.csproj" />
+    <!-- The Java part travels with the package -->
+    <None Include="ContractText.java" Pack="true" PackagePath="java/" />
+  </ItemGroup>
+</Project>

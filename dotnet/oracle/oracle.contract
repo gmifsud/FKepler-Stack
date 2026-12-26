@@ -1,0 +1,94 @@
+# Written by ContractText.java
+service oracle.OracleService 1.2.3 cat
+  add(int, int): int
+  array(java.lang.String[]): java.lang.String[]
+  bByte(java.lang.Byte): java.lang.Byte
+  bChar(java.lang.Character): java.lang.Character
+  bFloat(java.lang.Float): java.lang.Float
+  bShort(java.lang.Short): java.lang.Short
+  bigDecimal(java.math.BigDecimal): java.math.BigDecimal
+  bigInteger(java.math.BigInteger): java.math.BigInteger
+  bytes(byte[]): byte[]
+  date(java.util.Date): java.util.Date
+  declared(java.lang.String): java.lang.String throws oracle.OrderException
+  declaredWithCause(java.lang.String): java.lang.String throws oracle.OrderException
+  generic(java.lang.String, int): java.lang.String
+  genericSample(): oracle.Order
+  list(list<java.lang.String>): list<java.lang.String>
+  localDateTime(java.time.LocalDateTime): java.time.LocalDateTime
+  map(map<java.lang.String, java.lang.Integer>): map<java.lang.String, java.lang.Integer>
+  nothing(): void
+  nullResult(): java.lang.String
+  order(oracle.Order, list<java.lang.String>): oracle.Order
+  over(java.lang.Integer): java.lang.String
+  over(java.lang.String): java.lang.String
+  pBoolean(boolean): boolean
+  pByte(byte): byte
+  pChar(char): char
+  pDouble(double): double
+  pFloat(float): float
+  pLong(long): long
+  pShort(short): short
+  set(set<java.lang.String>): set<java.lang.String>
+  shared(oracle.Order, oracle.Order): oracle.Order
+  slow(int): java.lang.String throws java.lang.InterruptedException
+  state(oracle.Order$State): oracle.Order$State
+  text(java.lang.String): java.lang.String
+  undeclaredCustom(java.lang.String): java.lang.String
+  undeclaredJdk(java.lang.String): java.lang.String
+class oracle.Everything
+  anything: java.lang.Object
+  bBoolean: java.lang.Boolean
+  bByte: java.lang.Byte
+  bChar: java.lang.Character
+  bDouble: java.lang.Double
+  bFloat: java.lang.Float
+  bInt: java.lang.Integer
+  bLong: java.lang.Long
+  bShort: java.lang.Short
+  big: java.math.BigInteger
+  blobs: byte[][]
+  boxedFloats: java.lang.Float[]
+  boxedShorts: java.lang.Short[]
+  bytes: byte[]
+  counts: map<java.lang.String, java.lang.Integer>
+  dates: java.util.Date[]
+  decimal: java.math.BigDecimal
+  decimals: list<java.math.BigDecimal>
+  floats: float[]
+  grid: int[][]
+  instant: java.util.Date
+  ints: int[]
+  local: java.time.LocalDateTime
+  longs: list<java.lang.Long>
+  names: set<java.lang.String>
+  next: oracle.Everything
+  objects: java.lang.Object[]
+  order: oracle.Order
+  orders: map<java.lang.Long, list<oracle.Order>>
+  pBoolean: boolean
+  pByte: byte
+  pChar: char
+  pDouble: double
+  pFloat: float
+  pInt: int
+  pLong: long
+  pShort: short
+  reals: list<java.lang.Float>
+  shorts: short[]
+  smalls: list<java.lang.Short>
+  state: oracle.Order$State
+  states: oracle.Order$State[]
+  text: java.lang.String
+  texts: java.lang.String[]
+class oracle.Order
+  id: long
+  lines: list<java.lang.String>
+  qty: map<java.lang.String, java.lang.Integer>
+  state: oracle.Order$State
+  total: java.math.BigDecimal
+  when: java.util.Date
+enum oracle.Order$State
+  NEW
+  PAID
+class oracle.OrderException extends java.lang.Exception, java.lang.Throwable

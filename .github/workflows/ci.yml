@@ -1,0 +1,89 @@
+# The checks of docs/testing.md and dotnet/README.md. Decision D25 in docs/dotnet-port/plan-pilot.md
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# In a pull request, a newer commit makes the checks of an older one pointless. On master, each commit counts
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  TESTINGPLATFORM_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+
+jobs:
+  java:
+    name: Java stack, JDK ${{ matrix.jdk }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        jdk: [8, 17]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.jdk }}
+          cache: maven
+      - run: mvn -B clean verify
+
+  dotnet:
+    name: .NET port, Core and Contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: dotnet
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: dotnet/global.json
+      # Fails if a lock file does not fit, so nobody gets other packages than here
+      - run: dotnet restore Kepler.slnx --locked-mode
+      - run: dotnet build Kepler.slnx --no-restore
+      # One after the other, because both measure time
+      - run: dotnet test --project test/Kepler.Contract.Tests --no-build
+      - run: dotnet test --project test/Kepler.Core.Tests --no-build
+
+  interop:
+    name: .NET port with Java nodes, JDK ${{ matrix.jdk }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        jdk: [8, 17, 21]
+    defaults:
+      run:
+        working-directory: dotnet
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.jdk }}
+          cache: maven
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: dotnet/global.json
+      - run: dotnet restore Kepler.slnx --locked-mode
+      - run: dotnet build Kepler.slnx --no-restore
+      - run: dotnet test --project test/Kepler.Interop.Tests --no-build

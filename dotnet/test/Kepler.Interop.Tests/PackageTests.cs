@@ -21,7 +21,7 @@ public sealed class PackageTests(Oracle oracle) : IDisposable
         // Elsewhere, because other tests use what is built here
         await DotnetAsync(Repository.PathOf("dotnet"), ["pack", "Kepler.slnx", "-p:KeplerPack=true", $"-p:Version={version}", "-o", feed, "--artifacts-path", In("artifacts")], cancel);
         var packages = Directory.GetFiles(feed).Select(file => Path.GetFileName(file)!).Order(StringComparer.Ordinal).ToList();
-        Assert.Equal(((string[])["Core", "Hessian", "Hosting", "Sockets", "ZooKeeper"]).Select(name => $"Kepler.{name}.{version}.nupkg"), packages);
+        Assert.Equal(((string[])["ContractCheck", "Core", "Hessian", "Hosting", "Sockets", "ZooKeeper"]).Select(name => $"Kepler.{name}.{version}.nupkg"), packages);
 
         var application = Directory.CreateDirectory(In("application")).FullName;
         foreach (var file in Directory.GetFiles(Repository.PathOf("dotnet", "sample", "Consumer"), "*.cs*"))

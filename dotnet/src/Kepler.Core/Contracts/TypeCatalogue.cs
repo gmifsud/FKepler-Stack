@@ -57,6 +57,9 @@ public sealed class TypeCatalogue
         UntypedMap = Shape(typeof(Dictionary<object, object>));
     }
 
+    /// <summary>The types that cross the wire under a Java name of their own: every bean, enum and fault.</summary>
+    public IReadOnlyCollection<TypeShape> Named => _byJavaName.Values;
+
     /// <summary>What an untyped list becomes when the target is <see cref="object"/>.</summary>
     public TypeShape UntypedList { get; }
 

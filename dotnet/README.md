@@ -20,7 +20,8 @@ Run it from this folder, because `global.json` here selects the test runner. It 
 | `src/Kepler.Hessian` | Hessian 1 and 2 codec | `Kepler.Core` |
 | `src/Kepler.Sockets` | Frames on TCP connections | `Kepler.Core` |
 | `src/Kepler.ZooKeeper` | Registry in ZooKeeper | `Kepler.Core`, `Kepler.Hessian` |
-| `src/Kepler.Hosting` | Configuration files, dependency injection, the advertised address | Every other source project |
+| `src/Kepler.Hosting` | Configuration files, dependency injection, the advertised address | Every source project above |
+| `src/Kepler.ContractCheck` | Compares a contract with the Java classes, in the [tests of an application](../docs/dotnet-port/moving-a-consumer.md#3-check-the-contract) | `Kepler.Core` |
 | `test/Kepler.Core.Tests` | Unit tests, the dependency rule, matrix coverage | |
 | `test/Kepler.Contract.Tests` | Tests of each port's adapters, without other processes | |
 | `test/Kepler.Interop.Tests` | Tests against live Java nodes | |
@@ -39,14 +40,14 @@ Run it from this folder, because `global.json` here selects the test runner. It 
 
 A contract is an interface that mirrors the Java one. `test/Shared/OracleContracts.cs` is a full example.
 
-- Give the interface `[KeplerService]`, and every class, enum and exception of yours `[KeplerType]`, each with its **Java binary name**. Only registered types cross the wire.
+- Give the interface `[KeplerService]` with the version of the Java one (`1.0.0` if that has none), and every class, enum and exception of yours `[KeplerType]`, each with its **Java binary name**. Only registered types cross the wire.
 - Methods return `Task` or `Task<T>`. Names follow Java's convention (`GetOrderAsync` is `getOrder`); `[KeplerName]` overrides one.
 - Use nullable types for Java's boxed types: `int?` is `Integer`, `int` is `int`.
 - `[KeplerFault]` is Java's `throws`.
 - `[KeplerExpected]` is Java's `@QuietThrowable` on an exception, and `@QuietMethod` on an operation, where it names the exceptions. See [Traces and metrics](#traces-and-metrics).
 - Every public property needs a public getter and setter, because it is a Java field. `[KeplerIgnore]` leaves one out.
 - Prefer simple types as map keys and set items. A class of yours there is compared by its own `Equals` and `GetHashCode`, so they must cope with keys that a peer chose to collide, and with an object that contains itself. A record copes with neither. Where the key is an `object`, your classes are compared by reference.
-- The catalogue is built when the node starts, and reports every problem at once.
+- The catalogue is built when the node starts, and reports every problem at once. It does not know the Java classes, so a missing field gets lost without a word. [Check the contract](../docs/dotnet-port/moving-a-consumer.md#3-check-the-contract) in a test.
 
 ## Calling a service
 

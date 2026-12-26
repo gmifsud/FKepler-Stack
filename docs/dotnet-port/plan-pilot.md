@@ -61,7 +61,7 @@ I measured results only. For **arguments** the same follows from the code: the w
 
 | Slice | Delivers | Exit test | Needed for |
 |---|---|---|---|
-| **P1** Contract check | Compares a .NET contract with the Java classes, before any call | Each kind of planted difference is reported, and `OracleContracts.cs` has none | R1 |
+| **P1** Contract check | Compares a .NET contract with the Java classes, before any call | Each kind of planted difference is reported, and `OracleContracts.cs` has none but two known ones with `char` | R1 |
 | **P2** Drift report | A running node says which fields it drops or never gets, and which classes it does not know | Each silent case above gives one warning and one count | R2 |
 | **P3** Packaging | Versioned packages, and a short guide for consumers | An application outside the repository builds from the packages and calls the oracle | R1 |
 
@@ -71,6 +71,17 @@ I measured results only. For **arguments** the same follows from the code: the w
 - **A .NET part** compares this text with the registered contract. You commit the text, and a unit test in the consumer's repository fails if they differ. So the check also holds when somebody changes the contract later.
 - **It finds** missing, misspelt and additional fields, different types, wrong class names, missing enum members, and operations or exceptions that do not match. A difference that you want, such as a field that the consumer does not use, goes on a list with a reason.
 - **It stays out of the node:** a tool for tests, not a part of what runs in production.
+
+**Learnt while building it:**
+
+- A Java `@Service` without a version is `1.0.0`. `[KeplerService]` without one has an empty version, and finds no provider. The check reports it.
+- A subclass of a declared exception does not arrive as its base class, but as a `KeplerException`. The check reports it for every operation that declares the base class.
+- Java finds a method by the types that the caller names. So a parameter must fit more exactly than a field: `IEnumerable<T>` does not reach a method that takes a `List<T>`. No `char` reaches one at all, so the check of `OracleContracts.cs` accepts its two operations with a `char`, with this reason.
+- A provider sends an exception as itself only if the operation declares it or a base class, or if it is one of Java's own.
+- If Java has several operations with the same name, the check compares the one that Java would call, or reports that this is not certain.
+- Where .NET has an `object`, a class that is not registered fails the call. The check reports each class that Java can send there.
+- If a class has a field with the same name as one that it extends, Hessian sends both, and the last one wins. The check reports it.
+- Java cannot say where a value is null, so the check does not either. A null that .NET has no room for fails the call. In an argument, Java can read one as 0.
 
 **Why not generate the .NET contract instead?** It would save typing for many services. For one, it is more work than the contract itself. If the pilot leads to more, the text is the input that a generator needs.
 

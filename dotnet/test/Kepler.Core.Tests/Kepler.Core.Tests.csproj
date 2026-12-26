@@ -2,6 +2,7 @@
   <ItemGroup>
     <!-- For the example in the README only. The packages do not need it -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../src/Kepler.ContractCheck/Kepler.ContractCheck.csproj" />
     <ProjectReference Include="../../src/Kepler.Core/Kepler.Core.csproj" />
     <ProjectReference Include="../../src/Kepler.Hessian/Kepler.Hessian.csproj" />
     <ProjectReference Include="../../src/Kepler.Hosting/Kepler.Hosting.csproj" />

@@ -16,7 +16,7 @@ For an application that calls Java providers and provides nothing itself. When t
 cd dotnet && dotnet pack Kepler.slnx -p:KeplerPack=true -o <directory>
 ```
 
-This makes five packages. Push them to your private feed. The application needs only `Kepler.Hosting`, which brings the others.
+This makes six packages. Push them to your private feed. The application needs only `Kepler.Hosting`, which brings the others, and its tests `Kepler.ContractCheck`.
 
 The version is in [`dotnet/src/Directory.Build.props`](../../dotnet/src/Directory.Build.props). **Raise it for every package that leaves your machine:** feeds and caches keep what they have for a version. **Map `Kepler.*` to your feed** with [package source mapping](https://learn.microsoft.com/nuget/consume-packages/package-source-mapping) in `nuget.config`, and `*` to nuget.org, because every package needs a source then. Otherwise NuGet also takes a package of that name from nuget.org, where anyone could publish one. There is no licence yet, so keep the packages within your organisation ([D5](spec.md#decisions-needed)).
 
@@ -30,6 +30,8 @@ Only the operations that you use. The rules are in the [README](../../dotnet/REA
 | `Order getOrder(long id)` | `Task<Order> GetOrderAsync(long id)` |
 | `List<Order> find(Query query) throws NotFound` | `[KeplerFault(typeof(NotFound))] Task<List<Order>> FindAsync(Query query)` |
 | `Integer`, `Long`, `Boolean` | `int?`, `long?`, `bool?` |
+| A parameter `List<Long>` | `IReadOnlyList<long>` or `List<long>`, not `IEnumerable<long>`: Java looks for a method with exactly this type |
+| `throws NotFound` or a base class of it | `[KeplerFault(typeof(NotFound))]`. An unchecked exception that Java does not declare arrives as a `KeplerException`, whatever you write |
 | `BigDecimal`, `Date`, an enum | `decimal?`, `DateTimeOffset?`, `OrderState?` |
 | A nested class `Order.State` | `[KeplerType("com.acme.Order$State")]` |
 | A field `qty` | A property `Qty`, or any name with `[KeplerName("qty")]` |
@@ -42,7 +44,45 @@ Only the operations that you use. The rules are in the [README](../../dotnet/REA
 
 **And every subclass that a provider can send,** with `AddType<T>()`. One that is not registered is read as the class that the contract names, and what it adds is lost, again without a word. A subclass of an exception needs its own `[KeplerFault]`. Otherwise it arrives as a `KeplerException`, and a `catch` of its base class misses it.
 
-## 3. Take over the settings
+## 3. Check the contract
+
+Nobody finds a missing field by reading. So let a test compare the contract with the Java classes.
+
+**Write down what Java sends.** This needs only a JDK, and runs none of your code. `ContractText.java` is in the folder `java` of the package `Kepler.ContractCheck`, and in [`dotnet/src/Kepler.ContractCheck`](../../dotnet/src/Kepler.ContractCheck/ContractText.java).
+
+```bash
+java -cp "order-contract.jar:kepler.jar" ContractText.java orders.contract com.acme.OrderService
+```
+
+- On Windows, separate the jar files with `;`. JDK 8 cannot run a source file: compile it with `javac -d tool ContractText.java`, add `tool` to the class path, and write `ContractText` without `.java`.
+- The class path needs your contract, what it refers to, and the Kepler jar, for its annotations.
+- Name every service that the application uses, and classes that no operation mentions, such as a subclass from another jar. It finds subclasses and implementations in the same jar by itself. If it says that it skipped a class, something is missing on the class path. That matters only for a class that a provider can send.
+
+**Compare it in a test,** and commit the text next to it. The project file of the test copies it to the output:
+
+```xml
+<None Include="orders.contract" CopyToOutputDirectory="PreserveNewest" />
+```
+
+```csharp
+[Fact]
+public void The_contract_is_that_of_the_providers()
+{
+    var java = JavaContract.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "orders.contract")));
+    var differences = java.Compare(new ServiceCatalogue([typeof(IOrderService)], [typeof(ExpressOrder)]), new Dictionary<string, string>
+    {
+        ["com.acme.Order.internalNote: is a field only in Java, java.lang.String. What it has is lost"] = "This application does not show it",
+        ["com.acme.ExpressOrder.internalNote: is a field only in Java, java.lang.String. What it has is lost"] = "The same",
+    });
+    Assert.Empty(differences);
+}
+```
+
+The second list has the types of `AddType<T>()`. The dictionary has the differences that you want, as the test has printed them, each with its reason. So it covers nothing that changes later, and one that no longer exists is reported.
+
+**It does not check** where a value can be null: such a null fails the call, or Java reads it as 0 in an argument. Nor what an `Object` or a type parameter of a Java class stands for. And it knows only the jar that you gave it: write the text anew when the providers change. **It is stricter than Java** in a few places: an argument `int` for a Java `long` would arrive, and so would the items of a `Set` in a property that is a list. Both are reported. If Java has such an operation next to one with an `Object`, the check compares the latter, although Java calls the former.
+
+## 4. Take over the settings
 
 ```csharp
 builder.Configuration.AddKeplerConf("kepler.conf").AddEnvironmentVariables().AddCommandLine(args);
@@ -62,7 +102,7 @@ Start with the `kepler.conf` of the Java consumer. Keys and defaults are the sam
 | `com.kepler.connection.codec.codecheader.max_frame` | .NET only, 16 MiB. Raise it if a reply can be larger |
 | `com.kepler.zookeeper.zkcontext.root` | The same as in Java. Below another path there are no providers |
 
-## 4. What is different for the caller
+## 5. What is different for the caller
 
 | | Java | .NET |
 |---|---|---|
@@ -74,7 +114,7 @@ Start with the `kepler.conf` of the Java consumer. Keys and defaults are the sam
 | Headers | Can leak into later calls on the same thread | Belong to a `CallContext` |
 | `@Async`, `@Compete`, `@Broadcast` | Have no effect | **Leave them out** to keep it that way. Their counterparts `[KeplerCompete]` and `[KeplerBroadcast]` do something, and need a switch |
 
-## 5. What to watch
+## 6. What to watch
 
 | Where | What |
 |---|---|
@@ -84,6 +124,6 @@ Start with the `kepler.conf` of the Java consumer. Keys and defaults are the sam
 
 [Traces and metrics](../../dotnet/README.md#traces-and-metrics) says how to export them.
 
-## 6. Going back
+## 7. Going back
 
 Stop the application, and start the Java consumer. As long as the .NET one had neither `zkfactory.auth` nor `open_acl`, ZooKeeper has no trace of it, and no Java node knew of it, apart from the connections to its providers.

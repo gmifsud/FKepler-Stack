@@ -3,6 +3,7 @@
     <Project Path="bench/Kepler.Bench/Kepler.Bench.csproj" />
   </Folder>
   <Folder Name="/src/">
+    <Project Path="src/Kepler.ContractCheck/Kepler.ContractCheck.csproj" />
     <Project Path="src/Kepler.Core/Kepler.Core.csproj" />
     <Project Path="src/Kepler.Hessian/Kepler.Hessian.csproj" />
     <Project Path="src/Kepler.Hosting/Kepler.Hosting.csproj" />

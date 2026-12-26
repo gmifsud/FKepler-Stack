@@ -13,6 +13,8 @@ public class ArchitectureTests
         ["Kepler.Core"] = [],
         ["Kepler.Hessian"] = ["Kepler.Core"],
         ["Kepler.Sockets"] = ["Kepler.Core"],
+        // For the tests of an application. No node uses it
+        ["Kepler.ContractCheck"] = ["Kepler.Core"],
         // The one permitted adapter-to-adapter reference: registry nodes are bare Hessian 1 objects (spec § Tourist map)
         ["Kepler.ZooKeeper"] = ["Kepler.Core", "Kepler.Hessian"],
         ["Kepler.Hosting"] = ["Kepler.Core", "Kepler.Hessian", "Kepler.Sockets", "Kepler.ZooKeeper"],

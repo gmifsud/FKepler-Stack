@@ -2,7 +2,7 @@
 # The Java side of the interoperability tests.
 #
 #   oracle.sh build                                    compile Kepler and the oracle
-#   oracle.sh run [-Dkey=value ...] <command> [args]   run zk <dir> <port> | provider | table | generics | once | load | bench | props | codec | nodes | entries | push | hop first/last | chain
+#   oracle.sh run [-Dkey=value ...] <command> [args]   run zk <dir> <port> | provider | table | generics | once | load | bench | props | codec | nodes | entries | push | contract <file> <class>... | hop first/last | chain
 #
 # JAVA_HOME selects the JDK (8, 11, 17 or 21).
 set -euo pipefail
@@ -19,7 +19,7 @@ build() {
 	mvn -B -q -f "$root/pom.xml" -DskipTests compile dependency:build-classpath -Dmdep.outputFile="$target/classpath.tmp"
 	cp -r "$root/target/classes" "$target/kepler"
 	# Kepler reads parameter names from debug information, for generic calls with named arguments
-	"$java/javac" -nowarn -g -encoding UTF-8 -cp "$target/kepler:$(cat "$target/classpath.tmp")" -d "$target/classes" "$here"/src/oracle/*.java
+	"$java/javac" -nowarn -g -encoding UTF-8 -cp "$target/kepler:$(cat "$target/classpath.tmp")" -d "$target/classes" "$here"/src/oracle/*.java "$here/../src/Kepler.ContractCheck/ContractText.java"
 	cp "$here"/resources/* "$target/classes/"
 	# Last, so that its presence means the build is complete
 	mv "$target/classpath.tmp" "$target/classpath"
@@ -41,7 +41,12 @@ run)
 		flags+=("$1")
 		shift
 	done
-	exec "$java/java" "${flags[@]}" -cp "$target/classes:$target/kepler:$(cat "$target/classpath")" oracle.Main "$@"
+	main=oracle.Main
+	if [ "${1:-}" = contract ]; then
+		main=ContractText
+		shift
+	fi
+	exec "$java/java" "${flags[@]}" -cp "$target/classes:$target/kepler:$(cat "$target/classpath")" "$main" "$@"
 	;;
 *)
 	sed -n '2,8p' "$0" >&2

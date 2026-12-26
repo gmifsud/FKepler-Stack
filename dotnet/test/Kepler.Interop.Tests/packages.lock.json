@@ -188,6 +188,12 @@
           "xunit.v3.runner.common": "[4.0.4]"
         }
       },
+      "kepler.contractcheck": {
+        "type": "Project",
+        "dependencies": {
+          "Kepler.Core": "[1.0.0, )"
+        }
+      },
       "kepler.core": {
         "type": "Project"
       },

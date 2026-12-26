@@ -56,6 +56,13 @@ public sealed class Oracle : IAsyncLifetime
         return await reader.CompletedAsync(StartLimit);
     }
 
+    /// <summary>Writes down what Java classes send, as an application would do it with its own.</summary>
+    public static async Task ContractAsync(string file, params string[] classes)
+    {
+        await using var writer = OracleProcess.Start(Script, ["run", "contract", file, .. classes]);
+        await writer.CompletedAsync(StartLimit);
+    }
+
     /// <summary>Waits until the process is ready. Kills it if it does not get there, because the caller never sees it.</summary>
     internal static async Task<(OracleProcess Process, string Detail)> ReadyAsync(OracleProcess process)
     {
