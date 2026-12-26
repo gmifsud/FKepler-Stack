@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
 using Kepler.Calls;
 using Kepler.Compensation;
+using Kepler.Contracts;
 using Kepler.Messages;
 using Kepler.Routing;
 using Kepler.Serving;
@@ -34,6 +36,7 @@ public sealed class NodeTelemetry(Meter meter) : IDisposable
     private readonly Counter<long> _lost = meter.CreateCounter<long>("kepler.server.lost", "{request}", "Requests that could not be answered, because they do not say which call they belong to");
     private readonly Counter<long> _abandoned = meter.CreateCounter<long>("kepler.server.abandoned", "{request}", "Requests that were cancelled because the node had to stop");
 
+    private readonly ConcurrentDictionary<string, long> _mismatches = Mismatches(meter);
     private readonly Counter<long> _compensations = meter.CreateCounter<long>("kepler.compensation.attempts", "{attempt}", "Attempts to undo a step");
 
     /// <summary>Whether <see cref="CallAsync"/> does anything besides calling.</summary>
@@ -97,6 +100,25 @@ public sealed class NodeTelemetry(Meter meter) : IDisposable
 
     internal void Retried(string? method, FailureCode code) =>
         _retries.Add(1, new(ObservedCall.Method, method ?? ObservedCall.OtherMethod), new(ObservedCall.ErrorType, ObservedCall.NameOf(code)));
+
+    /// <summary>With the registered type only, because the peer chooses the other names.</summary>
+    public void Mismatched(ContractMismatch mismatch)
+    {
+        ArgumentNullException.ThrowIfNull(mismatch);
+        _mismatches.AddOrUpdate(mismatch.Type.JavaName, 1, (_, count) => count + 1);
+    }
+
+    /// <summary>Reports totals. Each is counted only once, so whoever starts to listen later would never hear of it.</summary>
+    private static ConcurrentDictionary<string, long> Mismatches(Meter meter)
+    {
+        var counts = new ConcurrentDictionary<string, long>();
+        meter.CreateObservableCounter(
+            "kepler.contract.mismatches",
+            () => counts.Select(entry => new Measurement<long>(entry.Value, new KeyValuePair<string, object?>("kepler.type", entry.Key))),
+            "{mismatch}",
+            "Fields and classes that a contract and a provider do not have in common, each once");
+        return counts;
+    }
 
     internal void Suspended(ServiceKey service) => _suspended.Add(1, new KeyValuePair<string, object?>("kepler.service", $"{service}"));
 

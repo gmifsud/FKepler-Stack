@@ -36,13 +36,13 @@ Only the operations that you use. The rules are in the [README](../../dotnet/REA
 | A nested class `Order.State` | `[KeplerType("com.acme.Order$State")]` |
 | A field `qty` | A property `Qty`, or any name with `[KeplerName("qty")]` |
 
-**Write every field of every class,** also those that you do not need. A field that is missing or misspelt is lost, and there is neither an error nor a log entry. For an argument, the provider then sees Java's default for it: a filter with a misspelt field selects too much.
+**Write every field of every class,** also those that you do not need. A field that is missing or misspelt is lost, and there is no error. For a result, the log has a warning the first time. For an argument, nobody is told, and the provider sees Java's default for it: a filter with a misspelt field selects too much.
 
 **Leave out a `?` only where Java can have no null,** as with `int` and `boolean`. Otherwise one order without a total fails the whole call. So does a `BigDecimal` beyond the range or precision of `decimal`.
 
 **Every member of an enum, too.** A result with a member that is missing fails the call.
 
-**And every subclass that a provider can send,** with `AddType<T>()`. One that is not registered is read as the class that the contract names, and what it adds is lost, again without a word. A subclass of an exception needs its own `[KeplerFault]`. Otherwise it arrives as a `KeplerException`, and a `catch` of its base class misses it.
+**And every subclass that a provider can send,** with `AddType<T>()`. One that is not registered is read as the class that the contract names, and what it adds is lost, again with no more than a warning. A subclass of an exception needs its own `[KeplerFault]`. Otherwise it arrives as a `KeplerException`, and a `catch` of its base class misses it.
 
 ## 3. Check the contract
 
@@ -120,6 +120,7 @@ Start with the `kepler.conf` of the Java consumer. Keys and defaults are the sam
 |---|---|
 | Meter `Kepler`, `rpc.client.call.duration` | Duration, and failures by `error.type` |
 | Meter `Kepler`, `kepler.client.instances` | How many instances are connected, and how many are not |
+| Meter `Kepler`, `kepler.contract.mismatches` | What a provider sends and the contract does not have, or the reverse. **It should stay at 0.** The log names each field and class once, at level warning. Arguments are not covered: Java does not say what it ignored |
 | Meter `Kepler.ZooKeeper`, `kepler.registry.invalid_nodes` | Registrations that cannot be read |
 
 [Traces and metrics](../../dotnet/README.md#traces-and-metrics) says how to export them.

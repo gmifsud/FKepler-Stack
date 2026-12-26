@@ -47,7 +47,8 @@ A contract is an interface that mirrors the Java one. `test/Shared/OracleContrac
 - `[KeplerExpected]` is Java's `@QuietThrowable` on an exception, and `@QuietMethod` on an operation, where it names the exceptions. See [Traces and metrics](#traces-and-metrics).
 - Every public property needs a public getter and setter, because it is a Java field. `[KeplerIgnore]` leaves one out.
 - Prefer simple types as map keys and set items. A class of yours there is compared by its own `Equals` and `GetHashCode`, so they must cope with keys that a peer chose to collide, and with an object that contains itself. A record copes with neither. Where the key is an `object`, your classes are compared by reference.
-- The catalogue is built when the node starts, and reports every problem at once. It does not know the Java classes, so a missing field gets lost without a word. [Check the contract](../docs/dotnet-port/moving-a-consumer.md#3-check-the-contract) in a test.
+- The catalogue is built when the node starts, and reports every problem at once. It does not know the Java classes, so what a missing field has gets lost, for an argument without a word. [Check the contract](../docs/dotnet-port/moving-a-consumer.md#3-check-the-contract) in a test.
+- A running node warns when a result or a declared exception does not fit its contract: a field that only one side has, or a class within it that is not registered. It does so once for each difference, for the first 200. Your own `IContractObserver` replaces both the log and the [count](#traces-and-metrics). Call `NodeTelemetry.Mismatched` in it to keep the count.
 
 ## Calling a service
 
@@ -394,6 +395,7 @@ Then add an exporter. Garbage collection, memory and threads come from .NET's `S
 | `kepler.compensation.attempts` | `kepler.compensation`, the name of the handler, and `kepler.outcome`: `undone` or `failed` |
 | `kepler.server.connections`, `.requests`, `.request_bytes`, `.reply_bytes` | None. Results below 4 KiB do not count |
 | `kepler.server.waiting_calls` | `kepler.service`. Calls in the [queue](#limits) of a service, if it has one |
+| `kepler.contract.mismatches` | `kepler.type`, the Java name of the registered class. Counts each [difference to the contract](#contracts) once, so alert on any value above 0, not on a rate. There is no series before the first one |
 | `kepler.server.lost`, `.abandoned` | None. Requests that could not be answered, and calls cancelled because the node had to stop |
 
 - **A call counts once,** further attempts included, however it ends. So the number of errors is the number of measurements with `error.type`.

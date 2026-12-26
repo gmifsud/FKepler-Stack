@@ -48,6 +48,7 @@ public static class KeplerServices
             provider.GetRequiredService<References>().Interfaces.Concat(provider.GetServices<Export>().Select(export => export.Interface)),
             GenericClient.WireTypes.Concat(provider.GetServices<KnownType>().Select(known => known.Type))));
         services.TryAddSingleton<PayloadFormats>();
+        services.TryAddSingleton<IContractObserver, ContractLog>();
         services.TryAddSingleton<IChannelFactory>(provider => new SocketChannelFactory(SocketOptionsFrom(provider.GetRequiredService<Settings>())));
         services.TryAddSingleton(provider => new ConnectionSettings(
             provider.GetRequiredService<IChannelFactory>(),
@@ -304,17 +305,20 @@ internal sealed record Reference(ServiceKey Key, Type? Interface, string? Profil
 
 /// <summary>The payload formats of this node.</summary>
 /// <param name="own">What the application has registered. It replaces the built-in format with the same serial.</param>
-internal sealed class PayloadFormats(IEnumerable<IPayloadCodec> own, ServiceCatalogue catalogue, Settings settings)
+internal sealed class PayloadFormats(IEnumerable<IPayloadCodec> own, ServiceCatalogue catalogue, Settings settings, IContractObserver observer)
 {
     // Java's names for them
     private static readonly Dictionary<string, HessianVersion> Names = new(StringComparer.Ordinal) { ["default"] = HessianVersion.Hessian1, ["hessian2"] = HessianVersion.Hessian2 };
 
-    private readonly Dictionary<byte, IPayloadCodec> _codecs = Names.Values.Select(version => new HessianCodec(version, catalogue.Types)).Concat(own)
+    private readonly Dictionary<byte, IPayloadCodec> _codecs = Codecs(catalogue.Types, new ContractDrift(observer)).Concat(own)
         .GroupBy(codec => codec.SerialId).ToDictionary(same => same.Key, same => same.Last());
 
     private readonly byte _requests = Names.TryGetValue(settings.Get(KeplerKeys.Serial), out var version)
         ? (byte)version
         : throw new InvalidSettingException(KeplerKeys.Serial.Name, string.Join(" or ", Names.Keys));
+
+    // What one format has reported, the other need not
+    private static IEnumerable<IPayloadCodec> Codecs(TypeCatalogue types, ContractDrift drift) => Names.Values.Select(version => new HessianCodec(version, types, drift));
 
     public IPayloadCodec ForRequests => _codecs[_requests];
 

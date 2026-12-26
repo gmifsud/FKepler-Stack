@@ -32,6 +32,9 @@ internal static class JavaNames
     public const string CodeField = "code";
     public const string StackTraceField = "stackTrace";
 
+    /// <summary>Whether every Java exception has the field. A .NET exception has its own counterparts.</summary>
+    public static bool IsOfThrowable(string field) => field is MessageField or StackTraceField or "cause" or "suppressedExceptions";
+
     // Of KeplerGenericException
     public const string ClassesField = "classes";
     public const string FieldsField = "fields";

@@ -111,6 +111,11 @@ public sealed class TypeShape
     // Set after construction, because a type can contain itself
     internal void SetMembers(IReadOnlyList<MemberShape> members)
     {
+        for (var index = 0; index < members.Count; index++)
+        {
+            members[index].Index = index;
+        }
+
         Members = members;
         MemberNames = [.. members.Select(member => member.JavaName)];
         _membersByName = members.ToFrozenDictionary(member => member.JavaName, StringComparer.Ordinal);
@@ -128,6 +133,9 @@ public abstract class MemberShape(string name, string javaName, TypeShape shape)
     public string JavaName { get; } = javaName;
 
     public TypeShape Shape { get; } = shape;
+
+    /// <summary>Its position in <see cref="TypeShape.Members"/>.</summary>
+    public int Index { get; internal set; }
 
     public abstract object? GetValue(object owner);
 

@@ -5,9 +5,13 @@ using Kepler.Messages;
 namespace Kepler.Hessian;
 
 /// <summary>Kepler's envelope of bare Hessian values. See docs/dotnet-port/wire-contract.md § Hessian envelope.</summary>
-public sealed class HessianCodec(HessianVersion version, TypeCatalogue types) : IPayloadCodec
+/// <param name="drift">Hears where results and failures do not fit their types.</param>
+public sealed class HessianCodec(HessianVersion version, TypeCatalogue types, ContractDrift? drift = null) : IPayloadCodec
 {
     private const int ArgumentBits = 4;
+
+    private readonly Readable _known = new(types);
+    private readonly Readable _compared = new(types, drift);
 
     public byte SerialId => (byte)version;
 
@@ -58,7 +62,7 @@ public sealed class HessianCodec(HessianVersion version, TypeCatalogue types) : 
             reader.Skip();
         }
 
-        var values = new ValueReader(reader, types, unknownAsMaps: parameters.Contains(types.Untyped));
+        var values = new ValueReader(reader, _known, unknownAsMaps: parameters.Contains(types.Untyped));
         var arguments = new object?[parameters.Count];
         for (var index = 0; index < arguments.Length; index++)
         {
@@ -120,14 +124,14 @@ public sealed class HessianCodec(HessianVersion version, TypeCatalogue types) : 
     {
         var reader = HessianReader.Create(version, payload, keepValues: true);
         Expect(reader, succeeded: true);
-        return result is null ? null : new ValueReader(reader, types, unknownAsMaps: result == types.Untyped).Read(result);
+        return result is null ? null : new ValueReader(reader, _compared, unknownAsMaps: result == types.Untyped).Read(result);
     });
 
     public RemoteFailure ReadFailure(ReadOnlyMemory<byte> payload, IReadOnlyList<TypeShape> faults) => Guard(() =>
     {
         var reader = HessianReader.Create(version, payload, keepValues: true);
         Expect(reader, succeeded: false);
-        return new ValueReader(reader, types).ReadFailure(faults);
+        return new ValueReader(reader, _compared).ReadFailure(faults);
     });
 
     public void WriteResult(IBufferWriter<byte> output, ReadOnlyMemory<byte> correlation, TypeShape? result, object? value) => Guard(() =>
@@ -161,7 +165,7 @@ public sealed class HessianCodec(HessianVersion version, TypeCatalogue types) : 
     public object? ReadValue(ReadOnlyMemory<byte> payload, TypeShape shape) => Guard(() =>
     {
         var reader = HessianReader.Create(version, payload, keepValues: true);
-        var value = new ValueReader(reader, types).Read(shape);
+        var value = new ValueReader(reader, _known).Read(shape);
         reader.ExpectEnd();
         return value;
     });

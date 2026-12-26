@@ -9,9 +9,12 @@ using Kepler.Messages;
 
 namespace Kepler.Hessian;
 
+/// <param name="Drift">Hears of what is not read because the types do not have it.</param>
+internal sealed record Readable(TypeCatalogue Types, ContractDrift? Drift = null);
+
 /// <summary>Creates values. The target type decides what is created. A type name from the peer only selects among registered types.</summary>
 /// <param name="unknownAsMaps">Whether an object whose type is not registered may become a map of its fields.</param>
-internal sealed class ValueReader(HessianReader reader, TypeCatalogue types, bool unknownAsMaps = false)
+internal sealed class ValueReader(HessianReader reader, Readable known, bool unknownAsMaps = false)
 {
     /// <summary>The largest collection created at its declared size. A peer can declare more items than it sends.</summary>
     private const int MaxInitialCapacity = 64;
@@ -165,7 +168,7 @@ internal sealed class ValueReader(HessianReader reader, TypeCatalogue types, boo
         var shape = target.Kind switch
         {
             TypeKind.Array or TypeKind.List or TypeKind.Set => target,
-            TypeKind.Any => types.UntypedList,
+            TypeKind.Any => known.Types.UntypedList,
             _ => throw Mismatch($"a list {token.TypeName}", target),
         };
         var operations = shape.Collection!;
@@ -208,19 +211,19 @@ internal sealed class ValueReader(HessianReader reader, TypeCatalogue types, boo
             return target.Kind == kind || target.Kind == TypeKind.Any ? value : throw Mismatch(token.TypeName, target);
         }
 
-        if (unknownAsMaps && target.Kind == TypeKind.Any && !IsPlainMap(token) && types.FindJavaType(token.TypeName) is null)
+        if (unknownAsMaps && target.Kind == TypeKind.Any && !IsPlainMap(token) && known.Types.FindJavaType(token.TypeName) is null)
         {
             // Both forms have a name. A map can have keys of any type, and the fields of an object are strings in either form
-            return token.Kind == TokenKind.Map ? ReadMap(token, types.UntypedMap, target) : ReadFields(token, target);
+            return token.Kind == TokenKind.Map ? ReadMap(token, known.Types.UntypedMap, target) : ReadFields(token, target);
         }
 
         var shape = target.Kind switch
         {
             TypeKind.Map when token.Kind == TokenKind.Map => target,
             TypeKind.Bean or TypeKind.Enum or TypeKind.Fault => Specific(token.TypeName, target),
-            TypeKind.Any => types.FindJavaType(token.TypeName)
+            TypeKind.Any => known.Types.FindJavaType(token.TypeName)
                 ?? (IsPlainMap(token)
-                    ? types.UntypedMap
+                    ? known.Types.UntypedMap
                     : throw new PayloadException($"{token.TypeName} is not a registered type")),
             _ => throw Mismatch($"an object {token.TypeName}", target),
         };
@@ -239,8 +242,14 @@ internal sealed class ValueReader(HessianReader reader, TypeCatalogue types, boo
     /// <summary>The registered type if the peer sent a subtype of the target. Like Java, takes an unknown name as the target itself.</summary>
     private TypeShape Specific(string javaName, TypeShape target)
     {
-        if (javaName == target.JavaName || types.FindJavaType(javaName) is not { } sent)
+        if (javaName == target.JavaName)
         {
+            return target;
+        }
+
+        if (known.Types.FindJavaType(javaName) is not { } sent)
+        {
+            known.Drift?.Report(MismatchKind.UnknownClass, target, javaName.Length == 0 ? JavaNames.HashMap : javaName);
             return target;
         }
 
@@ -262,11 +271,11 @@ internal sealed class ValueReader(HessianReader reader, TypeCatalogue types, boo
 
     private object ReadFields(in Token token, TypeShape target)
     {
-        var fields = types.UntypedMap.Collection!.Create(0);
+        var fields = known.Types.UntypedMap.Collection!.Create(0);
         Remember(token.Slot, target, fields);
         for (var done = 0; NextField(token, done) is { } field; done++)
         {
-            types.UntypedMap.Collection.Add(fields, field, Read(target));
+            known.Types.UntypedMap.Collection.Add(fields, field, Read(target));
         }
 
         return fields;
@@ -300,15 +309,36 @@ internal sealed class ValueReader(HessianReader reader, TypeCatalogue types, boo
 
     private void ReadMembers(in Token token, TypeShape shape, object value)
     {
+        // Of an unknown class, the class has been reported. That it has more fields follows from that, but not that it has fewer
+        var added = token.TypeName == shape.JavaName ? known.Drift : null;
+        Span<bool> seen = stackalloc bool[known.Drift is null ? 0 : shape.Members.Count];
         for (var done = 0; NextField(token, done) is { } field; done++)
         {
             if (shape.FindMember(field) is { } member)
             {
+                if (known.Drift is not null)
+                {
+                    seen[member.Index] = true;
+                }
+
                 member.SetValue(value, Read(member.Shape));
             }
             else
             {
+                if (added is not null && !(shape.Kind == TypeKind.Fault && JavaNames.IsOfThrowable(field)))
+                {
+                    added.Report(MismatchKind.UnknownField, shape, field);
+                }
+
                 reader.Skip();
+            }
+        }
+
+        for (var index = 0; index < seen.Length; index++)
+        {
+            if (!seen[index])
+            {
+                known.Drift!.Report(MismatchKind.MissingField, shape, shape.Members[index].JavaName);
             }
         }
     }

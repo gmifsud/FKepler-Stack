@@ -97,6 +97,7 @@ Names are in domain vocabulary, and no adapter type appears in a signature.
 | `IChannelListenerFactory`, `IChannelListener` | Driven | Take an address; accept channels | Sockets |
 | `IPayloadCodec` | Driven | Scan an envelope, materialise arguments, write a message. Chosen by serial ID | Hessian |
 | `IConnectionObserver`, `IServerObserver` | Driven | Told about connections to providers, and about what goes wrong while serving | Log |
+| `IContractObserver` | Driven | Told where a result does not fit its contract | Log and metrics |
 | `INodeBoard` | Driven | Show what this node is and how it is configured, and take changes | ZooKeeper |
 | `IRequestValidator` | Driven | Say which rules the arguments of a call break | DataAnnotations |
 | `ICompensationStore` (S9) | Driven | Durable compensation records | File |
@@ -279,5 +280,5 @@ The sign-off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisi
 | [S8](plan-s8.md) | S8a and S8b signed off by the user, 2026-12-24. S8c dropped by the user, 2026-12-26 |
 | [S6](plan-s6.md) | Signed off by the user, 2026-12-25 |
 | [S9](plan-s9.md) | Signed off by the user, 2026-12-25 |
-| [Pilot](plan-pilot.md) | P1 to P3 signed off by the user, 2026-12-26 |
+| [Pilot](plan-pilot.md) | P1 to P3 signed off by the user, 2026-12-26, and built |
 | WIRE-04 and OBS-04 | Dropped from the [matrix](parity-matrix.md) by the user, 2026-12-26 |

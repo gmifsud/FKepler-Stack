@@ -13,7 +13,7 @@ tags: [kepler, dotnet-port, plan, pilot]
 
 # Plan: pilot, one Java consumer moved to .NET
 
-**Status:** P1 to P3 [signed off](#sign-off) on 2026-12-26, with D23 to D25 as recommended. D22 is open.
+**Status:** P1 to P3 [signed off](#sign-off) and built on 2026-12-26, with D23 to D25 as recommended. D22 is open, so the next step is [R0](#r0-choose-the-consumer).
 
 **In short:** one service that only **reads** through Kepler moves to .NET. First it runs in the shadow of the Java one, then it takes over in steps. Java stays ready to take back all calls. The pilot needs three small additions to the port, and one answer that only you have: which service.
 
@@ -90,7 +90,11 @@ I measured results only. For **arguments** the same follows from the code: the w
 - The first time that a payload has a field that the contract lacks, or lacks one that the contract has, there is a warning with the type and the field. The same for a class that is not registered and is read as another. The counter `kepler.contract.mismatches` counts each of them once.
 - **Why both P1 and P2:** P1 compares with a jar, P2 with what is deployed. Different versions of a provider can run at once.
 - **Limits:** names come from a peer, so their number and length are bounded, and control characters are removed. A call without a mismatch must not allocate more than today; the existing benchmark decides.
-- It sees results only. Java does not say what it ignored in arguments. That is what P1 is for.
+- It sees results and exceptions only. Java does not say what it ignored in arguments. That is what P1 is for.
+
+**Learnt while building it:** if a class is not registered, the fields that it adds are not reported as well. They follow from it, and would hide the cause. A field that it lacks is reported, or a misspelt one would stay hidden. The fields that every Java exception has, such as `stackTrace`, are no difference either.
+
+**Measured** on 2026-12-26 with [`Kepler.Bench`](../../dotnet/bench/Kepler.Bench/Program.cs), before and after, in turns: about 10,985 bytes for each call with 16 callers and 11,130 with one, the same on both sides. The decoder alone takes at most 0.1 µs longer, of about 120 µs for a call.
 
 ### P3: packaging
 
@@ -211,7 +215,7 @@ P3 and P1, then R0 and R1, then P2, then R2 and R3. R0 can start today: it needs
 
 | Item | State |
 |---|---|
-| P1 to P3 | Signed off by the user, 2026-12-26 |
+| P1 to P3 | Signed off by the user, 2026-12-26. Built |
 | D23 to D25 | Accepted as recommended, 2026-12-26 |
 | D22 | Open. Only you can answer it |
 | R0 to R3 | Yours to start |
