@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+	<import resource="classpath:kepler-server.xml"/>
+	<bean id="next" class="com.kepler.service.imported.ImportedServiceFactory" parent="kepler.service.imported.abstract">
+		<constructor-arg index="0" value="oracle.Hop"/>
+		<constructor-arg index="1" value=""/>
+		<constructor-arg index="2" value="2"/>
+		<constructor-arg index="3" value=""/>
+	</bean>
+	<bean class="oracle.Hops$First">
+		<constructor-arg ref="kepler.header.context"/>
+		<constructor-arg ref="next"/>
+	</bean>
+</beans>

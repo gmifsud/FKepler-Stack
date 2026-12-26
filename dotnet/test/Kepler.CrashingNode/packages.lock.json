@@ -1,0 +1,45 @@
+{
+  "version": 2,
+  "dependencies": {
+    "net10.0": {
+      "kepler.core": {
+        "type": "Project"
+      },
+      "kepler.hessian": {
+        "type": "Project",
+        "dependencies": {
+          "Kepler.Core": "[1.0.0, )"
+        }
+      },
+      "kepler.hosting": {
+        "type": "Project",
+        "dependencies": {
+          "Kepler.Core": "[1.0.0, )",
+          "Kepler.Hessian": "[1.0.0, )",
+          "Kepler.Sockets": "[1.0.0, )",
+          "Kepler.ZooKeeper": "[1.0.0, )"
+        }
+      },
+      "kepler.sockets": {
+        "type": "Project",
+        "dependencies": {
+          "Kepler.Core": "[1.0.0, )"
+        }
+      },
+      "kepler.zookeeper": {
+        "type": "Project",
+        "dependencies": {
+          "Kepler.Core": "[1.0.0, )",
+          "Kepler.Hessian": "[1.0.0, )",
+          "ZooKeeperNetEx": "[3.4.12.4, )"
+        }
+      },
+      "ZooKeeperNetEx": {
+        "type": "CentralTransitive",
+        "requested": "[3.4.12.4, )",
+        "resolved": "3.4.12.4",
+        "contentHash": "YECtByVSH7TRjQKplwOWiKyanCqYE5eEkGk5YtHJgsnbZ6+p1o0Gvs5RIsZLotiAVa6Niez1BJyKY/RDY/L6zg=="
+      }
+    }
+  }
+}

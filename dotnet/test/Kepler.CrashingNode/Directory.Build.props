@@ -1,0 +1,4 @@
+<Project>
+  <!-- Not a test project, although it is next to them -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../../'))" />
+</Project>

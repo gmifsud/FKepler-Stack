@@ -1,7 +1,7 @@
 ---
 title: Parity matrix
 type: parity-matrix
-status: proposed
+status: accepted
 date: 2026-12-23
 revision: ddec6bf
 tags: [kepler, dotnet-port, parity]
@@ -31,16 +31,16 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-INV-01 | Typed client proxy | CGLIB proxy per interface (`service/imported/ImportedServiceFactory.java:124-155`) | Yes | **Keep**, with `DispatchProxy` | S3 |
 | KP-INV-02 | Service identity | Exact match on name, version, catalog (`service/Service.java:43-79`) | Yes | **Keep** | S1 |
 | KP-INV-03 | Synchronous call | Caller blocks (`connection/impl/DefaultConnect.java:443`) | Yes | **Enhance:** `Task`-based. No blocking API | S3 |
-| KP-INV-04 | Asynchronous call | `Future` return types work. `AsyncContext` needs a switch. `@Async` is inert (`invoker/async/AsyncInvoker.java:37`, `:84`) | Part | **Fix:** every call is a `Task` with a `CancellationToken`. A `[OneWay]` operation returns once the frame is written | S3 |
-| KP-INV-05 | In-process short-circuit | Skips the network when the service is local, but only after routing found a remote host (`invoker/impl/ActualInvoker.java:119-127`) | Yes | **Fix:** no remote host needed. Same policies apply as for remote calls | S4 |
+| KP-INV-04 | Asynchronous call | `Future` return types work. `AsyncContext` needs a switch. `@Async` is inert (`invoker/async/AsyncInvoker.java:37`, `:84`) | Part | **Fix:** every call is a `Task` with a `CancellationToken`. A `[KeplerOneWay]` operation returns once the frame is handed to the connection | S3 |
+| KP-INV-05 | In-process short-circuit | Skips the network when the service is local, but only after routing found a remote host (`invoker/impl/ActualInvoker.java:119-127`) | Yes | **Fix:** no remote host needed. Same deadline, context and failures as for remote calls. As in Java, nothing is copied, and credentials and reject rules do not apply. A call that wants a tag which the node lacks goes to the network | S4 |
 | KP-INV-06 | Fork/join | One request per tag, results merged. The branch counter is racy, so it can hang (`invoker/forkjoin/impl/ForkJoinInvoker.java:273-313`) | No | **Fix:** structured `Task.WhenAll` with one overall deadline | S9 |
 | KP-INV-07 | `@Broadcast` | Inert: calls one host *M*. The lookup compares `Method` with `MethodInfo` (`invoker/impl/BroadcastInvoker.java:80`, `:106`) | No | **Fix:** calls every matching host ([decision D1](spec.md#decisions-needed)) | S9 |
 | KP-INV-08 | `@Compete` | Inert (`invoker/impl/CompeteInvoker.java:86`, `:112`) | No | **Fix:** first success wins and the rest are cancelled. Idempotent operations only | S9 |
 | KP-INV-09 | Generic calls, client | Calls without DTO classes (`generic/reflect/impl/DefaultService.java:66-84`) | Yes | **Keep** | S3 |
 | KP-INV-10 | Generic calls, server | `@Generic` methods accept them, with 18 convertors (`generic/reflect/analyse/impl/DefaultAnalyser.java:159-177`) | Yes | **Keep** the opt-in. Convert to declared parameter types, with no "first element of a list" coercion | S8 |
 | KP-INV-11 | Result cache | Count-based, zero-argument methods only. Its documented key is never read (`cache/impl/DefaultContext.java:57`) | No | **Drop:** use `HybridCache` in the application | — |
-| KP-INV-12 | Mock fallback | Answers routing failures from a mocker (`invoker/impl/ActualInvoker.java:129-132`) | No | **Keep** as a fallback delegate per service | S5 |
-| KP-INV-13 | Forced degradation | Always answers from the mocker (`invoker/impl/DemoteInvoker.java:49-61`) | No | **Keep**, same delegate as KP-INV-12 | S5 |
+| KP-INV-12 | Mock fallback | Answers routing failures from a mocker (`invoker/impl/ActualInvoker.java:129-132`) | No | **Keep** as a local implementation of the contract, for calls that nobody can have run | S5 |
+| KP-INV-13 | Forced degradation | Always answers from the mocker (`invoker/impl/DemoteInvoker.java:49-61`) | No | **Keep**, same implementation as KP-INV-12. Without one, the call fails | S5 |
 | KP-INV-14 | Method overloads | Resolved from argument types (`method/impl/ActualMethods.java:52-58`) | Yes | **Keep.** Ambiguous overloads fail at start-up | S4 |
 | KP-INV-15 | Client-side validation | `RequestValidation` beans, JSR-303 optional (`protocol/validation/ChainedValidation.java:48-55`) | No | **Keep** as a validator port with a DataAnnotations adapter | S8 |
 
@@ -51,10 +51,10 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-WIRE-01 | Length-prefixed frames | 4 bytes by default (`connection/codec/CodecHeader.java:20`) | Yes | **Keep**, 4 bytes only | S3 |
 | KP-WIRE-02 | Hessian 1 | Default serial (`serial/SerialID.java:13-20`, `serial/hessian/Hessian1Serial.java:29-35`) | Yes | **Keep** | S1 |
 | KP-WIRE-03 | Hessian 2 | By name (`serial/hessian/Hessian2Serial.java:22-24`) | No | **Keep** | S1 |
-| KP-WIRE-04 | JSON | List and set results fail in Java clients *M* (`protocol/impl/JacksonInner.java:71-75`) | No | **Fix:** read both spellings, write the one Java can read. Lists of beans or `Long` stay unreadable for Java clients *M*, so fail them clearly | S8 |
+| KP-WIRE-04 | JSON | List and set results fail in Java clients *M* (`protocol/impl/JacksonInner.java:71-75`) | No | **Drop:** no node is known to use it, and every Java node reads Hessian. A Java caller set to `jackson` gets no reply from a .NET provider, whose log says `There is no payload format 2`. The [design](plan-s8.md#s8c-json-only-if-needed) is kept | — |
 | KP-WIRE-05 | Generic serial 10 | Broken | No | **Drop** | — |
-| KP-WIRE-06 | `float` parameter | Times out *M* (`serial/hessian/HessianSerial.java:392-398`) | — | **Fix:** the client sends the type name `java.lang.Float`, which Java providers accept *M*. The server accepts both names | S1 |
-| KP-WIRE-07 | `char` parameter | `NoSuchMethodException` *M* | — | **Fix** on the server. Java providers still refuse it, with a clear error *M* | S1 |
+| KP-WIRE-06 | `float` parameter | Times out *M* (`serial/hessian/HessianSerial.java:392-398`) | — | **Fix:** the client sends the type name `java.lang.Float`, which Java providers accept *M*. The server accepts both names (S4) | S1 |
+| KP-WIRE-07 | `char` parameter | `NoSuchMethodException` *M* | — | **Fix** on the server (S4). Java providers still refuse it, with a clear error *M* | S1 |
 | KP-WIRE-08 | Boxed `Byte`, `Short`, `Float` results on Hessian 1 | `ClassCastException` *M* | — | **Fix:** decode into the declared return type | S1 |
 | KP-WIRE-09 | Null `Float` or `Byte` argument | `NullPointerException` *M* (`serial/hessian/HessianSerial.java:197-199`) | — | **Fix** | S1 |
 | KP-WIRE-10 | `LocalDateTime` | Fixed +8 offset. Shrinks fractions a thousandfold *M* (`com/caucho/hessian/io/LocalDateTimeDeserializer.java:57-58`) | — | **Fix** the read. Keep +8 on the wire. Refuse to send Java a fraction with negative epoch milliseconds | S1 |
@@ -87,8 +87,8 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | ID | Capability | Java today | On | Port | Slice |
 |---|---|---|---|---|---|
 | KP-RES-01 | Weighted random | Weight = host priority (`router/routing/LoadBalance.java:46-66`) | Yes | **Keep.** All weights zero: choose uniformly | S3 |
-| KP-RES-02 | Weighted round robin | From the 27th default-weight host on, none gets traffic (`router/routing/RoundRobinLoadBalance.java:26-28`) | No | **Fix:** one 64-bit counter per service | S5 |
-| KP-RES-03 | Tag routing | Ordered preference, then untagged hosts (`host/impl/DefaultHosts.java:178-186`, `host/impl/DefaultHostContext.java:131-149`) | Yes | **Keep** the order: matching tag, else untagged, else fail. **Fix** hosts published with several tags | S3 |
+| KP-RES-02 | Weighted round robin | From the 27th default-weight host on, none gets traffic (`router/routing/RoundRobinLoadBalance.java:26-28`) | No | **Fix:** a 64-bit counter per service and tag, off by default as in Java | S5 |
+| KP-RES-03 | Tag routing | Ordered preference, then untagged hosts (`host/impl/DefaultHosts.java:178-186`, `host/impl/DefaultHostContext.java:131-149`) | Yes | **Keep** the order: matching tag, else untagged, else fail. The setting `host.tag` counts without `headers.enabled`, which Java clients need. **Fix** hosts published with several tags | S3 |
 | KP-RES-04 | Location weight | Adds a per-location weight (`router/routing/LoadBalance.java:46-50`) | No | **Keep** | S5 |
 | KP-RES-05 | Pin a call to one instance | Thread-local. The next routed call consumes it, whichever service that is (`router/filter/sid/SIDSelector.java:27-43`) | No | **Fix:** an option on the call | S5 |
 | KP-RES-06 | Routing retry | Every 500 ms for 3 s, only before anything was sent (`invoker/impl/ActualInvoker.java:117-154`) | Yes | **Keep.** After a write, retry only if the [failure model](spec.md#failure-model) marks the code safe, or the outcome is `DEADLINE_EXCEEDED` or `CONNECTION_LOST` and the operation is marked idempotent | S3 |
@@ -99,7 +99,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-RES-11 | Reconnect | Fixed 5 s, one host at a time (`connection/impl/DefaultConnects.java:25`) | Yes | **Enhance:** exponential backoff with jitter, hosts in parallel | S3 |
 | KP-RES-12 | Dead connections | No heartbeat. Pending calls wait for their timeout (`connection/impl/DefaultConnect.java:406-410`) | — | **Fix:** TCP keepalive, and pending calls fail when the channel closes (REL-001) | S3 |
 | KP-RES-13 | Header isolation | Headers leak into later calls on the same thread (`service/imported/ImportedServiceFactory.java:151-155`) | — | **Fix:** an immutable context per call | S3 |
-| KP-RES-14 | Quiet exceptions | Marked exceptions are not logged or counted as failures (`service/impl/QuietExceptions.java:103-116`) | Yes | **Keep** as an "expected failure" marker | S5 |
+| KP-RES-14 | Quiet exceptions | Marked exceptions are not logged or counted as failures (`service/impl/QuietExceptions.java:103-116`) | Yes | **Keep** as an "expected failure" marker | S7 |
 
 ## Server
 
@@ -107,11 +107,11 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 |---|---|---|---|---|---|
 | KP-SRV-01 | Always reply | Decode, reject, token and deadline failures get no reply (`connection/impl/DefaultServer.java:344-354`) | — | **Fix:** one reply for every request whose ACK can be read (REL-001) | S4 |
 | KP-SRV-02 | Failure mapping | Sends the root cause, so a declared exception with a cause is lost *M* (`service/exported/DefaultContext.java:185-208`) | Yes | **Fix:** send the declared exception, and codes for the rest (ERR-002) | S4 |
-| KP-SRV-03 | Worker isolation | User code runs on the I/O thread when the pool is full (`thread/ThreadFactory.java:65`) | — | **Fix:** bounded queue. When full, reply `RESOURCE_EXHAUSTED` | S4 |
+| KP-SRV-03 | Worker isolation | User code runs on the I/O thread when the pool is full (`thread/ThreadFactory.java:65`) | — | **Fix:** never on the I/O loop of a connection. A bounded number at once, else reply `RESOURCE_EXHAUSTED`. Services must be asynchronous, because they share the thread pool of the process | S4 |
 | KP-SRV-04 | Per-service pools (`@Queue`) | Inert: the guard is inverted (`queue/impl/QueueExecutorImpl.java:76`, `:87`) | No | **Fix:** per-service concurrency and queue limits ([D1](spec.md#decisions-needed)) | S5 |
-| KP-SRV-05 | Connection limit | Unlimited by default, and admits one fewer than configured (`connection/impl/ResourceHandler.java:25`, `:31`) | No | **Fix:** finite default, plus a cap on total buffered bytes (NET-001) | S4 |
+| KP-SRV-05 | Connection limit | Unlimited by default, and admits one fewer than configured (`connection/impl/ResourceHandler.java:25`, `:31`) | No | **Fix:** finite default, plus caps on the bytes that arrive, are worked on and wait to be sent, and on the time that a frame takes to arrive (NET-001) | S4 |
 | KP-SRV-06 | Port scan | Tries 1,000 ports from 9876, with a check-then-bind race (`host/impl/ServerHost.java:124-134`) | Yes | **Fix:** bind, then publish the bound port | S4 |
-| KP-SRV-07 | Start-up order | Bind, register, publish (`zookeeper/ZkContext.java:347-357`) | Yes | **Keep** | S4 |
+| KP-SRV-07 | Start-up order | Bind, register, publish (`zookeeper/ZkContext.java:347-357`) | Yes | **Keep.** Publishes once the whole host has started | S4 |
 | KP-SRV-08 | Shutdown | Weight to 0, wait 500 ms, interrupt running calls. Only under `Start` (`main/impl/Start.java:169-191`) | Part | **Enhance:** withdraw, keep accepting for a grace period while clients notice, then refuse, drain to a deadline and close. In every host | S4 |
 | KP-SRV-09 | Start-up hook, PID file, plugin XML scan | `Prepare`, `StartPID`, `Start` (JDK 8 only *M*) | Yes | **Drop:** the .NET generic host and the process manager cover these | — |
 | KP-SRV-10 | HTTP tag filter | Servlet filter (`connection/http/TagFilter.java:46-53`) | No | **Keep** as a small ASP.NET Core middleware sample, not a package | S5 |
@@ -123,7 +123,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-SEC-01 | Access token | Checked after decoding. If the check is on but no token is configured, a request without one passes (`token/impl/AccessTokenContext.java:51-65`) | No | **Fix:** checked before arguments are materialised, constant-time, a missing token is refused (SEC-002) | S4 |
 | KP-SEC-02 | Connect token | Published in the registry, so it proves only registry access (`token/impl/ConnectTokenContext.java:29-41`) | No | **Keep** for calling Java providers. A .NET provider publishes one only if asked (SEC-004) | S4 |
 | KP-SEC-03 | Reject rules | By service, by reverse-DNS name, or both (`connection/reject/AddressReject.java:35-41`) | No | **Fix:** node-wide IP or CIDR rules on connect, and per-service rules after the scan | S4 |
-| KP-SEC-04 | Published configuration | Includes tokens and every JVM property (`config/PropertiesUtils.java:104`, `:335-339`) | Yes | **Fix:** allow-listed keys only (SEC-004) | S6 |
+| KP-SEC-04 | Published configuration | Includes tokens, the ZooKeeper credential and every JVM property (`config/PropertiesUtils.java:104`, `:335-339`). The status node has the command line, with every secret in it (`admin/status/impl/StatusStartup.java:61`) | Yes | **Fix:** allow-listed keys only (SEC-004) | S6 |
 | KP-SEC-05 | Transport encryption | None | — | **Later candidate:** see [spec § Not in scope](spec.md#not-in-scope) | — |
 
 ## Configuration
@@ -131,11 +131,11 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | ID | Capability | Java today | On | Port | Slice |
 |---|---|---|---|---|---|
 | KP-CFG-01 | Key names | 203 lower-cased Java names ([list](../configuration-keys.md)) | Yes | **Keep** the names of every key the port honours. Unknown Kepler keys log a warning | S0 |
-| KP-CFG-02 | Layered sources | Seven levels | Yes | **Keep** through `IConfiguration`. Reads `.conf` files | S0 |
+| KP-CFG-02 | Layered sources | Seven levels | Yes | **Keep** through `IConfiguration`. Reads `.conf` files. **Stricter:** a missing file, unless it is optional, or a malformed `\u` escape stops the start. Java logs it and starts with what it has read | S0 |
 | KP-CFG-03 | Profiles | `<profile>.<key>`, then `<key>` (`config/PropertiesUtils.java:257-259`) | No | **Keep**, case-insensitive | S0 |
 | KP-CFG-04 | Runtime push | Per-node merge through ZooKeeper (`config/impl/DefaultConfig.java:127-135`) | Yes | **Enhance:** validate the whole push, then apply all of it or none | S6 |
 | KP-CFG-05 | Push persistence | Off. Writes every JVM property to the file (`config/PropertiesUtils.java:208-229`) | No | **Drop:** configuration belongs to the deployment | — |
-| KP-CFG-06 | Empty value | Counts as set, so an empty number throws (`config/PropertiesUtils.java:242-244`) | — | **Fix:** empty means unset for numbers and booleans | S0 |
+| KP-CFG-06 | Empty value | Counts as set, so an empty number throws (`config/PropertiesUtils.java:242-244`) | — | **Fix:** empty means unset for numbers and booleans. A boolean other than `true` or `false` is an error, where Java reads it as false | S0 |
 
 ## Observability and admin
 
@@ -144,7 +144,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-OBS-01 | Trace propagation | Flat `trace` ID. No parent links. Removed by nodes with tracing off (`header/impl/TraceProcessor.java:45-67`) | No | **Enhance:** W3C `traceparent` with `ActivitySource`, plus the legacy headers. Never strip | S7 |
 | KP-OBS-02 | Call metrics | Count, errors, timeouts, time per host pair. `max` holds the sum (`admin/transfer/impl/DefaultTransfer.java:138-145`) | No | **Fix**, as `Meter` instruments | S7 |
 | KP-OBS-03 | Node metrics | GC, memory, threads, queue waits (`admin/status/impl/StatusGC.java:53-64`) | No | **Enhance:** the .NET runtime meters, plus Kepler's queue, pending and undecodable counts | S7 |
-| KP-OBS-04 | Kepler-Admin feeds | Three feeder services at version `0.0.8` (`admin/status/Feeder.java:13-23`) | No | **Keep** as an optional adapter over KP-OBS-01 to 03 ([D4](spec.md#decisions-needed)) | S7 |
+| KP-OBS-04 | Kepler-Admin feeds | Three feeder services at version `0.0.8` (`admin/status/Feeder.java:13-23`) | No | **Drop:** nobody is known to run Kepler-Admin, its receiving side is not here to test against, and KP-OBS-01 to 03 cover the content ([D4](plan-s7-s5.md#decisions)) | — |
 | KP-OBS-05 | Status and configuration nodes | One per node (`zookeeper/ZkContext.java:221-255`) | Yes | **Keep**, with KP-SEC-04 applied | S6 |
 | KP-OBS-06 | Rankings, trends, dashboards | Not in this repository (`README.md` diagrams) | — | **External:** any OpenTelemetry backend | — |
 
@@ -167,4 +167,4 @@ Rows are counted by their first disposition.
 
 | Keep | Fix | Enhance | Drop | External | Later candidate | Total |
 |---|---|---|---|---|---|---|
-| 31 | 43 | 7 | 4 | 1 | 1 | 87 |
+| 30 | 42 | 7 | 6 | 1 | 1 | 87 |

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="ZooKeeperNetEx" />
+    <ProjectReference Include="../Kepler.Core/Kepler.Core.csproj" />
+    <ProjectReference Include="../Kepler.Hessian/Kepler.Hessian.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kepler.Contract.Tests" />
+    <InternalsVisibleTo Include="Kepler.Interop.Tests" />
+  </ItemGroup>
+
+</Project>

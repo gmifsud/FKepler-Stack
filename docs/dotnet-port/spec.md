@@ -1,7 +1,8 @@
 ---
 title: "PRD: Kepler for .NET"
 type: prd
-status: proposed (awaiting sign-off)
+status: accepted (S0 to S9, S8 without JSON)
+accepted: 2026-12-23
 date: 2026-12-23
 baseline: ddec6bf
 decision: adr/0002
@@ -10,7 +11,7 @@ tags: [kepler, dotnet-port, prd, spec]
 
 # PRD: Kepler for .NET
 
-**Status:** proposed. No .NET project code is written until this is signed off. See [Sign-off](#sign-off).
+**Status:** signed off for slices S0 to S4, and for [S7 and S5](plan-s7-s5.md), on 2026-12-23. [S8](plan-s8.md) followed on 2026-12-24, without JSON. [S6](plan-s6.md) followed on 2026-12-25. [S9](plan-s9.md) followed on the same day. See [Sign-off](#sign-off).
 
 | Read | For |
 |---|---|
@@ -26,18 +27,18 @@ Kepler's Java stack compiles and runs, but only comfortably on JDK 8. Its transp
 
 **Objective:** a .NET library with at least the working and intended capabilities of the Java stack, which can join an existing Kepler estate without changes to the Java nodes.
 
-**Why interoperability is required.** This is my assumption, not something you stated. Without it this would be a new RPC framework, and gRPC would be the better answer. With it, services can move to .NET one at a time. It is feasible: throwaway .NET 10 probes have already called a live Java provider and served an unmodified Java consumer, both discovered through ZooKeeper.
+**Why interoperability is required** (decision D2). Without it this would be a new RPC framework, and gRPC would be the better answer. With it, services can move to .NET one at a time. It is feasible: throwaway .NET 10 probes have already called a live Java provider and served an unmodified Java consumer, both discovered through ZooKeeper.
 
 ## Goals and success criteria
 
 | # | Goal | Measured by |
 |---|---|---|
 | G1 | Interoperate with unmodified Java nodes | All four client and server pairings match the oracle's table of expected results, on Hessian 1 and 2. The table is case × pairing, and it lists the cases Java itself fails, such as `char`. Generic calls **to** a .NET server join the table in S8 |
-| G2 | Parity | Every Keep, Fix and Enhance row in the matrix has a passing test that names its ID. **Reached after S9, not at M1** |
+| G2 | Parity | Every Keep, Fix and Enhance row in the matrix has a passing test that names its ID. **Reached on 2026-12-26,** after S9, when JSON (WIRE-04) and the Kepler-Admin feeds (OBS-04) were dropped |
 | G3 | No silent failures | A property test finds no request with a readable ACK that gets zero or two replies |
 | G4 | Safe by default | Every rule in [standards.md](../standards.md) that applies to the slices delivered has a passing test |
 | G5 | Replaceable edges | An architecture test proves the core references only the .NET base library |
-| G6 | No performance regression | On the same machine, throughput and p99 latency are no worse than Java's, within a stated tolerance. S0 fixes the workload, the tolerance and the Java baseline before any .NET number exists |
+| G6 | No performance regression | On the same machine, throughput and p99 latency are no worse than Java's, within a stated tolerance. [performance.md](performance.md) fixes the workload, the tolerance and the Java baseline |
 
 ### Not in scope
 
@@ -91,20 +92,18 @@ Names are in domain vocabulary, and no adapter type appears in a signature.
 | Port | Side | Purpose | First adapter |
 |---|---|---|---|
 | `ICallInvoker` | Driving | Invoke an operation | Proxy, generic client |
-| `IRequestDispatcher` | Driving | Handle one received request | Socket server |
-| `INodeLifecycle` | Driving | Start, withdraw, drain, stop | .NET generic host |
 | `IServiceRegistry` | Driven | Publish, withdraw, observe instances | ZooKeeper |
 | `IChannelFactory`, `IChannel` | Driven | Connect; send a frame; receive frames; report closure | Sockets with `System.IO.Pipelines` |
+| `IChannelListenerFactory`, `IChannelListener` | Driven | Take an address; accept channels | Sockets |
 | `IPayloadCodec` | Driven | Scan an envelope, materialise arguments, write a message. Chosen by serial ID | Hessian |
-| `ICallObserver` | Driven | Told about each attempt and outcome | OpenTelemetry-compatible meters and activities |
-| `ISettingsSource` | Driven | Supply validated setting changes | ZooKeeper push |
-| `ICredentialPolicy` | Driven | Attach and check credentials | Access token, connect token |
-| `IRequestValidator` | Driven | Validate arguments | DataAnnotations |
-| `ICompensationStore` | Driven | Durable compensation records | File |
+| `IConnectionObserver`, `IServerObserver` | Driven | Told about connections to providers, and about what goes wrong while serving | Log |
+| `INodeBoard` | Driven | Show what this node is and how it is configured, and take changes | ZooKeeper |
+| `IRequestValidator` | Driven | Say which rules the arguments of a call break | DataAnnotations |
+| `ICompensationStore` (S9) | Driven | Durable compensation records | File |
 
 `TimeProvider` is the clock port. It is in the base library and has a test double.
 
-**A port is added in the slice that needs it, not before.** The Java stack has 17 extension interfaces, and most have one implementation.
+**A port is added in the slice that needs it, not before.** Dispatching a request, the life cycle of a node and credentials turned out to need none: each has one implementation, in the core or in the hosting project. Telemetry needs none either: `ActivitySource` and `Meter` in the base library already are one ([D7](plan-s7-s5.md#decisions)). The Java stack has 17 extension interfaces, and most have one implementation.
 
 ### Projects
 
@@ -118,6 +117,7 @@ dotnet/
   test/Kepler.Core.Tests           unit tests with fakes, architecture test
   test/Kepler.Contract.Tests       one suite per port, run against the fake and the real adapter
   test/Kepler.Interop.Tests        .NET against live Java nodes
+  bench/Kepler.Bench               the workload of performance.md for .NET
   oracle/                          the Java side of the interop tests
 ```
 
@@ -134,10 +134,9 @@ JSON, DataAnnotations and the compensation store become projects only if they br
 
 1. **On connect:** address rules and the connection limit. An oversized frame closes the connection and is logged and counted. **It cannot be answered,** because the ACK is the last field of a request.
 2. **Scan** the envelope without creating service objects: headers, service, method, type names, ACK. See the [two-pass design](wire-contract.md#2-hessian-envelope-serials-0-and-1).
-3. From here on, the server always replies.
+3. From here on, the server always replies. If the node already works on as many requests as it may, it replies `RESOURCE_EXHAUSTED`. S5 adds limits per service.
 4. Check service-level reject rules, credentials and deadline, then find the operation.
-5. Take a slot in the bounded queue, or reply `RESOURCE_EXHAUSTED`. S4 has one queue for the node; S5 adds limits per service.
-6. **Materialise** the arguments into the operation's own parameter types. Validate, invoke and reply.
+5. **Materialise** the arguments into the operation's own parameter types. Validate, invoke and reply.
 
 ### Failure model
 
@@ -185,7 +184,7 @@ public interface IEchoService
 builder.Services.AddKepler(kepler => kepler
     .UseZooKeeper("zk1:2181")
     .Serve<IEchoService, EchoService>()
-    .Reference<IInventoryService>());
+    .AddClient<IInventoryService>());
 ```
 
 By default `EchoAsync` maps to the Java method `echo`. An attribute overrides the name.
@@ -204,21 +203,29 @@ Ranked by value against cost. Each is a row in the matrix.
 
 ## Build plan
 
-Data layer first, as you prefer. **Sign-off covers S0 to S4 only.** S5 to S9 are an outline that I will re-plan with what M1 teaches. **M1 is interoperability, not parity.** Parity needs S5 to S9 as well, and dropping any row from them is your decision.
+Data layer first, as you prefer. **Sign-off covers S0 to S9, apart from S8c.** **M1 is interoperability, not parity.** Parity needs S5 to S9 as well, and dropping any row from them is your decision.
 
 | Slice | Delivers | Exit test |
 |---|---|---|
-| **S0** Oracle | Solution skeleton. The Java oracle moved from my scratch space into `dotnet/oracle`. Workload and Java performance baseline. `.conf` reader with profiles | Java to Java matches the expected-result table from one command. The architecture test fails on a planted violation |
-| **S1** Codec | Hessian 1 and 2, two-pass envelope, service catalogue, limits | All Hessian vectors decode. Random representable values survive Java round trips, except those the contract lists as Java faults, such as `LocalDateTime` fractions. Unregistered types are refused. The scanner survives fuzzing, and never allocates from a length the peer declared |
-| **S2** Registry | Publish, observe, reconcile, recover | A real Java reader decodes our nodes. A garbage node affects only itself. Session expiry recovers |
-| **S3** Client | Framing, channels, pending calls, routing with tags, proxy, generic client | The .NET client matches the table against a Java provider. An untagged call never reaches a tagged provider. Killing the provider fails its calls at once |
-| **S4** Server | Dispatch, auth, limits, failure mapping, drain | An unmodified Java client matches the table against .NET. A rolling stop under load causes no failed Java call |
+| **S0** Oracle. **Done** | Solution skeleton. The Java oracle, in `dotnet/oracle`. Workload and Java performance baseline. `.conf` reader with profiles | Java to Java matches the expected-result table from one command. The architecture test fails on a planted violation |
+| **S1** Codec. **Done** | Hessian 1 and 2, two-pass envelope, service catalogue, limits | All Hessian vectors decode, except the registry node (S2) and the arguments of generic calls (S8), which are only scanned. Random representable values survive Java round trips, except those the contract lists as Java faults, such as `LocalDateTime` fractions. Unregistered types are refused. The scanner survives fuzzing, and never allocates from a length the peer declared |
+| **S2** Registry. **Done** | Publish, observe, reconcile, recover | A real Java reader decodes our nodes. A garbage node affects only itself. Session expiry recovers |
+| **S3** Client. **Done** | Framing, channels, pending calls, routing with tags, proxy, generic client | The .NET client matches the table against a Java provider. An untagged call never reaches a tagged provider. Killing the provider fails its calls at once |
+| **S4** Server. **Done** | Dispatch, auth, limits, failure mapping, drain | An unmodified Java client matches the table against .NET. A rolling stop under load causes no failed Java call |
 | **M1** | **Four-way interop. First usable release, and the re-planning point** | G1, G3, G4, G5 and G6 |
-| S5 Resilience | Breaker, limiters, per-service queues, fallback, deadlines across hops | Fault-injection tests |
-| S6 Configuration | Push, status and configuration nodes | A bad push changes nothing |
-| S7 Observability | Traces, meters, Kepler-Admin feeds | One trace spans Java, .NET and Java |
-| S8 Formats | JSON, generic server, validation | JSON vectors |
-| S9 Patterns | Fork/join, broadcast, compete, compensation | Crash-restart test never compensates a finished call |
+| **S5a** Routing and deadlines. **Done** | [Plan](plan-s7-s5.md#s5a-routing-and-deadlines) | An operation two hops away is cancelled when the budget ends |
+| **S5b** Protecting the caller. **Done** | [Plan](plan-s7-s5.md#s5b-protecting-the-caller) | A hung provider stops getting calls, and recovers |
+| **S5c** Protecting the provider. **Done** | [Plan](plan-s7-s5.md#s5c-protecting-the-provider) | A saturated service and a greedy caller cost nobody else a call |
+| **S6a** Status and configuration nodes. **Done** | [Plan](plan-s6.md#s6a-status-and-configuration-nodes) | A Java reader decodes both, and neither has a secret |
+| **S6b** Push. **Done** | [Plan](plan-s6.md#s6b-push) | A bad push changes nothing |
+| **S6c** Sender. **Done** | [Plan](plan-s6.md#s6c-sender-if-you-have-none) | It says whether a push was applied or refused |
+| **S7** Observability. **Done** | [Plan](plan-s7-s5.md#s7-observability). Came before S5 | One trace spans Java, .NET and Java |
+| **S8a** Generic server. **Done** | [Plan](plan-s8.md#s8a-generic-server) | The generic rows of the table pass for all pairings |
+| **S8b** Validation. **Done** | [Plan](plan-s8.md#s8b-validation) | Invalid arguments never leave a validating caller, and never reach a validating service |
+| S8c JSON. **Dropped** | [Plan](plan-s8.md#s8c-json-only-if-needed), kept in case a node turns out to use it | — |
+| **S9a** Fork/join and broadcast. **Done** | [Plan](plan-s9.md#s9a-all-of-them) | A missing tag or instance is a failure, never a result with a gap |
+| **S9b** Compensation. **Done** | [Plan](plan-s9.md#s9b-compensation) | After `kill -9` at any point: a call whose success the application has seen is never undone, and any whose success is not on the disk is undone at least once |
+| **S9c** Compete. **Done** | [Plan](plan-s9.md#s9c-the-fastest) | One slow instance does not slow down the call |
 
 Each slice is test-first, reviewed independently and pushed separately.
 
@@ -237,33 +244,39 @@ Each slice is test-first, reviewed independently and pushed separately.
 |---|---|---|---|
 | Deployed Java nodes differ from this revision | Medium | High | Compare class names with a live registry before the first shared deployment |
 | A bad .NET node stops discovery in Java consumers | Low | **High** | A Java reader decodes every payload in S2. Trial on a separate root path first |
-| `ZooKeeperNetEx` was last released in 2019 | High | Medium | It works on .NET 10 against ZooKeeper 3.4.6 (probed). It sits behind `IServiceRegistry`, so it can be replaced alone |
+| `ZooKeeperNetEx` was last released in 2019 | High | Medium | It works on .NET 10 against ZooKeeper 3.4.6 (probed). **It sometimes drops a healthy connection,** above all when two messages arrive at once: `SocketContext.GetResult` takes a completed receive without data for a reset. The session survives and the registry tries again after 0.1 s, so the log has a warning and nothing is lost. It sits behind `IServiceRegistry`, so it can be replaced alone |
 | No maintained .NET Hessian library was found | Certain | Medium | Purpose-built codec, tested against Java in both directions |
 | Licence is unclear: this repository has no `LICENSE` file | Certain | High if published | Fine for internal work. Settle it before publishing packages ([D5](#decisions-needed)) |
-| Users rely on a Java defect | Low | Medium | Every deviation is a **Fix** row, and M1 release notes list them |
+| Users rely on a Java defect | Low | Medium | Every deviation is a **Fix** row, and the [M1 notes](m1.md) list the ones that matter |
 | Scope: 87 rows | Medium | Medium | M1 is usable alone. Re-plan S5 to S9 there, with any dropped row put to you |
 | Java payloads over the 16 MiB frame limit stop working against .NET | Low | High for those services | The limit is configurable. Measure real payload sizes before moving a service |
 | Java still creates world-writable nodes, so a hostile peer on the ZooKeeper network can forge or delete registrations | Medium | High | Cannot be fixed from .NET alone. Restrict network access until the Java nodes are gone and the parent ACLs have been restricted, including on parents that already exist ([D6](#decisions-needed)) |
 
 ## Decisions needed
 
+D1 to D4 were accepted on 2026-12-23. D6 was built as recommended. D5 is open. D7 to D9 are in the [plan for S7 and S5](plan-s7-s5.md#decisions). D10 to D13 were accepted on 2026-12-24. They are in the [plan for S8](plan-s8.md#decisions). D14 to D17 were accepted on 2026-12-25. They are in the [plan for S6](plan-s6.md#decisions). D18 to D21 were accepted on the same day. They are in the [plan for S9](plan-s9.md#decisions).
+
 | # | Question | Recommendation | Alternative |
 |---|---|---|---|
 | **D1** | Does parity mean Java's *intended* or *actual* behaviour? `@Broadcast`, `@Async`, `@Compete` and `@Queue` do nothing today | **Intended**, off by default. Anyone who used the annotation wanted the feature, and off-by-default matches Java's own switches | Actual: leave them out. Less work in S5 and S9, but the port ships dead features or silently drops them |
 | **D2** | Must .NET nodes interoperate with live Java nodes? | **Yes.** It is the main reason to port rather than adopt gRPC | No: drop Hessian and the Java registry format. S1 and S2 shrink sharply, but then compare with gRPC first |
 | **D3** | Where does the code live? | **`dotnet/` in this repository.** It shares the vectors, the oracle and the standards | A new repository: cleaner history, but the contract is then split in two |
-| **D4** | Is Kepler-Admin still in use? | Assume not, and leave its feeds until S7 | If it is, I need its source or a running instance |
+| **D4** | Is Kepler-Admin still in use? | **No feeds** ([accepted](plan-s7-s5.md#decisions), row dropped on 2026-12-26) | If it is, I need its source or a running instance |
 | **D5** | Will packages be published outside your organisation? | Assume not until the licence is settled | — |
 | **D6** | Which ZooKeeper credential do .NET nodes use, and what happens without one? | **A digest credential** through Java's existing `zkfactory.auth` key. Without one, a node refuses to publish unless open ACLs are switched on explicitly. Shared parent nodes are open by default, with a setting to restrict them once no Java provider is left. For the status and configuration parents, that means no Java node of any kind | Open ACLs by default, as Java does. Simpler, but breaks SEC-003 |
 
-D1, D2 and D3 are needed now. D6 is needed before S2. D4 and D5 can wait.
+D5 can wait.
 
 ## Sign-off
 
-Signing off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisions D1 to D3 as recommended unless you say otherwise, and slices S0 to S4.
+The sign-off accepts [ADR 0002](../adr/0002-dotnet-port-architecture.md), decisions D1 to D3 as recommended, and slices S0 to S4.
 
 | Item | State |
 |---|---|
-| PRD | Awaiting sign-off |
-| ADR 0002 | Proposed |
-| S0 | Not started |
+| PRD, S0 to S4 | Signed off by the user, 2026-12-23 |
+| ADR 0002 | Accepted, 2026-12-23 |
+| [S7, then S5](plan-s7-s5.md) | Signed off by the user, 2026-12-23 |
+| [S8](plan-s8.md) | S8a and S8b signed off by the user, 2026-12-24. S8c dropped by the user, 2026-12-26 |
+| [S6](plan-s6.md) | Signed off by the user, 2026-12-25 |
+| [S9](plan-s9.md) | Signed off by the user, 2026-12-25 |
+| WIRE-04 and OBS-04 | Dropped from the [matrix](parity-matrix.md) by the user, 2026-12-26 |

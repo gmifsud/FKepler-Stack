@@ -1,0 +1,61 @@
+# Expected result of every generic call from a Java client, as measured from Java and as decided for .NET (docs/dotnet-port/plan-s8.md).
+# Which overload Java runs without types depends on the JVM: string:7 on JDK 8, integer:7 on JDK 17.
+# Both providers accept generic calls to all operations. The columns are those of expected.tsv. A star at the end stands for any text.
+case	serial	java-java	java-net
+int-from-text	*	n7	n7
+int-from-long	*	n7	n7
+int-from-fraction	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: Argument 2 is a number, which does not fit int
+int-from-bad-text	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: Argument 2 is text, which does not fit int
+int-from-null	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: Argument 2 is null, which does not fit int
+byte-too-large	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: Argument 1 is a number, which does not fit byte
+double-from-int	*	7.0	7.0
+float-from-double	*	1.5	1.5
+boolean-from-text	*	true	true
+boolean-from-other-text	*	false	THROW com.kepler.KeplerGenericException: Argument 1 is text, which does not fit boolean
+char	*	THROW com.kepler.KeplerGenericException: *	c
+text-from-int	*	15	15
+text-from-double	*	1.0E3005	1.0E3005
+text-from-list	*	p5	THROW com.kepler.KeplerGenericException: Argument 1 is a list, which does not fit java.lang.String
+bigdecimal-from-text	*	1.50	1.50
+bigdecimal-from-double	*	0.1	0.1
+biginteger-from-int	*	5	5
+date	*	5	5
+date-from-long	*	5	5
+date-from-digits	*	5	5
+date-from-text	*	1767323045000	1767323045000
+date-from-iso	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: Argument 1 is text, which does not fit java.util.Date
+localdatetime-from-text	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: Argument 1 is text, which does not fit java.time.LocalDateTime
+enum-from-text	*	PAID	PAID
+enum-from-bad-text	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: Argument 1 is text, which does not fit oracle.Order$State
+bytes	*	[0, 1, -1]	[0, 1, -1]
+bytes-from-list	*	[1, -1, 2]	[1, -1, 2]
+list-of-ints	*	[1, 2]	[1, 2]
+list-from-array	*	[x]	[x]
+list-from-text	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: Argument 1 is text, which does not fit java.util.List
+list-from-null	*	null	null
+array-from-list	*	[x, y]	[x, y]
+set	*	[x]	[x]
+map	*	{a=1}	{a=1}
+bean-from-map	*	42|19.90|PAID|5|[t]|{a=2}	42|19.90|PAID|5|[t]|{a=2}
+bean	*	42|19.90|PAID|1766448000000|[t]|{a=2}	42|19.90|PAID|1766448000000|[t]|{a=2}
+bean-from-text	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: Argument 1 is text, which does not fit oracle.Order
+bean-result	*	42|19.90|PAID|1766448000000|[a, b]|{a=2}	42|19.90|PAID|1766448000000|[a, b]|{a=2}
+no-types	*	n5	n5
+no-types-overloaded	*	*	THROW com.kepler.KeplerGenericException: The arguments fit more than one operation oracle.OracleService/1.2.3(cat).over. Send their types
+too-few	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: 2 types for 1 arguments
+too-many	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: 2 types for 3 arguments
+wrong-type	*	THROW com.kepler.KeplerGenericException: *	n5
+wrong-type-overloaded	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: There is no operation oracle.OracleService/1.2.3(cat).over with these arguments
+unknown-class	*	THROW com.kepler.KeplerGenericException: *	n5
+unknown-operation	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: There is no operation oracle.OracleService/1.2.3(cat).nope with these arguments
+void	*	null	null
+void-null-arguments	*	THROW com.kepler.KeplerGenericException: *	null
+named-in-any-order	*	n6	n6
+named-missing	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: There is no operation oracle.OracleService/1.2.3(cat).generic with these arguments
+named-extra	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: There is no operation oracle.OracleService/1.2.3(cat).generic with these arguments
+named-in-other-case	*	THROW com.kepler.KeplerGenericException: *	THROW com.kepler.KeplerGenericException: There is no operation oracle.OracleService/1.2.3(cat).generic with these arguments
+named-overloaded	*	*	THROW com.kepler.KeplerGenericException: The arguments fit more than one operation oracle.OracleService/1.2.3(cat).over. Send their types
+named-entries	*	{a=1, b=2}	{a=1, b=2}
+named-void	*	null	null
+declared	*	THROW com.kepler.KeplerGenericException: [exception=class oracle.OrderException][message=no-stock] oracle.OrderException{}	THROW com.kepler.KeplerGenericException: [exception=class oracle.OrderException][message=no-stock] oracle.OrderException{}
+undeclared	*	THROW com.kepler.KeplerGenericException: [exception=class oracle.OracleImpl$CustomException][message=cust] oracle.OracleImpl$CustomException{}	THROW com.kepler.KeplerGenericException: The service failed
