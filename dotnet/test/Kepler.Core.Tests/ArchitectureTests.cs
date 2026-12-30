@@ -26,7 +26,7 @@ public class ArchitectureTests
     {
         ["Kepler.Hessian"] = ["Microsoft.Extensions."],
         ["Kepler.Sockets"] = ["Microsoft.Extensions."],
-        ["Kepler.ZooKeeper"] = ["Microsoft.Extensions.", "ZooKeeperNetEx"],
+        ["Kepler.ZooKeeper"] = ["Microsoft.Extensions.", "Medallion.ZooKeeperNetEx"],
         ["Kepler.Hosting"] = ["Microsoft.Extensions."],
     };
 

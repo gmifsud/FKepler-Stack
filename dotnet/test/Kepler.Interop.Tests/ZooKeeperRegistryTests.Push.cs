@@ -83,7 +83,7 @@ public sealed partial class ZooKeeperRegistryTests
                 await Task.WhenAll(first, PushAsync(others, ($"{round}.second", "x")));
                 sent += 2;
             }
-            // ZooKeeper's client sometimes drops a healthy connection, see docs/dotnet-port/spec.md § Risks. Nobody knows then what has arrived.
+            // If the connection breaks, nobody knows what has arrived.
             // Once the node has read one more push, it has counted everything before
             catch (KeeperException.ConnectionLossException) when (fences < 5)
             {

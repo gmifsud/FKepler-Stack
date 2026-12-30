@@ -663,11 +663,11 @@ public sealed partial class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegis
 
     private string ConfigPath => $"{_root}_configs/sid-1";
 
-    /// <summary>One is allowed, because ZooKeeperNetEx sometimes drops a healthy connection. See docs/dotnet-port/spec.md § Risks. What cannot succeed would fail again and again.</summary>
+    /// <summary>What cannot succeed must not be tried again at once.</summary>
     private static void AssertNoRetries(WarningLog log) =>
-        Assert.InRange(log.Warnings.Count(warning => warning.Contains("Trying again in", StringComparison.Ordinal)), 0, 1);
+        Assert.DoesNotContain(log.Warnings, warning => warning.Contains("Trying again in", StringComparison.Ordinal));
 
-    /// <summary>Waits for both entries. Either can come first, because the client can drop its connection in between.</summary>
+    /// <summary>Waits for both entries. Either can come first, because the connection can break in between.</summary>
     private Task ShownAsync(string sid = "sid-1") => UntilAsync(async () => await EntriesAsync(sid) is not null);
 
     /// <summary>The session that an entry belongs to. Null if there is no entry.</summary>
