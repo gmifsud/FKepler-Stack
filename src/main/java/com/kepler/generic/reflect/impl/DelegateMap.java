@@ -1,5 +1,6 @@
 package com.kepler.generic.reflect.impl;
 
+import com.kepler.failure.RemoteFailures;
 import com.kepler.generic.GenericDelegate;
 import com.kepler.generic.GenericResponseFactory;
 import com.kepler.generic.reflect.GenericBean;
@@ -20,8 +21,8 @@ public class DelegateMap extends DefaultDelegate implements GenericDelegate {
 
 	private final Methods methods;
 
-	public DelegateMap(GenericResponseFactory factory, RequestValidation validation, FieldsAnalyser analyser, Methods methods, Quiet quiet) {
-		super(factory, validation, analyser, quiet);
+	public DelegateMap(GenericResponseFactory factory, RequestValidation validation, FieldsAnalyser analyser, Methods methods, Quiet quiet, RemoteFailures failures) {
+		super(factory, validation, analyser, quiet, failures);
 		this.methods = methods;
 	}
 

@@ -10,6 +10,7 @@ import org.apache.commons.logging.LogFactory;
 import com.kepler.KeplerSerialException;
 import com.kepler.config.PropertiesUtils;
 import com.kepler.connection.stream.WrapOutputStream;
+import com.kepler.failure.RemoteFailures;
 import com.kepler.protocol.Protocols;
 import com.kepler.serial.SerialID;
 import com.kepler.serial.SerialOutput;
@@ -143,16 +144,17 @@ public class Encoder implements Imported, Exported {
 	 * @param buffer  buffer size
 	 * @param message actual message
 	 * @param clazz serialisation type
+	 * @param trace trace ID for the log
 	 * @return
 	 */
-	private WrapOutputStream stream(SerialOutput output, WrapOutputStream stream, Integer buffer, Class<?> clazz, Object message) throws KeplerSerialException {
+	private WrapOutputStream stream(SerialOutput output, WrapOutputStream stream, Integer buffer, Class<?> clazz, Object message, String trace) throws KeplerSerialException {
 		try {
 			output.output(message, clazz, stream, buffer);
 		} catch (KeplerSerialException e) {
 			// On a serialisation error, check whether the message should be resent
 			if (SerialResend.class.isAssignableFrom(message.getClass())) {
-				Encoder.LOGGER.error(e.getMessage(), e);
-				output.output(SerialResend.class.cast(message).resend(e), clazz, stream.reset(), buffer);
+				Encoder.LOGGER.error("[trace=" + trace + "][message=" + e.getMessage() + "]", e);
+				output.output(SerialResend.class.cast(message).resend(RemoteFailures.unencodable(e)), clazz, stream.reset(), buffer);
 			} else {
 				throw e;
 			}
@@ -161,6 +163,10 @@ public class Encoder implements Imported, Exported {
 	}
 
 	public ByteBuf encode(Service service, String method, Object message) throws Exception {
+		return this.encode(service, method, message, null);
+	}
+
+	public ByteBuf encode(Service service, String method, Object message, String trace) throws Exception {
 		// Serialisation strategy
 		byte serial_id = SerialID.class.cast(message).serial();
 		// Serialisation implementation
@@ -169,7 +175,7 @@ public class Encoder implements Imported, Exported {
 		// Allocate the buffer
 		ByteBuf buffer = this.estimate(service_method);
 		try (WrapOutputStream stream = new WrapOutputStream(buffer.writeByte(serial_id))) {
-			WrapOutputStream output = this.stream(serial_output, stream, (int) (buffer.capacity() * Encoder.ADJUST), this.protocols.protocol(serial_id), message);
+			WrapOutputStream output = this.stream(serial_output, stream, (int) (buffer.capacity() * Encoder.ADJUST), this.protocols.protocol(serial_id), message, trace);
 			if (Encoder.ESTIMATE) {
 				output.record(this.estimates.get(service_method)).buffer();
 			}

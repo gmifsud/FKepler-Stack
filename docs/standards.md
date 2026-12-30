@@ -38,7 +38,7 @@ These rules were accepted on 2026-12-20. Each comes from a finding in the [2026-
 
 - **Rule:** Reject checks (address, connect token, access token) run on data available *before* body deserialisation, such as a pre-decode header or connection state.
 - **Why:** otherwise every decoder flaw is pre-authentication.
-- **Known violations:** `DefaultServer.java:347`.
+- **Known violations:** `DefaultServer.java:350`.
 
 ### SEC-003 — ZooKeeper nodes carry authenticated ACLs
 
@@ -58,7 +58,7 @@ These rules were accepted on 2026-12-20. Each comes from a finding in the [2026-
 ### REL-001 — Every request with a known ACK gets exactly one response
 
 - **Rule:** Once a request's ACK has been decoded, the server writes exactly one success or error response, whatever fails afterwards. On the client, pending futures fail promptly when their channel closes.
-- **Known violations:** audit issue 5 (`DefaultServer.java:345-353`, `:238`), and pending ACKs not failed on `channelInactive` (`DefaultConnect.java:406-410`).
+- **Known violations:** audit issue 5 (`DefaultServer.java:348-356`, `:241`), and pending ACKs not failed on `channelInactive` (`DefaultConnect.java:406-410`).
 
 ### REL-002 — Durable records are written atomically, and their removal is checked
 
@@ -68,7 +68,7 @@ These rules were accepted on 2026-12-20. Each comes from a finding in the [2026-
 ### CON-001 — State shared across threads is thread-safe or confined to one thread
 
 - **Rule:** Mutable state touched by both Netty event loops and worker pools is either a concurrent structure or confined to one named thread, with that confinement stated in a comment.
-- **Known violations:** audit issue 4 (`DefaultConnect.java:610`); `Encoder.java:61`, `:95`, `:133`.
+- **Known violations:** audit issue 4 (`DefaultConnect.java:610`); `Encoder.java:62`, `:96`, `:134`.
 
 ### ERR-001 — Failures are visible and keep their cause
 
@@ -80,4 +80,6 @@ These rules were accepted on 2026-12-20. Each comes from a finding in the [2026-
 ### ERR-002 — Remote callers get stable errors, not internals
 
 - **Rule:** Responses carry a stable error code and a safe message. Stack traces and internal exception types stay in server logs.
-- **Known violations:** `DefaultServer.java:328`, `HessianSerial.java:550`.
+- **Decision:** [ADR 0005](adr/0005-callers-get-codes-not-exceptions.md) says which exceptions belong to the contract.
+- **Exception:** `com.kepler.failure.remotefailures.disclose=true` sends exceptions as they are. Off by default.
+- **Known violations:** none known.

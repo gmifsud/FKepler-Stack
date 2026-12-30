@@ -30,7 +30,7 @@ tags: [agent-engineering, context-map, kepler]
 | README diagrams | Changing [README.md](../README.md) figures | [`images/gen_svgs.py`](images/gen_svgs.py) generates `images/*.svg`. Edit the generator, run `python3 docs/images/gen_svgs.py docs/images` (cwd: repository root), and commit both. |
 | Dependencies and build | Identifying versions; cwd: repository root | [`pom.xml`](../pom.xml). Its lifecycle is the command catalogue for the Java stack; there is no CI. The port has its own: [`dotnet/README.md`](../dotnet/README.md). JDK support and runtime flags: [build-and-run.md](build-and-run.md). |
 | Vendored third-party code | Before editing `src/main/java/com/kepler/com/caucho/**` or `.../org/apache/**` | No owner is documented. These are repackaged forks; treat them as third-party. |
-| Tests | Any behavioural change | [testing.md](testing.md): `mvn -B verify` runs the codec and ACK-path suites. Its catalogue owns test IDs. The server pipeline and ZooKeeper registry have no tests yet (P3, partial). |
+| Tests | Any behavioural change | [testing.md](testing.md): `mvn -B verify` runs the codec, ACK-path and server-failure suites. Its catalogue owns test IDs. The rest of the server pipeline and the ZooKeeper registry have no tests yet (P3, partial). |
 | .NET port | Any work on the port | [dotnet-port/spec.md](dotnet-port/spec.md) (PRD, S0 to S7, S8a and S8b signed off). Code, build and tests: [`dotnet/README.md`](../dotnet/README.md), with its [context briefing](dotnet-port/context-briefing.md), [parity matrix](dotnet-port/parity-matrix.md), [wire contract](dotnet-port/wire-contract.md), [performance](dotnet-port/performance.md), [M1 notes](dotnet-port/m1.md) and the plans for [S7 and S5](dotnet-port/plan-s7-s5.md), for [S6](dotnet-port/plan-s6.md) and for [S8](dotnet-port/plan-s8.md) |
 | Requirements and tracker | Planning | **Not established** (D3), except for the .NET port |
 | Commit, branch and PR conventions | Publishing | **Not established** (D3) |
@@ -58,10 +58,10 @@ Routing is guidance for agents. It does not authorise test execution during revi
 |---|---|
 | Purpose and architecture | [architecture.md](architecture.md), drafted from inspected code. The design intent is not confirmed by the maintainers. |
 | Engineering standards | [standards.md](standards.md): 10 rules, each with path triggers |
-| Verification | Partial. `mvn -B verify` builds from Maven Central alone (P2, [ADR 0001](adr/0001-restore-kepler-annotation-sources.md)) and runs the codec and ACK-path suites ([testing.md](testing.md)). The server pipeline and registry are untested. |
+| Verification | Partial. `mvn -B verify` builds from Maven Central alone (P2, [ADR 0001](adr/0001-restore-kepler-annotation-sources.md)) and runs the codec, ACK-path and server-failure suites ([testing.md](testing.md)). The rest of the server pipeline and the registry are untested. |
 | Work and collaboration | **Gap** (D3) |
 | Environment | Partial: ZooKeeper and config sources are documented, and [build-and-run.md](build-and-run.md) has a tested local procedure. |
-| Decisions and vocabulary | [adr/README.md](adr/README.md) (4 accepted), [translation-glossary.md](translation-glossary.md) |
+| Decisions and vocabulary | [adr/README.md](adr/README.md) (5 accepted), [translation-glossary.md](translation-glossary.md) |
 | Workflow selection | Default routing via [AGENTS.md](../AGENTS.md) |
 
 ## Adoption record
@@ -79,6 +79,6 @@ Routing is guidance for agents. It does not authorise test execution during revi
 | README diagrams as generated SVG with English labels | Accepted | User request, 2026-12-20 | Replaces the externally hosted Chinese PNGs |
 | Comments and docs in English, British spelling, glossary terms | Proposed | No adoption decision | New comments and docs |
 | P2: reproducible build (publish or vendor `kepler-annotation`, or declare its repository) | Accepted (done) | User request, 2026-12-20; ADR accepted by user, 2026-12-21 → [ADR 0001](adr/0001-restore-kepler-annotation-sources.md) | Sources restored from `173f741^`, dependency removed; a clean build needs only Maven Central |
-| P3: real-boundary tests (Netty `EmbeddedChannel` for the codec and ACK path; in-process ZooKeeper) | Accepted (partly done) | User request, 2026-12-21 → [testing.md](testing.md) | Codec and ACK path done (`CODEC-001`–`014`, `ACK-001`–`010`) and client proxy (`PROXY-001`–`002`). The server pipeline and in-process ZooKeeper are still open. The tests uncovered pre-existing defects. The Jackson response and `AckFuture` defects are fixed ([testing.md § Fixed defects](testing.md#fixed-defects)); the JDK 16+ startup failure is fixed ([ADR 0003](adr/0003-jdk16-without-add-opens.md)); generic serial ID 10 and the negative round-trip time for timed-out calls remain open ([§ Known gaps](testing.md#known-gaps)). |
+| P3: real-boundary tests (Netty `EmbeddedChannel` for the codec and ACK path; in-process ZooKeeper) | Accepted (partly done) | User request, 2026-12-21 → [testing.md](testing.md) | Codec and ACK path done (`CODEC-001`–`014`, `ACK-001`–`010`), client proxy (`PROXY-001`–`002`) and replies to failed calls (`SRV-001`–`022`). The rest of the server pipeline and in-process ZooKeeper are still open. The tests uncovered pre-existing defects. The Jackson response and `AckFuture` defects are fixed ([testing.md § Fixed defects](testing.md#fixed-defects)); the JDK 16+ startup failure is fixed ([ADR 0003](adr/0003-jdk16-without-add-opens.md)); generic serial ID 10 and the negative round-trip time for timed-out calls remain open ([§ Known gaps](testing.md#known-gaps)). |
 | P7: correct the remaining stale `kepler.readme` entries | Accepted (done) | User, 2026-12-20 | All 31 keys resolve to code; 3 entries with no code equivalent removed |
 | D3: requirements owner, tracker and commit/branch/PR conventions | Pending | — | Blocks publication conventions only |

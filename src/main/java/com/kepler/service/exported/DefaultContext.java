@@ -8,9 +8,9 @@ import java.util.concurrent.Future;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 
-import com.kepler.KeplerRemoteException;
 import com.kepler.KeplerValidateException;
 import com.kepler.config.PropertiesUtils;
+import com.kepler.failure.RemoteFailures;
 import com.kepler.generic.GenericDelegate;
 import com.kepler.generic.GenericResponse;
 import com.kepler.invoker.Invoker;
@@ -49,13 +49,16 @@ public class DefaultContext implements ExportedContext, ExportedServices, Export
 
 	private final GenericDelegate delegate;
 
+	private final RemoteFailures failures;
+
 	private final Methods methods;
 
 	private final Quiet quiet;
 
-	public DefaultContext(RequestValidation validation, GenericDelegate delegate, Methods methods, Quiet quiet) {
+	public DefaultContext(RequestValidation validation, GenericDelegate delegate, Methods methods, Quiet quiet, RemoteFailures failures) {
 		this.validation = validation;
 		this.delegate = delegate;
+		this.failures = failures;
 		this.methods = methods;
 		this.quiet = quiet;
 	}
@@ -98,7 +101,11 @@ public class DefaultContext implements ExportedContext, ExportedServices, Export
 
 		@Override
 		public Object invoke(Request request, Method method) throws Throwable {
-			return this.mocker.mock(request);
+			try {
+				return this.mocker.mock(request);
+			} catch (Throwable throwable) {
+				throw DefaultContext.this.failures.other(request, throwable);
+			}
 		}
 
 		@Override
@@ -121,7 +128,17 @@ public class DefaultContext implements ExportedContext, ExportedServices, Export
 			// Try to resolve a generic request
 			GenericResponse generic = DefaultContext.this.delegate.delegate(DefaultContext.this.services.get(request.service()), request.method(), request);
 			// Use generic handling for a generic request, otherwise a standard invocation
-			return generic.valid() ? generic.response() : this.invoke4method(DefaultContext.this.validation.valid(request));
+			return generic.valid() ? generic.response() : this.invoke4method(this.valid(request));
+		}
+
+		private Request valid(Request request) throws Throwable {
+			try {
+				return DefaultContext.this.validation.valid(request);
+			} catch (KeplerValidateException exception) {
+				throw DefaultContext.this.failures.invalid(request, exception);
+			} catch (Throwable throwable) {
+				throw DefaultContext.this.failures.other(request, throwable);
+			}
 		}
 
 		/**
@@ -132,18 +149,18 @@ public class DefaultContext implements ExportedContext, ExportedServices, Export
 		 * @throws Throwable
 		 */
 		private Object invoke4method(Request request) throws Throwable {
-			// Get the target method
-			Method method = DefaultContext.this.methods.method(Service.clazz(request.service()), request.method(), request.types()).method();
+			Method method = null;
 			try {
+				// Get the target method
+				method = DefaultContext.this.methods.method(Service.clazz(request.service()), request.method(), request.types()).method();
 				return this.response(request, this.exists(request, method).invoke(this.service, request.args()));
 			} catch (NoSuchMethodException exception) {
-				// Rethrow as-is so the client can locate the problem
-				DefaultContext.LOGGER.error(exception.getMessage(), exception);
-				throw exception;
+				DefaultContext.LOGGER.error(RemoteFailures.message(request, exception.getMessage()), exception);
+				throw DefaultContext.this.failures.missing(request, exception);
 			} catch (Throwable throwable) {
 				// Quiet exception check, or log locally
-				DefaultContext.this.quiet.print(request, throwable);
-				throw this.throwable(method, this.cause(throwable));
+				DefaultContext.this.failures.log(request, throwable);
+				throw DefaultContext.this.failures.service(request, method, throwable);
 			}
 		}
 
@@ -173,38 +190,6 @@ public class DefaultContext implements ExportedContext, ExportedServices, Export
 				throw new NoSuchMethodException("No such method: " + request.method() + " for service: " + request.service());
 			}
 			return method;
-		}
-
-		/**
-		 * Rethrow declared exceptions (and subclasses) or JDK built-in exceptions; otherwise wrap in KeplerRemoteException
-		 * 
-		 * @param method
-		 * @param throwable
-		 * @return
-		 */
-		private Throwable throwable(Method method, Throwable throwable) {
-			// Guard case, built-in exception
-			if (throwable.getClass().getName().startsWith("java")) {
-				return throwable;
-			}
-			for (Class<?> exception : method.getExceptionTypes()) {
-				// Declared exception
-				if (exception.isAssignableFrom(throwable.getClass())) {
-					return throwable;
-				}
-			}
-			return new KeplerRemoteException(new StringBuffer().append(throwable.getClass()).append(" (").append(throwable.getMessage()).append(") ").toString());
-		}
-
-		/**
-		 * Get the root exception
-		 * 
-		 * @param throwable
-		 * @return
-		 */
-		private Throwable cause(Throwable throwable) {
-			// Example: throw null
-			return (throwable == null || throwable.getCause() == null) ? throwable : this.cause(throwable.getCause());
 		}
 
 		public boolean actived() {

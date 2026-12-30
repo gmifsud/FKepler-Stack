@@ -25,7 +25,7 @@ serial  := 1 byte
 
 - There is no magic number, version or message type. Direction is implied by the side of the connection.
 - The width is configurable (1, 2, 4 or 8 bytes, `connection/codec/CodecHeader.java:20`) and is not negotiated. The port supports 4 only.
-- The server answers with the request's serial (`connection/impl/DefaultServer.java:325`, `:328`).
+- The server answers with the request's serial (`connection/impl/DefaultServer.java:328`, `:331`).
 
 | Serial | Format | Port |
 |---|---|---|
@@ -105,17 +105,24 @@ The grammar equals upstream Hessian 4.0.51. The traps are:
 
 ## 4. Failures
 
-**From the service method, on an ordinary call,** the server sends the root cause. It goes as it is when its class name starts with `java` or the method declares it; otherwise it becomes `com.kepler.KeplerRemoteException` with the text `class X (message) ` (`service/exported/DefaultContext.java:143-146`, `:185-208`). *(vectors `H1-RSP-FAIL-JDK`, `H1-RSP-FAIL-KEPLER`)*
+**A Java provider with [ADR 0005](../adr/0005-callers-get-codes-not-exceptions.md)** sends what the port sends (see *Writing* below), with these differences:
 
-**Every other failure is sent unfiltered** (`connection/impl/DefaultServer.java:327-328`). A reader must recognise these:
-
-| Failure | Type sent | Source |
+| Failure | Type sent | `code` |
 |---|---|---|
-| Unknown service | `KeplerRoutingException` | `connection/impl/DefaultServer.java:322-323` |
-| Unknown method | `NoSuchMethodException` | `method/impl/ActualMethods.java:53-56` |
-| Argument validation | Whatever the validator throws | `service/exported/DefaultContext.java:124` |
-| **Any failure of a generic call** | `KeplerGenericException` | `generic/reflect/impl/DefaultDelegate.java:89-98` |
-| Result or exception that cannot be serialised | `KeplerSerialException` | `connection/codec/Encoder.java:151-155` |
+| Unknown service | `KeplerRoutingException`, because Java's fork/join falls back to a mock on this type | `NOT_FOUND`. The port does not read a code from this type |
+| Unknown method | `KeplerRemoteException` | `NOT_FOUND` |
+| Exception marked as quiet | Itself, as if declared | None |
+| Result or exception that cannot be serialised | `KeplerRemoteException` | `INTERNAL` |
+
+**An older Java provider, or one with `com.kepler.failure.remotefailures.disclose=true`,** sends no code. On an ordinary call, it sends the root cause of what the service method threw. That goes as it is when its class name starts with `java` or the method declares it; otherwise it becomes `com.kepler.KeplerRemoteException` with the text `class X (message) `. *(vectors `H1-RSP-FAIL-JDK`, `H1-RSP-FAIL-KEPLER`)* Every other failure is sent unfiltered. A reader must recognise these:
+
+| Failure | Type sent |
+|---|---|
+| Unknown service | `KeplerRoutingException` |
+| Unknown method | `NoSuchMethodException` |
+| Argument validation | Whatever the validator throws |
+| **Any failure of a generic call** | `KeplerGenericException` |
+| Result or exception that cannot be serialised | `KeplerSerialException` |
 
 Failures before the request is decoded, and rejected or expired requests, get no reply at all.
 

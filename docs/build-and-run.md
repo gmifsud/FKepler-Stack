@@ -150,6 +150,28 @@ kill $DEMO_PID
 
 The last block prints `RESULT echo:hi`. On JDK 16+, add the flag above to both `java` commands, because this class path has Spring 4.2.4.
 
+## What a caller learns about a failure
+
+A provider sends one of two things ([ADR 0005](adr/0005-callers-get-codes-not-exceptions.md)):
+
+| The service threw | The caller gets |
+|---|---|
+| An exception that the interface's method declares, or one marked with `@QuietMethod` or `@QuietThrowable` | That exception, without its stack trace, cause and any other exception it holds |
+| Anything else | `KeplerRemoteException: The service failed`. `code()` returns `INTERNAL` |
+
+`throws Exception`, `Throwable`, `RuntimeException` and `Error` declare nothing. A declared exception inside an undeclared one counts as undeclared, unless reflection, a `Future` or a proxy put it there. The provider's log has the full exception, with the trace ID of the call (`[trace=…]`). Callers send a trace ID only if **both** `com.kepler.trace.trace.enabled` and `com.kepler.header.headers.enabled` are `true` on the caller. Both are off by default, and the log then says `[trace=null]`.
+
+**If you replace Kepler's Spring files,** pass the bean `kepler.failures` to `DefaultServer`, `DefaultContext`, `DelegateMap` and `DelegateArray`.
+
+**Before you upgrade a provider,** turn on trace IDs in its callers. The provider's log becomes the only place that says what went wrong, and the ID is what links a caller's failure to it.
+
+Then look for callers that catch an exception the interface does not declare. The provider's log shows the candidates: its `ERROR` entries from `QuietExceptions` name every exception that a service threw. For each type that a caller needs, do one of these:
+
+1. Declare it on the interface's method. An unchecked exception can be declared too.
+2. Mark the class with `@QuietThrowable`, if it is an ordinary outcome. The provider then no longer logs it.
+
+If you need time, start the provider with `-Dcom.kepler.failure.remotefailures.disclose=true`. It then sends exceptions as before, stack traces included, and says so in its log at start-up. Providers and consumers can be upgraded in any order.
+
 ## Measured behaviour worth knowing
 
 These results came from live provider and consumer processes on JDK 8, unless noted. The spec's [parity matrix](dotnet-port/parity-matrix.md) decides what the port does about each.
@@ -159,11 +181,10 @@ These results came from live provider and consumer processes on JDK 8, unless no
 | ACK timeout | Fires late. In 12 of 21 timeouts the caller waited **twice** the configured time (3,000 ms became about 6,000 ms). `AckFuture.java:397` compares with `>`; when the wait ends on the exact millisecond the loop waits a second full period |
 | `@Broadcast` with its switch on, two providers | One provider is called, not two |
 | `float` parameter, Hessian 1 and 2 | No response; the caller times out |
-| `char` or `Character` parameter, Hessian 1 and 2 | `NoSuchMethodException` |
+| `char` or `Character` parameter, Hessian 1 and 2 | `KeplerRemoteException` with the code `NOT_FOUND` |
 | `Byte`, `Short` or `Float` result, Hessian 1 | `ClassCastException` in the caller. Hessian 2 is correct |
-| `null` for a `Float` parameter, Hessian 1 and 2 | `NullPointerException` |
+| `null` for a `Float` parameter, Hessian 1 and 2 | Fails with `NullPointerException` in the provider |
 | `LocalDateTime`, Hessian 1 and 2 | Shrinks its fraction of a second a thousandfold: 500 ms arrives as 0.5 ms. A value before 1970 that has a fraction gets no response |
 | `List` or `Set` result, Jackson | `NullPointerException` in the caller. `Map` is correct |
 | `LocalDate` or `LocalDateTime` parameter, Jackson | No response; the caller times out |
-| Declared exception that has a cause | The caller gets the cause (`SQLException`), not the declared `OrderException` |
 | Emoji, `BigDecimal`, enums, `Date`, shared references, generic calls | Correct on Hessian 1 and 2 |

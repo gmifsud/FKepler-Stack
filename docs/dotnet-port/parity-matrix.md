@@ -93,7 +93,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-RES-05 | Pin a call to one instance | Thread-local. The next routed call consumes it, whichever service that is (`router/filter/sid/SIDSelector.java:27-43`) | No | **Fix:** an option on the call | S5 |
 | KP-RES-06 | Routing retry | Every 500 ms for 3 s, only before anything was sent (`invoker/impl/ActualInvoker.java:117-154`) | Yes | **Keep.** After a write, retry only if the [failure model](spec.md#failure-model) marks the code safe, or the outcome is `DEADLINE_EXCEEDED` or `CONNECTION_LOST` and the operation is marked idempotent | S3 |
 | KP-RES-07 | ACK timeout | 60 s. Fires at up to twice the time *M* (`ack/impl/AckFuture.java:397`) | Yes | **Fix:** one absolute deadline | S3 |
-| KP-RES-08 | Deadline propagation | Absolute client clock. No reply when expired (`connection/impl/DefaultServer.java:309-312`) | No | **Enhance:** also send the remaining budget, take the minimum on nested calls, and reply. S4 already checks the incoming deadline and replies | S5 |
+| KP-RES-08 | Deadline propagation | Absolute client clock. No reply when expired (`connection/impl/DefaultServer.java:312-315`) | No | **Enhance:** also send the remaining budget, take the minimum on nested calls, and reply. S4 already checks the incoming deadline and replies | S5 |
 | KP-RES-09 | Circuit breaking | Never trips above a threshold of 1 unless admin reporting is on. No half-open state (`ack/impl/AckTimeOutImpl.java:49-87`) | No | **Fix:** own counters, closed, open and half-open | S5 |
 | KP-RES-10 | Client throttle | Concurrency cap, off by one, ignores async (`invoker/impl/MainInvoker.java:94-106`) | No | **Fix:** the permit covers the whole call | S5 |
 | KP-RES-11 | Reconnect | Fixed 5 s, one host at a time (`connection/impl/DefaultConnects.java:25`) | Yes | **Enhance:** exponential backoff with jitter, hosts in parallel | S3 |
@@ -105,8 +105,8 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 
 | ID | Capability | Java today | On | Port | Slice |
 |---|---|---|---|---|---|
-| KP-SRV-01 | Always reply | Decode, reject, token and deadline failures get no reply (`connection/impl/DefaultServer.java:344-354`) | — | **Fix:** one reply for every request whose ACK can be read (REL-001) | S4 |
-| KP-SRV-02 | Failure mapping | Sends the root cause, so a declared exception with a cause is lost *M* (`service/exported/DefaultContext.java:185-208`) | Yes | **Fix:** send the declared exception, and codes for the rest (ERR-002) | S4 |
+| KP-SRV-01 | Always reply | Decode, reject, token and deadline failures get no reply (`connection/impl/DefaultServer.java:347-357`) | — | **Fix:** one reply for every request whose ACK can be read (REL-001) | S4 |
+| KP-SRV-02 | Failure mapping | Before [ADR 0005](../adr/0005-callers-get-codes-not-exceptions.md): sent the root cause, so a declared exception with a cause was lost *M*. Now as the port does (`failure/RemoteFailures.java`) | Yes | **Fix:** send the declared exception, and codes for the rest (ERR-002) | S4 |
 | KP-SRV-03 | Worker isolation | User code runs on the I/O thread when the pool is full (`thread/ThreadFactory.java:65`) | — | **Fix:** never on the I/O loop of a connection. A bounded number at once, else reply `RESOURCE_EXHAUSTED`. Services must be asynchronous, because they share the thread pool of the process | S4 |
 | KP-SRV-04 | Per-service pools (`@Queue`) | Inert: the guard is inverted (`queue/impl/QueueExecutorImpl.java:76`, `:87`) | No | **Fix:** per-service concurrency and queue limits ([D1](spec.md#decisions-needed)) | S5 |
 | KP-SRV-05 | Connection limit | Unlimited by default, and admits one fewer than configured (`connection/impl/ResourceHandler.java:25`, `:31`) | No | **Fix:** finite default, plus caps on the bytes that arrive, are worked on and wait to be sent, and on the time that a frame takes to arrive (NET-001) | S4 |
@@ -130,7 +130,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 
 | ID | Capability | Java today | On | Port | Slice |
 |---|---|---|---|---|---|
-| KP-CFG-01 | Key names | 203 lower-cased Java names ([list](../configuration-keys.md)) | Yes | **Keep** the names of every key the port honours. Unknown Kepler keys log a warning | S0 |
+| KP-CFG-01 | Key names | 204 lower-cased Java names ([list](../configuration-keys.md)) | Yes | **Keep** the names of every key the port honours. Unknown Kepler keys log a warning | S0 |
 | KP-CFG-02 | Layered sources | Seven levels | Yes | **Keep** through `IConfiguration`. Reads `.conf` files. **Stricter:** a missing file, unless it is optional, or a malformed `\u` escape stops the start. Java logs it and starts with what it has read | S0 |
 | KP-CFG-03 | Profiles | `<profile>.<key>`, then `<key>` (`config/PropertiesUtils.java:257-259`) | No | **Keep**, case-insensitive | S0 |
 | KP-CFG-04 | Runtime push | Per-node merge through ZooKeeper (`config/impl/DefaultConfig.java:127-135`) | Yes | **Enhance:** validate the whole push, then apply all of it or none | S6 |

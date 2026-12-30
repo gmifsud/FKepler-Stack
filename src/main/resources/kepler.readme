@@ -51,6 +51,9 @@ com.kepler.serial.hessian.hessian1serial.buffer=256
 com.kepler.serial.hessian.hessian2serial.buffer=256
 #Hessian buffer
 
+com.kepler.failure.remotefailures.disclose=false
+#Service: send exceptions to callers as they are, with stack traces and internal types
+
 com.kepler.thread.threadfactory.max=core * 2
 com.kepler.thread.threadfactory.core=max(availableProcessors * 2, 16)
 com.kepler.thread.threadfactory.queue=50

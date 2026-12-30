@@ -12,6 +12,7 @@
 		<constructor-arg ref="kepler.generic.analyse.analyser" />
 		<constructor-arg ref="kepler.generic.response" />
 		<constructor-arg ref="kepler.service.quiet" />
+		<constructor-arg ref="kepler.failures" />
 		<constructor-arg ref="kepler.methods" />
 	</bean>
 
@@ -20,6 +21,7 @@
 		<constructor-arg ref="kepler.generic.analyse.analyser" />
 		<constructor-arg ref="kepler.generic.response" />
 		<constructor-arg ref="kepler.service.quiet" />
+		<constructor-arg ref="kepler.failures" />
 		<constructor-arg ref="kepler.methods" />
 	</bean>
 

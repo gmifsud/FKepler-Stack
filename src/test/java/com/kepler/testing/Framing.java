@@ -9,7 +9,7 @@ import io.netty.handler.codec.LengthFieldPrepender;
  * Frame handlers configured exactly as the production pipelines build them. The pipelines are assembled inside private initialisers,
  * so this mirrors their arguments rather than reusing the instances:
  * <ul>
- * <li>inbound: DefaultServer.java:179 and DefaultConnect.java:493 (max frame length defaults to Integer.MAX_VALUE in both);</li>
+ * <li>inbound: DefaultServer.java:182 and DefaultConnect.java:493 (max frame length defaults to Integer.MAX_VALUE in both);</li>
  * <li>outbound: DefaultServer.java:94 and DefaultConnect.java:207.</li>
  * </ul>
  * DefaultConnectAckTest drives the client pipeline itself, so a drift on the client side fails there as well.

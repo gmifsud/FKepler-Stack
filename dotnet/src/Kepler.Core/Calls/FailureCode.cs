@@ -3,7 +3,7 @@ namespace Kepler.Calls;
 /// <summary>Why a call failed. See docs/dotnet-port/spec.md § Failure model.</summary>
 public enum FailureCode
 {
-    /// <summary>A Java node reported a failure. It sends no code, so nothing is known about what ran.</summary>
+    /// <summary>A Java node reported a failure without a code, so nothing is known about what ran.</summary>
     Unknown,
     Unavailable,
     ResourceExhausted,

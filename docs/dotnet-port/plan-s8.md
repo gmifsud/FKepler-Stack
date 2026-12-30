@@ -186,7 +186,7 @@ public interface IRequestValidator
 
 ### Design
 
-**Receive and reply only.** A provider answers in the format of the request (`connection/impl/DefaultServer.java:325`). A .NET caller chooses the format itself, and every Java provider reads Hessian. It would never have a reason to send JSON, so it never receives any either. **That removes half of the row:** nobody has to read both spellings of `element`.
+**Receive and reply only.** A provider answers in the format of the request (`connection/impl/DefaultServer.java:328`). A .NET caller chooses the format itself, and every Java provider reads Hessian. It would never have a reason to send JSON, so it never receives any either. **That removes half of the row:** nobody has to read both spellings of `element`.
 
 - **A project of its own, `Kepler.Json`,** switched on with `AddJson()`. The [spec](spec.md#projects) wanted projects only for dependencies, and this one has none. I would make an exception: what is not referenced cannot be attacked.
 - **Class names from the network are compared, never looked up.** Java's JSON creates whatever class the sender names, which is the classic Jackson vulnerability. Here a name must be that of the declared type or of a registered type that fits it, as with Hessian.

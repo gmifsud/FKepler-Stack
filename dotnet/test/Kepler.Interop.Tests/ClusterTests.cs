@@ -46,7 +46,7 @@ public sealed class ClusterTests(Oracle oracle)
             await cluster.TellAsync("news");
             var failure = await Assert.ThrowsAsync<KeplerException>(() => cluster.TellAsync("two"));
             Assert.Contains("1 of 3", failure.Message, StringComparison.Ordinal);
-            Assert.Contains("(UNKNOWN)", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("(INTERNAL)", failure.Message, StringComparison.Ordinal);
         }
 
         Assert.Equal(

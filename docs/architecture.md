@@ -63,7 +63,7 @@ Kepler is a Java 8 distributed-service (RPC) framework. Services are exported an
 3. `ActualInvoker` routes through `DefaultHostContext` → `Routings` → `LoadBalance`. The default load balancer is random.
 4. Optionally the call short-circuits to an in-process exported service. Otherwise `ChannelContext` returns `DefaultConnect.InvokerHandler`.
 5. `DefaultConnect.invoke` encodes the request, registers an `AckFuture` and writes it to the channel (`DefaultConnect.java:431-444`).
-6. `DefaultServer.ExportedHandler` decodes the request, checks reject rules and tokens, queues it, then calls `ExportedContext.get(service).invoke` (`DefaultServer.java:305-363`).
+6. `DefaultServer.ExportedHandler` decodes the request, checks reject rules and tokens, queues it, then calls `ExportedContext.get(service).invoke` (`DefaultServer.java:308-366`).
 7. The response is encoded. The client decodes it, looks up the ACK and wakes the waiting thread (`DefaultConnect.java:453-461`).
 
 ## Configuration model

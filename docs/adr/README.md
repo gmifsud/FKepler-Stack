@@ -26,5 +26,6 @@ Record a significant decision that later work must not silently undo: a security
 | [0002](0002-dotnet-port-architecture.md) | Port Kepler to .NET as a hexagonal, wire-compatible library | Accepted | 2026-12-23 |
 | [0003](0003-jdk16-without-add-opens.md) | Run on JDK 16+ without `--add-opens` | Accepted | 2026-12-23 |
 | [0004](0004-expected-failures-at-debug-level.md) | The .NET port logs expected failures at debug level | Accepted | 2026-12-23 |
+| [0005](0005-callers-get-codes-not-exceptions.md) | Java callers get a declared exception or a stable code, nothing else | Accepted | 2026-12-30 |
 
 The next expected ADRs are the deserialisation allow-list model (SEC-001) and the ZooKeeper ACL model (SEC-003) for the Java stack, written when that work is scoped. ADR 0002 covers both for the .NET port. Both trade off wire compatibility and operational cost.

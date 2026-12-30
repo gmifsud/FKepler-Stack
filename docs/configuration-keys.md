@@ -9,7 +9,7 @@ tags: [kepler, configuration, baseline]
 
 # Configuration keys
 
-Every key the Java stack reads: 203 in total. The table was generated from the `PropertiesUtils.get` and `PropertiesUtils.profile` calls in first-party code, then annotated by hand. Paths are relative to `src/main/java/com/kepler/`. The inline default in the code stays the authority.
+Every key the Java stack reads: 204 in total. The table was generated from the `PropertiesUtils.get` and `PropertiesUtils.profile` calls in first-party code, then annotated by hand. Paths are relative to `src/main/java/com/kepler/`. The inline default in the code stays the authority.
 
 ## Sources, lowest to highest precedence
 
@@ -72,9 +72,9 @@ Every key the Java stack reads: 203 in total. The table was generated from the `
 | config | `com.kepler.config.profile.enabled` | boolean | false | S | `config/Profile.java:19` |  |
 | connection | `com.kepler.connection.codec.codecheader.codec` | enum | `FOUR` | S | `connection/codec/CodecHeader.java:20` |  |
 | connection | `com.kepler.connection.codec.decoder.adjust` | double | 0.75 | S | `connection/codec/Decoder.java:20` |  |
-| connection | `com.kepler.connection.codec.encoder.adjust` | double | 0.75 | S | `connection/codec/Encoder.java:49` |  |
-| connection | `com.kepler.connection.codec.encoder.estimate` | boolean | true | S | `connection/codec/Encoder.java:39` |  |
-| connection | `com.kepler.connection.codec.encoder.pooled` | boolean | true | S | `connection/codec/Encoder.java:44` |  |
+| connection | `com.kepler.connection.codec.encoder.adjust` | double | 0.75 | S | `connection/codec/Encoder.java:50` |  |
+| connection | `com.kepler.connection.codec.encoder.estimate` | boolean | true | S | `connection/codec/Encoder.java:40` |  |
+| connection | `com.kepler.connection.codec.encoder.pooled` | boolean | true | S | `connection/codec/Encoder.java:45` |  |
 | connection | `com.kepler.connection.http.tagfilter.key` | String | `_kepler.tag` | S | `connection/http/TagFilter.java:27` |  |
 | connection | `com.kepler.connection.impl.defaultconnect.buffer_recv` | int | 2147483647 | S | `connection/impl/DefaultConnect.java:91` |  |
 | connection | `com.kepler.connection.impl.defaultconnect.buffer_send` | int | 2147483647 | S | `connection/impl/DefaultConnect.java:89` |  |
@@ -118,14 +118,15 @@ Every key the Java stack reads: 203 in total. The table was generated from the `
 | connection | `com.kepler.connection.reject.defaultrejectcontext.enabled` | boolean | false | S | `connection/reject/DefaultRejectContext.java:29` |  |
 | connection | `com.kepler.connection.reject.defaultrejectcontext.reject` | String | `default` | P | `connection/reject/DefaultRejectContext.java:34` | DefaultRejectContext.java:72 |
 | connection | `com.kepler.connection.reject.servicereject.reject` | boolean | false | P | `connection/reject/ServiceReject.java:22` | ServiceReject.java:36 |
+| core | `com.kepler.failure.remotefailures.disclose` | boolean | false | S | `failure/RemoteFailures.java:45` | exception to ERR-002 ([ADR 0005](adr/0005-callers-get-codes-not-exceptions.md)) |
 | core | `com.kepler.keplerexception.stack_trace` | boolean | false | S | `KeplerException.java:12` |  |
-| core | `com.kepler.keplergenericexception.filter` | String | `cause;message;stackTrace;suppressed;localizedMessage;` | S | `KeplerGenericException.java:31` |  |
-| core | `com.kepler.keplergenericexception.stack` | boolean | false | S | `KeplerGenericException.java:33` |  |
+| core | `com.kepler.keplergenericexception.filter` | String | `cause;message;stackTrace;suppressed;localizedMessage;` | S | `KeplerGenericException.java:35` |  |
+| core | `com.kepler.keplergenericexception.stack` | boolean | false | S | `KeplerGenericException.java:37` | the text has no frames unless `remotefailures.disclose=true` |
 | core | `kepler.version` | String | null (shipped file sets `${project.version}`, filtered at build) | S | `admin/status/impl/StatusStartup.java:111` | reported only |
 | generic | `com.kepler.generic.reflect.analyse.impl.defaultanalyser.automatic` | boolean | false | S | `generic/reflect/analyse/impl/DefaultAnalyser.java:48` |  |
 | generic | `com.kepler.generic.reflect.analyse.impl.defaultanalyser.enabled` | boolean | true | S | `generic/reflect/analyse/impl/DefaultAnalyser.java:53` |  |
 | generic | `com.kepler.generic.reflect.convert.impl.dateconvertor.format` | String | `yyyy-MM-dd HH:mm:ss` | S | `generic/reflect/convert/impl/DateConvertor.java:20` |  |
-| generic | `com.kepler.generic.reflect.impl.defaultdelegate.delegate` | String | `generic_reflect` | S | `generic/reflect/impl/DefaultDelegate.java:29` |  |
+| generic | `com.kepler.generic.reflect.impl.defaultdelegate.delegate` | String | `generic_reflect` | S | `generic/reflect/impl/DefaultDelegate.java:31` |  |
 | generic | `com.kepler.generic.reflect.impl.defaultservice.automatic` | boolean | true | S | `generic/reflect/impl/DefaultService.java:34` |  |
 | generic | `com.kepler.generic.reflect.impl.defaultservice.generic_serial` | boolean | false | S | `generic/reflect/impl/DefaultService.java:29` |  |
 | header | `com.kepler.header.headers.enabled` | boolean | false | S | `header/Headers.java:22` |  |

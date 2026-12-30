@@ -2,7 +2,6 @@ package com.kepler.connection.impl;
 
 import java.util.concurrent.ThreadPoolExecutor;
 
-import com.kepler.KeplerRoutingException;
 import com.kepler.invoker.Invoker;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
@@ -15,6 +14,7 @@ import com.kepler.connection.Reject;
 import com.kepler.connection.codec.CodecHeader;
 import com.kepler.connection.codec.Decoder;
 import com.kepler.connection.codec.Encoder;
+import com.kepler.failure.RemoteFailures;
 import com.kepler.header.HeadersContext;
 import com.kepler.host.impl.ServerHost;
 import com.kepler.org.apache.commons.lang.StringUtils;
@@ -109,6 +109,8 @@ public class DefaultServer {
 
 	private final ExportedContext exported;
 
+	private final RemoteFailures failures;
+
 	private final HeadersContext headers;
 
 	private final QueueExecutor queue;
@@ -127,10 +129,11 @@ public class DefaultServer {
 
 	private final Trace trace;
 
-	public DefaultServer(Trace trace, Reject reject, Encoder encoder, Decoder decoder, Quality quality, ServerHost local, TokenContext token, QueueExecutor queue, ExportedContext exported, ResponseFactories response, HeadersContext headers, ThreadPoolExecutor threads, RequestProcessor processor) {
+	public DefaultServer(Trace trace, Reject reject, Encoder encoder, Decoder decoder, Quality quality, ServerHost local, TokenContext token, QueueExecutor queue, ExportedContext exported, ResponseFactories response, HeadersContext headers, ThreadPoolExecutor threads, RequestProcessor processor, RemoteFailures failures) {
 		super();
 		this.processor = processor;
 		this.exported = exported;
+		this.failures = failures;
 		this.response = response;
 		this.quality = quality;
 		this.threads = threads;
@@ -320,12 +323,12 @@ public class DefaultServer {
 					// Look up the service and invoke it
 					Invoker invoker = DefaultServer.this.exported.get(this.request.service());
 					if(invoker == null) {
-						throw new KeplerRoutingException("None invoker for " + this.request.service());
+						throw DefaultServer.this.failures.unknown(this.request.service());
 					}
 					this.response = DefaultServer.this.response.factory(this.request.serial()).response(this.request.ack(), invoker.invoke(this.request, null), this.request.serial());
 					return this;
 				} catch (Throwable e) {
-					this.response = DefaultServer.this.response.factory(this.request.serial()).throwable(this.request.ack(), e, this.request.serial());
+					this.response = DefaultServer.this.response.factory(this.request.serial()).throwable(this.request.ack(), DefaultServer.this.failures.reply(this.request, e), this.request.serial());
 					return this;
 				} finally {
 					// Remove headers so other work on the same thread does not reuse them
@@ -334,7 +337,7 @@ public class DefaultServer {
 			}
 
 			private Reply write4trace() throws Exception {
-				this.ctx.writeAndFlush(DefaultServer.this.encoder.encode(this.request.service(), this.request.method(), this.response)).addListener(ExceptionListener.listener(this.ctx, this.request.get(Trace.TRACE)));
+				this.ctx.writeAndFlush(DefaultServer.this.encoder.encode(this.request.service(), this.request.method(), this.response, this.request.get(Trace.TRACE))).addListener(ExceptionListener.listener(this.ctx, this.request.get(Trace.TRACE)));
 				// Record the call trace (using the original Request)
 				DefaultServer.this.trace.trace(this.request, this.response, this.ctx.channel().localAddress().toString(), this.ctx.channel().remoteAddress().toString(), this.waiting, System.currentTimeMillis() - this.running, this.created);
 				return this;

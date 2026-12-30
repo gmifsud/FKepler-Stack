@@ -155,7 +155,7 @@ One closed set of codes, carried in the `code` field that Java peers ignore.
 | `CONNECTION_LOST` | Channel closed after the write | Only if idempotent |
 | `INTERNAL` | Undeclared exception in the service, or a result that cannot be encoded or exceeds the frame limit | No |
 
-"Yes" means the code proves the operation did not run, so a retry is safe even though the request was sent. Java servers send no code, so an error reply from one is never retried.
+"Yes" means the code proves the operation did not run, so a retry is safe even though the request was sent. Java servers before [ADR 0005](../adr/0005-callers-get-codes-not-exceptions.md) send no code, and later ones send only codes that say "No". An error reply from a Java server is therefore never retried.
 
 Declared exceptions are not codes. They travel as themselves, under their registered Java name.
 
