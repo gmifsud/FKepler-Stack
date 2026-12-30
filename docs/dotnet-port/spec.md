@@ -52,7 +52,7 @@ Kepler's Java stack compiles and runs, but only comfortably on JDK 8. Its transp
 - **.NET 10**, the current long-term support release. SDK 10.0.116 is already verified in this environment.
 - The wire and registry contracts are fixed by the Java nodes.
 - Where Java compatibility and a security rule conflict, the secure behaviour is the default. The Java-compatible one is opt-in and logged at start-up. The only departures from this are the ones listed in [ADR 0002](../adr/0002-dotnet-port-architecture.md#exceptions-to-standards), where the secure default would break live Java nodes.
-- Runtime dependencies: `ZooKeeperNetEx` and `Microsoft.Extensions.*`. Everything else comes from the base library.
+- Runtime dependencies: `Medallion.ZooKeeperNetEx` and `Microsoft.Extensions.*`. Everything else comes from the base library.
 
 ## Architecture
 
@@ -244,7 +244,7 @@ Each slice is test-first, reviewed independently and pushed separately.
 |---|---|---|---|
 | Deployed Java nodes differ from this revision | Medium | High | Compare class names with a live registry before the first shared deployment |
 | A bad .NET node stops discovery in Java consumers | Low | **High** | A Java reader decodes every payload in S2. Trial on a separate root path first |
-| `ZooKeeperNetEx` was last released in 2019 | High | Medium | It works on .NET 10 against ZooKeeper 3.4.6 (probed). **It sometimes drops a healthy connection,** above all when two messages arrive at once: `SocketContext.GetResult` takes a completed receive without data for a reset. The session survives and the registry tries again after 0.1 s, so the log has a warning and nothing is lost. It sits behind `IServiceRegistry`, so it can be replaced alone |
+| `Medallion.ZooKeeperNetEx` may not be maintained: its author keeps it only for `DistributedLock.ZooKeeper`, and is [not in a position to maintain a ZooKeeper client](https://github.com/madelson/DistributedLock/issues/156#issuecomment-1987296491) | High | Medium | Version 1.0.0, of 2026-12-21, is its first stable release. It is the last source of `ZooKeeperNetEx`, from February 2020, with one fault corrected. That source has a few small changes since 3.4.12.4, the last release, such as stricter checks of paths. None of them is known to affect Kepler. It works on .NET 10 against ZooKeeper 3.4.6. **On Linux, the original drops a healthy connection,** above all when two messages arrive at once: `SocketContext.GetResult` takes a completed receive without data for a reset, but .NET on Linux also completes a receive of zero bytes when the data has already been read. `ZooKeeperClientTests` guards against its return. A connection that really breaks takes 1 to 2 s to come back if there is one ZooKeeper address, and up to 1 s if there are several (measured on 2026-12-30). The registry's own retry after 0.1 s waits for that. The licence is Apache 2.0, so we can fork the package. It also sits behind `IServiceRegistry`, so it can be replaced alone |
 | No maintained .NET Hessian library was found | Certain | Medium | Purpose-built codec, tested against Java in both directions |
 | Licence is unclear: this repository has no `LICENSE` file | Certain | High if published | Fine for internal work. Settle it before publishing packages ([D5](#decisions-needed)) |
 | Users rely on a Java defect | Low | Medium | Every deviation is a **Fix** row, and the [M1 notes](m1.md) list the ones that matter |

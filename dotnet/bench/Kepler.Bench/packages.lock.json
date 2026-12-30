@@ -183,9 +183,15 @@
         "dependencies": {
           "Kepler.Core": "[1.0.0, )",
           "Kepler.Hessian": "[1.0.0, )",
-          "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )",
-          "ZooKeeperNetEx": "[3.4.12.4, )"
+          "Medallion.ZooKeeperNetEx": "[1.0.0, )",
+          "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
         }
+      },
+      "Medallion.ZooKeeperNetEx": {
+        "type": "CentralTransitive",
+        "requested": "[1.0.0, )",
+        "resolved": "1.0.0",
+        "contentHash": "EXLjdWA9UV/XYBHYnbYwyhuCI92reH6gzYSi3B9zQQpUgU+nzUFjLKEg9AoCvONIIyBu2v7swZNnhOSwZQVQOg=="
       },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {
         "type": "CentralTransitive",
@@ -214,12 +220,6 @@
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16"
         }
-      },
-      "ZooKeeperNetEx": {
-        "type": "CentralTransitive",
-        "requested": "[3.4.12.4, )",
-        "resolved": "3.4.12.4",
-        "contentHash": "YECtByVSH7TRjQKplwOWiKyanCqYE5eEkGk5YtHJgsnbZ6+p1o0Gvs5RIsZLotiAVa6Niez1BJyKY/RDY/L6zg=="
       }
     }
   }
