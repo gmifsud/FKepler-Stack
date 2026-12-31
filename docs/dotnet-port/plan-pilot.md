@@ -13,7 +13,7 @@ tags: [kepler, dotnet-port, plan, pilot]
 
 # Plan: pilot, one Java consumer moved to .NET
 
-**Status:** P1 to P3 [signed off](#sign-off) and built on 2026-12-26, with D23 to D25 as recommended. D22 is open, so the next step is [R0](#r0-choose-the-consumer).
+**Status:** P1 to P3 [signed off](#sign-off) and built on 2026-12-26, with D23 to D25 as recommended. D22 is open, so the next step is [R0](#r0-choose-the-consumer). **On hold since 2026-12-31:** there are no live Kepler services yet. A [demo](demo-design.md) comes first.
 
 **In short:** one service that only **reads** through Kepler moves to .NET. First it runs in the shadow of the Java one, then it takes over in steps. Java stays ready to take back all calls. The pilot needs three small additions to the port, and one answer that only you have: which service.
 
