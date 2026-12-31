@@ -1,6 +1,7 @@
 package com.kepler.generic.impl;
 
 import com.kepler.KeplerGenericException;
+import com.kepler.failure.RemoteFailures;
 import com.kepler.generic.GenericDelegate;
 import com.kepler.generic.GenericResponse;
 import com.kepler.generic.GenericResponseFactory;
@@ -44,6 +45,6 @@ public class DelegateRoot implements GenericDelegate {
 		if (GenericArgs.class.isAssignableFrom(args.getClass())) {
 			return this.args.delegate(instance, method, request);
 		}
-		throw new KeplerGenericException("Unsupported request");
+		throw RemoteFailures.unsupported();
 	}
 }

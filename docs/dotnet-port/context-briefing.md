@@ -78,7 +78,7 @@ Service 1───* ServiceInstance *───1 ServerHost 1───1 DefaultHo
 
 ## Conventions
 
-1. **Configuration keys are lower-cased class names.** `com.kepler.connection.impl.defaultconnect.timeout` belongs to `DefaultConnect`. All 203 are in [configuration-keys.md](../configuration-keys.md)
+1. **Configuration keys are lower-cased class names.** `com.kepler.connection.impl.defaultconnect.timeout` belongs to `DefaultConnect`. All 204 are in [configuration-keys.md](../configuration-keys.md)
 2. **Optional features have an `.actived` or `.enabled` switch that defaults to false.** For example `com.kepler.invoker.impl.broadcastinvoker.actived`. Most are read once at start-up; the *Dyn* column in [configuration-keys.md](../configuration-keys.md) shows which
 3. **Composites are named `Chained*` and defaults `Default*`.** For example `ChainedTokenContext` and `DefaultContext`
 4. **Strategies are chosen by name.** `Routing`, `IDGenerator`, `Reject`, `Forker` and `Joiner` each expose `name()`

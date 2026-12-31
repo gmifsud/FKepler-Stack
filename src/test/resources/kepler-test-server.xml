@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Server slice of the production context for tests: DefaultServer on a loopback port with the production codec, exported context,
+     generic delegates, methods, quiet rules and failure policy. Everything that needs ZooKeeper or a second node is a double.
+     The definitions of DefaultServer, DefaultContext and DelegateRoot repeat kepler-server.xml, kepler-service-exported.xml and
+     kepler-generic.xml, which cannot be imported because they pull in the whole of kepler-core.xml. -->
+<beans xmlns="http://www.springframework.org/schema/beans" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.springframework.org/schema/beans
+	http://www.springframework.org/schema/beans/spring-beans-3.0.xsd">
+
+	<import resource="classpath:kepler-test-codec.xml" />
+	<import resource="classpath:kepler-methods.xml" />
+	<import resource="classpath:kepler-failure.xml" />
+	<import resource="classpath:kepler-service-quiet.xml" />
+	<import resource="classpath:kepler-generic-reflect.xml" />
+
+	<!-- Replaces the empty production chain, which gets its validators from the full context -->
+	<bean id="kepler.protocol.validation4service" class="com.kepler.testing.LiveServer$Validation" />
+
+	<bean id="kepler.generic.response" class="com.kepler.generic.impl.DefaultResponseFactory" />
+
+	<bean id="kepler.generic.delegate" class="com.kepler.generic.impl.DelegateRoot">
+		<constructor-arg index="0" ref="kepler.generic.response" />
+		<constructor-arg index="1" ref="kepler.generic.reflect.delegate.map" />
+		<constructor-arg index="2" ref="kepler.generic.reflect.delegate.array" />
+	</bean>
+
+	<bean id="kepler.service.exported.context" class="com.kepler.service.exported.DefaultContext">
+		<constructor-arg ref="kepler.protocol.validation4service" />
+		<constructor-arg ref="kepler.generic.delegate" />
+		<constructor-arg ref="kepler.service.quiet" />
+		<constructor-arg ref="kepler.failures" />
+		<constructor-arg ref="kepler.methods" />
+	</bean>
+
+	<bean id="kepler.host.local" class="com.kepler.testing.LiveServer" factory-method="host" />
+
+	<bean id="kepler.threads" class="java.util.concurrent.Executors" factory-method="newFixedThreadPool" destroy-method="shutdownNow">
+		<constructor-arg value="2" />
+	</bean>
+
+	<bean class="com.kepler.connection.impl.DefaultServer" init-method="init" destroy-method="destroy">
+		<constructor-arg><bean class="com.kepler.testing.LiveServer$Inert" factory-method="trace" /></constructor-arg>
+		<constructor-arg><bean class="com.kepler.testing.LiveServer$Inert" factory-method="reject" /></constructor-arg>
+		<constructor-arg><bean class="com.kepler.testing.LiveServer$Inert" factory-method="quality" /></constructor-arg>
+		<constructor-arg><bean class="com.kepler.testing.LiveServer$Inert" factory-method="headers" /></constructor-arg>
+		<constructor-arg><bean class="com.kepler.testing.LiveServer$Inert" factory-method="queue" /></constructor-arg>
+		<constructor-arg><bean class="com.kepler.testing.LiveServer$Inert" factory-method="processor" /></constructor-arg>
+		<constructor-arg><bean class="com.kepler.testing.Doubles$PassThroughToken" /></constructor-arg>
+		<constructor-arg ref="kepler.threads" />
+		<constructor-arg ref="kepler.failures" />
+		<constructor-arg ref="kepler.host.local" />
+		<constructor-arg ref="kepler.protocol.response" />
+		<constructor-arg ref="kepler.codec.decoder.request" />
+		<constructor-arg ref="kepler.codec.encoder.response" />
+		<constructor-arg ref="kepler.service.exported.context" />
+	</bean>
+
+</beans>

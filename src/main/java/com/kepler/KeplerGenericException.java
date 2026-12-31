@@ -18,7 +18,11 @@ import org.springframework.util.StringUtils;
 
 import com.fasterxml.jackson.annotation.JsonAutoDetect;
 import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonInclude.Include;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.kepler.config.PropertiesUtils;
+import com.kepler.failure.Coded;
 
 /**
  * Generic invocation error
@@ -26,7 +30,7 @@ import com.kepler.config.PropertiesUtils;
  * @author zhangjiehao 2016-08-16
  */
 @JsonAutoDetect(fieldVisibility = Visibility.ANY, getterVisibility = Visibility.NONE, isGetterVisibility = Visibility.NONE)
-public class KeplerGenericException extends KeplerLocalException implements Cloneable {
+public class KeplerGenericException extends KeplerLocalException implements Cloneable, Coded {
 
 	private static final String FILTER = PropertiesUtils.get(KeplerGenericException.class.getName().toLowerCase() + ".filter", "cause;message;stackTrace;suppressed;localizedMessage;");
 
@@ -64,6 +68,10 @@ public class KeplerGenericException extends KeplerLocalException implements Clon
 	 * Error text
 	 */
 	private String reason;
+
+	@JsonProperty("code")
+	@JsonInclude(Include.NON_NULL)
+	private String code;
 
 	public KeplerGenericException() {
 		this("");
@@ -145,5 +153,16 @@ public class KeplerGenericException extends KeplerLocalException implements Clon
 
 	public Map<String, Object> getFields() {
 		return this.fields;
+	}
+
+	@Override
+	public String code() {
+		return this.code;
+	}
+
+	@Override
+	public KeplerGenericException code(String code) {
+		this.code = code;
+		return this;
 	}
 }

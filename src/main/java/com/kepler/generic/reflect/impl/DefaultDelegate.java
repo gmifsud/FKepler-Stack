@@ -7,7 +7,9 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 
 import com.kepler.KeplerGenericException;
+import com.kepler.KeplerValidateException;
 import com.kepler.config.PropertiesUtils;
+import com.kepler.failure.RemoteFailures;
 import com.kepler.generic.GenericDelegate;
 import com.kepler.generic.GenericResponse;
 import com.kepler.generic.GenericResponseFactory;
@@ -36,11 +38,14 @@ abstract public class DefaultDelegate implements GenericDelegate {
 
 	private final FieldsAnalyser analyser;
 
+	private final RemoteFailures failures;
+
 	private final Quiet quiet;
 
-	public DefaultDelegate(GenericResponseFactory factory, RequestValidation validation, FieldsAnalyser analyser, Quiet quiet) {
+	public DefaultDelegate(GenericResponseFactory factory, RequestValidation validation, FieldsAnalyser analyser, Quiet quiet, RemoteFailures failures) {
 		this.validation = validation;
 		this.analyser = analyser;
+		this.failures = failures;
 		this.factory = factory;
 		this.quiet = quiet;
 	}
@@ -66,16 +71,30 @@ abstract public class DefaultDelegate implements GenericDelegate {
 	private void exception(Object instance, Request request, String method, Throwable e) {
 		try {
 			this.quiet.print(request, this.method(instance, method, request).method(), e);
-		} catch (Exception inner) {
-			DefaultDelegate.LOGGER.debug(inner.getMessage(), inner);
-			DefaultDelegate.LOGGER.error(e.getMessage(), e);
+		} catch (Throwable inner) {
+			DefaultDelegate.LOGGER.debug("Method could not be determined, or exception not be read", inner);
+			this.failures.log(request, e);
+		}
+	}
+
+	/**
+	 * A validator that fails in any other way than by refusing the arguments has failed as a part of the service
+	 */
+	private Object[] valid(Object[] args) throws InvocationTargetException {
+		try {
+			return this.validation.valid(args);
+		} catch (KeplerValidateException e) {
+			throw e;
+		} catch (Throwable e) {
+			throw new InvocationTargetException(e);
 		}
 	}
 
 	@Override
 	public GenericResponse delegate(Object instance, String method, Request request) throws KeplerGenericException {
+		MethodInfo info = null;
 		try {
-			MethodInfo info = this.method(instance, method, request);
+			info = this.method(instance, method, request);
 			Object[] args = this.args(info, request);
 			// Fields for the Method
 			Fields[] fields_all = this.fields(info.method());
@@ -85,17 +104,14 @@ abstract public class DefaultDelegate implements GenericDelegate {
 				args[index] = args[index] == null ? null : fields.actual(args[index]);
 			}
 			// Proxied invocation
-			return this.factory.response(info.method().invoke(instance, this.validation.valid(args)));
-		} catch (InvocationTargetException e) {
-			this.exception(instance, request, method, e);
-			throw new KeplerGenericException(e.getTargetException());
+			return this.factory.response(info.method().invoke(instance, this.valid(args)));
 		} catch (NoSuchMethodException e) {
 			// NoSucheMethod ignores quiet mode
-			DefaultDelegate.LOGGER.error(e.getMessage(), e);
-			throw new KeplerGenericException(e.getMessage());
+			DefaultDelegate.LOGGER.error(RemoteFailures.message(request, e.getMessage()), e);
+			throw this.failures.missing4generic(request, e);
 		} catch (Throwable e) {
 			this.exception(instance, request, method, e);
-			throw new KeplerGenericException(e);
+			throw this.failures.generic(request, info != null ? info.method() : null, e);
 		}
 	}
 

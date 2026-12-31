@@ -1,7 +1,8 @@
 # Expected result of every case, for each client-server pairing. Compared by Kepler.Interop.Tests.
 # java-java was measured on JDK 8 and 17 (identical). The columns that involve .NET are targets set before any .NET code existed.
+# Since then, Java providers follow docs/adr/0005-callers-get-codes-not-exceptions.md. The six failures that this changed in java-java and net-java were measured again.
 # serial: 1, 2 or * (both).
-# Failures: THROW <Java type>[: message] for a remote exception, THROW <CODE> for a failure raised by the .NET stack.
+# Failures: THROW <Java type>[: message] for a remote exception, THROW <CODE> for a failure that a .NET client gets with a code.
 case	serial	java-java	net-java	java-net	net-net
 text	*	hi	hi	hi	hi
 text-empty	*	(empty)	(empty)	(empty)	(empty)
@@ -18,15 +19,15 @@ boolean	*	true	true	true	true
 byte	*	-7	-7	-7	-7
 short	*	-300	-300	-300	-300
 float	*	THROW com.kepler.KeplerTimeoutException	1.5	1.5	1.5
-char	*	THROW java.lang.NoSuchMethodException	THROW java.lang.IllegalArgumentException	THROW java.lang.ClassCastException	c
+char	*	THROW com.kepler.KeplerRemoteException: No such method: pChar for service: [service=oracle.OracleService][version=1.2.3][catalog=cat]	THROW INVALID_ARGUMENT	THROW java.lang.ClassCastException	c
 byte-boxed	1	THROW java.lang.ClassCastException	7	THROW java.lang.ClassCastException	7
 byte-boxed	2	7	7	7	7
 short-boxed	1	THROW java.lang.ClassCastException	300	THROW java.lang.ClassCastException	300
 short-boxed	2	300	300	300	300
 float-boxed	1	THROW java.lang.ClassCastException	1.5	THROW java.lang.ClassCastException	1.5
 float-boxed	2	1.5	1.5	1.5	1.5
-float-null	*	THROW java.lang.NullPointerException	THROW java.lang.NullPointerException	null	null
-char-boxed	*	THROW java.lang.NoSuchMethodException	THROW java.lang.IllegalArgumentException	THROW java.lang.ClassCastException	c
+float-null	*	THROW com.kepler.KeplerRemoteException: The service failed	THROW INTERNAL	null	null
+char-boxed	*	THROW com.kepler.KeplerRemoteException: No such method: bChar for service: [service=oracle.OracleService][version=1.2.3][catalog=cat]	THROW INVALID_ARGUMENT	THROW java.lang.ClassCastException	c
 bytes	*	[0, 1, -1]	[0, 1, -1]	[0, 1, -1]	[0, 1, -1]
 bigdecimal	*	-19.90	-19.90	-19.90	-19.90
 biginteger	*	-123456789012345678901234567890	-123456789012345678901234567890	-123456789012345678901234567890	-123456789012345678901234567890
@@ -46,9 +47,9 @@ overload-string	*	string:x	string:x	string:x	string:x
 overload-integer	*	integer:7	integer:7	integer:7	integer:7
 void	*	null	null	null	null
 null-result	*	null	null	null	null
-undeclared-jdk	*	THROW java.lang.IllegalStateException: bad	THROW java.lang.IllegalStateException: bad	THROW com.kepler.KeplerRemoteException: The service failed	THROW INTERNAL
-undeclared-custom	*	THROW com.kepler.KeplerRemoteException: class oracle.OracleImpl$CustomException (cust)	THROW com.kepler.KeplerRemoteException: class oracle.OracleImpl$CustomException (cust)	THROW com.kepler.KeplerRemoteException: The service failed	THROW INTERNAL
+undeclared-jdk	*	THROW com.kepler.KeplerRemoteException: The service failed	THROW INTERNAL	THROW com.kepler.KeplerRemoteException: The service failed	THROW INTERNAL
+undeclared-custom	*	THROW com.kepler.KeplerRemoteException: The service failed	THROW INTERNAL	THROW com.kepler.KeplerRemoteException: The service failed	THROW INTERNAL
 declared	*	THROW oracle.OrderException: no-stock	THROW oracle.OrderException: no-stock	THROW oracle.OrderException: no-stock	THROW oracle.OrderException: no-stock
-declared-with-cause	*	THROW java.sql.SQLException: db	THROW java.sql.SQLException: db	THROW oracle.OrderException: biz	THROW oracle.OrderException: biz
+declared-with-cause	*	THROW oracle.OrderException: biz	THROW oracle.OrderException: biz	THROW oracle.OrderException: biz	THROW oracle.OrderException: biz
 generic-array	*	n5	n5	n5	n5
 generic-map	*	n6	n6	n6	n6

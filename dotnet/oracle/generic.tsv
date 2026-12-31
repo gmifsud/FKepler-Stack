@@ -58,4 +58,4 @@ named-overloaded	*	*	THROW com.kepler.KeplerGenericException: The arguments fit 
 named-entries	*	{a=1, b=2}	{a=1, b=2}
 named-void	*	null	null
 declared	*	THROW com.kepler.KeplerGenericException: [exception=class oracle.OrderException][message=no-stock] oracle.OrderException{}	THROW com.kepler.KeplerGenericException: [exception=class oracle.OrderException][message=no-stock] oracle.OrderException{}
-undeclared	*	THROW com.kepler.KeplerGenericException: [exception=class oracle.OracleImpl$CustomException][message=cust] oracle.OracleImpl$CustomException{}	THROW com.kepler.KeplerGenericException: The service failed
+undeclared	*	THROW com.kepler.KeplerGenericException: The service failed	THROW com.kepler.KeplerGenericException: The service failed

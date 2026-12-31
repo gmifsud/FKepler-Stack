@@ -214,7 +214,7 @@ Callers behind one NAT address share one allowance.
 
 | Assumption | Would be disproved by | Response |
 |---|---|---|
-| Java passes `traceparent` on (`service/imported/ImportedServiceFactory.java:151`, `connection/impl/DefaultServer.java:319`). **Confirmed** on JDK 8 and 17 by S7-1 | — | — |
+| Java passes `traceparent` on (`service/imported/ImportedServiceFactory.java:151`, `connection/impl/DefaultServer.java:322`). **Confirmed** on JDK 8 and 17 by S7-1 | — | — |
 | A legacy ID can be the parent of a .NET activity. **Probed on .NET 10** | **Confirmed** by S7-2 | — |
 | Telemetry that nobody listens to is free. **Confirmed** for telemetry itself | S7-5 | — |
 | Failures in a row work with many calls at once, where the order is that of completion | S5b-2 | A sliding window with a failure ratio. It needs two more settings |
