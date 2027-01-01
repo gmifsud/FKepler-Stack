@@ -4,6 +4,22 @@ The .NET port of the Kepler RPC stack. It joins a Kepler estate without changes 
 
 **State: slices S0 to S9 are built, without JSON (S8c) and the Kepler-Admin feeds.** .NET and Java nodes can call each other in every combination. [What M1 contains, and what it does not](../docs/dotnet-port/m1.md).
 
+## See it work
+
+A demo shop of Java and .NET processes, and a page to break it: kill an instance during a call, slow one down, undo a payment.
+
+```bash
+cd dotnet && dotnet run --project sample/Shop
+```
+
+Open the address that it prints, which is `http://127.0.0.1:5080` unless you add `-- --port <number>`. Ctrl+C ends everything.
+
+- **It needs** what [the tests](#build-and-test) need, except bash, and about 450 MB of memory. The first start takes longer, because Maven downloads the libraries of the Java part.
+- **Only this machine can reach it.** The page kills processes, and Java nodes decode whatever they are sent, so nothing listens on another address. To see it from elsewhere, forward the port, and open it as `localhost` or `127.0.0.1`.
+- **It is no template for production.** It is made to show failures. [What it shows, and how](../docs/dotnet-port/demo-design.md).
+
+Tested on Linux. On Windows, use WSL2.
+
 ## Build and test
 
 You need the .NET 10 SDK, a JDK (8 to 21) in `JAVA_HOME`, Maven and bash. On Windows, use WSL2.
@@ -25,6 +41,8 @@ Run it from this folder, because `global.json` here selects the test runner. It 
 | `test/Kepler.Core.Tests` | Unit tests, the dependency rule, matrix coverage | |
 | `test/Kepler.Contract.Tests` | Tests of each port's adapters, without other processes | |
 | `test/Kepler.Interop.Tests` | Tests against live Java nodes | |
+| `test/Kepler.Shop.Tests` | Plays the demo through HTTP, as its page does | |
+| `sample/Shop` | The [demo](#see-it-work) | `Kepler.Hosting` |
 | `oracle` | The Java side: a service, a client that runs every case, a benchmark | |
 | `bench/Kepler.Bench` | The same benchmark for .NET. `oracle/baseline.sh` runs both | |
 

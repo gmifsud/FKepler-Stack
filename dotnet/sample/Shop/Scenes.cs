@@ -46,7 +46,7 @@ internal sealed class Scenes
                 [new("Kill stock-java", KillAsync), back with { Label = "Start it again" }]),
             new("One slow supplier", "One of two price services takes 800 ms. Ask both, and take the first answer. The price of that: twice as many calls.",
                 [new("Slow prices-java down", SlowAsync), new("Ask two at once", AskTwoAsync), back]),
-            new("Undo a payment", "An order is paid, and then there is no courier. Payment and delivery are one step here, and Kepler undoes a step that fails.",
+            new("Undo a payment", "An order is paid, and then there is no courier. Kepler undoes a step that fails, and never one that has succeeded. So payment and delivery are one step here.",
                 [new("Order without a courier", UndoAsync), back with { Label = "Bring the couriers back" }]),
             new("Contracts drift apart", "A newer Java instance sends a field that the shop does not know. Kepler warns of each difference once, for as long as the shop runs.",
                 [new("Start the new version", DriftAsync), back with { Label = "Stop it again" }]),

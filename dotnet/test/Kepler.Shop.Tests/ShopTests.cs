@@ -107,6 +107,19 @@ public sealed class ShopTests(ShopProcess shop) : IClassFixture<ShopProcess>
         Assert.Equal(800, state.DelayOf("prices-java"));
     }
 
+    /// <summary>It works without the internet.</summary>
+    [Fact]
+    public async Task The_page_loads_nothing_from_elsewhere()
+    {
+        using var response = await shop.Http.GetAsync("/", TestContext.Current.CancellationToken);
+
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        var page = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("<title>Kepler shop</title>", page, StringComparison.Ordinal);
+        // The name of a namespace is the only address in it
+        Assert.DoesNotContain("//", page.Replace("http://www.w3.org/2000/svg", "", StringComparison.Ordinal).Replace("// ", "", StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
     /// <summary>A page of somebody else could show this one unseen, and have the user click on it.</summary>
     [Fact]
     public async Task No_other_page_can_frame_this_one()
@@ -194,6 +207,8 @@ public sealed class ShopTests(ShopProcess shop) : IClassFixture<ShopProcess>
         var after = await shop.StateAsync();
         Assert.Equal(before.Taken, after.Taken);
         Assert.Equal(before.Failed, after.Failed);
+        // To have no courier is an answer, and no error. The page draws it like that
+        Assert.Equal(before.CallsOf("delivery-net") + 1, after.CallsOf("delivery-net"));
         // Nothing of the scene is left behind
         await StepAsync(4, 1);
         order = await shop.PostAsync("/api/orders");

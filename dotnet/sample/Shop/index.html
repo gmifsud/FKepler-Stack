@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kepler shop</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f5f5f3; --card: #ffffff; --line: #d9d9d6; --wire: #c4c4c0; --text: #191919; --quiet: #5f5f5f;
+  --java: #f47230; --net: #257de0; --bad: #c62f2f;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #121212; --card: #1d1d1d; --line: #3a3a3a; --wire: #4a4a4a; --text: #efefef; --quiet: #a8a8a8;
+    --java: #e76624; --net: #338ced; --bad: #ff7b7b;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; font: 15px/1.45 system-ui, sans-serif; color: var(--text); background: var(--page); }
+h1, h2, h3, p, ol, ul { margin: 0; padding: 0; }
+h1 { font-size: 22px; }
+h2 { font-size: 14px; color: var(--quiet); margin-bottom: 8px; }
+h3 { font-size: 15px; }
+header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; margin-bottom: 20px; }
+header > div:first-child { flex: 1; }
+.quiet { color: var(--quiet); font-size: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+main { display: grid; grid-template-columns: 300px minmax(90px, 170px) minmax(300px, 400px) minmax(260px, 1fr); max-width: 1500px; align-items: start; }
+button { font: inherit; font-size: 14px; padding: 4px 12px; border: 1px solid var(--quiet); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+button:hover:not([aria-disabled="true"]) { background: var(--line); }
+button:focus-visible, #log:focus-visible { outline: 3px solid var(--net); outline-offset: 2px; }
+button[aria-disabled="true"] { opacity: .5; cursor: default; }
+#scenes { list-style: none; display: grid; gap: 8px; }
+#scenes p { color: var(--quiet); font-size: 14px; margin: 2px 0 8px; }
+#scenes p.result { color: var(--text); margin: 0 0 8px; }
+#scenes .current { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+#scenes .verdict { font-weight: 600; font-size: 14px; margin: 0 0 8px; }
+#scenes .broken .verdict, #failed.some { color: var(--bad); }
+.shop { margin-top: 16px; }
+.shop p { margin: 2px 0 8px; }
+.shop .tag { font-weight: normal; margin-left: 4px; }
+#wires { position: relative; align-self: stretch; }
+#wires svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#wires path { fill: none; stroke: var(--wire); stroke-width: 2; }
+#wires path.down { stroke-dasharray: 4 6; }
+.dot { stroke: var(--page); stroke-width: 1.5; }
+.dot.java { fill: var(--java); }
+.dot.net { fill: var(--net); }
+.dot.outrun, .dot.repeated { fill: var(--page); stroke-width: 2; }
+.dot.java.outrun, .dot.java.repeated { stroke: var(--java); }
+.dot.net.outrun, .dot.net.repeated { stroke: var(--net); }
+.dot.outrun { opacity: .6; }
+.service { margin-bottom: 16px; }
+.instance { margin-bottom: 8px; }
+.instance.down { border-style: dashed; }
+.instance .top { display: flex; gap: 8px; align-items: center; }
+.instance .top span:last-child { margin-left: auto; font-size: 14px; }
+.instance .numbers { display: flex; gap: 16px; color: var(--quiet); font-size: 14px; margin: 3px 0 7px; font-variant-numeric: tabular-nums; }
+.instance .numbers span:empty { display: none; }
+.instance .buttons { display: flex; gap: 8px; }
+.tag { font-size: 13px; padding: 0 8px; border-radius: 10px; border: 2px solid; white-space: nowrap; }
+.tag.java { border-color: var(--java); }
+.tag.net { border-color: var(--net); }
+#right { padding-left: 24px; }
+#tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+#tiles b { display: block; font-size: 26px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+#log { list-style: none; max-height: 420px; overflow: auto; }
+#log li { display: flex; gap: 12px; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
+#log time { color: var(--quiet); font-variant-numeric: tabular-nums; }
+#legend { margin-top: 16px; font-size: 14px; color: var(--quiet); display: grid; gap: 4px; }
+#legend svg { width: 14px; height: 12px; vertical-align: -1px; margin-right: 4px; }
+#notice { padding: 10px 14px; margin-bottom: 16px; border: 2px solid var(--bad); border-radius: 8px; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .moving { display: none !important; } }
+@media (max-width: 1150px) {
+  main { grid-template-columns: 280px 90px minmax(300px, 1fr); }
+  #right { grid-column: 1 / -1; padding: 16px 0 0; }
+  #tiles { grid-template-columns: repeat(4, 1fr); }
+}
+@media (max-width: 740px) {
+  body { padding: 16px; }
+  main { grid-template-columns: 1fr; gap: 16px; }
+  #wires, .moving { display: none !important; }
+  #tiles { grid-template-columns: 1fr 1fr; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Kepler shop</h1>
+    <p class="quiet">A web shop, ZooKeeper and the services below are processes on this machine. The shop calls the services through Kepler. <span class="moving">Every dot is a call that took place.</span></p>
+  </div>
+  <button id="reset" type="button">Reset</button>
+</header>
+<p id="notice" role="alert" hidden></p>
+<p id="news" class="unseen" role="status"></p>
+<main>
+  <section aria-labelledby="try">
+    <h2 id="try">Try this</h2>
+    <ol id="scenes"></ol>
+    <div class="card shop">
+      <h3>Shop <span class="tag net">.NET</span></h3>
+      <p class="quiet">Five customers a second look at an article: one call for the stock, <span id="asked">one for the price</span>.</p>
+      <button id="order" type="button">Place an order</button>
+    </div>
+  </section>
+  <div id="wires" aria-hidden="true"><svg></svg></div>
+  <section id="services" aria-label="Services"></section>
+  <section id="right" aria-label="What happened">
+    <div id="tiles">
+      <div class="card"><b id="perSecond">0</b><span class="quiet">calls a second</span></div>
+      <div class="card"><b id="failed">0</b><span class="quiet">customers without an answer</span></div>
+      <div class="card"><b id="repeated">0</b><span class="quiet">calls repeated elsewhere</span></div>
+      <div class="card"><b id="slowest">0 ms</b><span class="quiet">longest wait, last 10 s</span></div>
+    </div>
+    <div class="card">
+      <h2>What happened</h2>
+      <ul id="log" tabindex="0" aria-label="What happened, newest first"></ul>
+    </div>
+    <div id="legend" class="moving">
+      <span><svg aria-hidden="true"><circle class="dot net" cx="6" cy="6" r="5"/></svg>answered by .NET</span>
+      <span><svg aria-hidden="true"><circle class="dot java" cx="6" cy="6" r="5"/></svg>answered by Java</span>
+      <span><svg aria-hidden="true"><circle class="dot java outrun" cx="6" cy="6" r="5"/></svg>ring: another instance was faster, or got the call instead</span>
+      <span><svg aria-hidden="true"><path d="M2 2 L10 10 M10 2 L2 10" stroke="var(--bad)" stroke-width="2.5"/></svg>cross: failed</span>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const SVG = "http://www.w3.org/2000/svg";
+const TRAVEL_MS = 700;
+const TITLES = { stock: "Stock", prices: "Prices", payments: "Payments", delivery: "Delivery" };
+const STATES = { up: "● answering", down: "○ stopped", starting: "○ starting" };
+const byId = id => document.getElementById(id);
+const wires = document.querySelector("#wires svg");
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const cards = new Map();
+const scenes = [];
+let state = null;
+let isPosting = false;
+let onState = null;
+let current = 0;
+
+function make(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+// Writes only what has changed. Otherwise a screen reader would read everything again, twice a second
+function write(element, text) {
+  if (element.textContent !== text) element.textContent = text;
+}
+
+function button(text, run) {
+  const element = make("button", "", text);
+  element.type = "button";
+  element.addEventListener("click", run);
+  return element;
+}
+
+function say(text) {
+  write(byId("notice"), text ?? "");
+  byId("notice").hidden = !text;
+}
+
+// The answer comes when the command has ended. What it has changed arrives as an event
+async function post(path, scene = current) {
+  if (isPosting || !state || state.busy) return;
+  isPosting = true;
+  current = scene;
+  say(null);
+  lock();
+  try {
+    const response = await fetch(path, { method: "POST" });
+    if (response.ok) {
+      // Until then, the buttons still say what they did before
+      await new Promise(resolve => onState = resolve);
+      return;
+    }
+    say((await response.json().catch(() => ({}))).message ?? `The shop has refused that (${response.status}).`);
+  } catch {
+    say("The shop does not answer. Is it still running?");
+  } finally {
+    isPosting = false;
+    lock();
+  }
+}
+
+// Not "disabled", because that would take the focus away from whoever uses the keyboard
+function lock() {
+  const isLocked = isPosting || !state || state.busy;
+  for (const each of document.querySelectorAll("button")) each.setAttribute("aria-disabled", isLocked);
+}
+
+function showScenes(all) {
+  all.forEach((scene, index) => {
+    let view = scenes[index];
+    if (!view) {
+      const card = make("li", "card");
+      view = scenes[index] = { card, title: make("h3"), about: make("p"), text: make("p", "result"), verdict: make("div", "verdict") };
+      view.button = button("", () => post(`/api/scenes/${scene.number}/${state.scenes[index].step}`, scene.number));
+      card.append(view.title, view.about, view.text, view.verdict, view.button);
+      byId("scenes").append(card);
+    }
+    write(view.title, `${scene.number}. ${scene.title}`);
+    write(view.about, scene.about);
+    write(view.text, scene.text ?? "");
+    view.text.hidden = !scene.text;
+    write(view.button, scene.next);
+    write(view.verdict, scene.isKept === null ? "" : scene.isKept ? "✓ as promised" : "✗ not as promised");
+    view.verdict.hidden = scene.isKept === null;
+    view.card.classList.toggle("broken", scene.isKept === false);
+    view.card.classList.toggle("current", scene.number === current);
+  });
+}
+
+function cardOf(instance) {
+  let card = cards.get(instance.name);
+  if (card) return card;
+  let service = document.querySelector(`[data-service="${instance.service}"]`);
+  if (!service) {
+    service = make("div", "service");
+    service.dataset.service = instance.service;
+    service.append(make("h2", "", TITLES[instance.service]));
+    byId("services").append(service);
+  }
+  const language = instance.language === "Java" ? "java" : "net";
+  card = { language, root: make("div", "card instance"), state: make("span"), calls: make("span"), last: make("span"), process: make("span"), wire: document.createElementNS(SVG, "path") };
+  const top = make("div", "top");
+  top.append(make("span", `tag ${language}`, instance.language), make("h3", "", instance.name), card.state);
+  const numbers = make("div", "numbers");
+  numbers.append(card.calls, card.last, card.process);
+  card.root.append(top, numbers);
+  if (instance.isDirected) {
+    const command = name => () => post(`/api/instances/${instance.name}/${name}`);
+    card.life = button("", () => command(card.isUp ? "kill" : "start")());
+    card.pace = button("", () => command(card.isSlow ? "normal" : "slow")());
+    const buttons = make("div", "buttons");
+    buttons.append(card.life, card.pace);
+    card.root.append(buttons);
+  }
+  service.append(card.root);
+  wires.prepend(card.wire);
+  cards.set(instance.name, card);
+  return card;
+}
+
+function showInstances(all) {
+  for (const [name, card] of cards) {
+    if (!all.some(each => each.name === name)) {
+      card.root.remove();
+      card.wire.remove();
+      cards.delete(name);
+    }
+  }
+  for (const instance of all) {
+    const card = cardOf(instance);
+    card.isUp = instance.state !== "down";
+    card.isSlow = instance.delayMs > 0;
+    write(card.state, card.isSlow ? `● slow, ${instance.delayMs} ms` : STATES[instance.state]);
+    write(card.calls, `${instance.calls} answered`);
+    write(card.last, instance.service === "payments" ? `taken: ${state.taken.toFixed(2)}` : instance.lastMs === null ? "" : instance.lastMs < 1 ? "< 1 ms" : `${Math.round(instance.lastMs)} ms`);
+    write(card.process, instance.pid ? `process ${instance.pid}` : "");
+    card.root.classList.toggle("down", instance.state === "down");
+    card.wire.classList.toggle("down", instance.state === "down");
+    if (card.life) {
+      write(card.life, card.isUp ? "Kill" : "Start");
+      write(card.pace, card.isSlow ? "Back to speed" : "Slow down");
+      card.life.setAttribute("aria-label", `${card.life.textContent} ${instance.name}`);
+      card.pace.setAttribute("aria-label", `${card.pace.textContent}: ${instance.name}`);
+      card.pace.hidden = !card.isUp;
+    }
+  }
+  layWires();
+}
+
+function layWires() {
+  const area = wires.getBoundingClientRect();
+  if (area.width === 0) return;
+  const from = byId("services").getBoundingClientRect().height / 2;
+  for (const card of cards.values()) {
+    const box = card.root.getBoundingClientRect();
+    const to = box.top + box.height / 2 - area.top;
+    const path = `M0 ${from} C ${area.width / 2} ${from}, ${area.width / 2} ${to}, ${area.width} ${to}`;
+    if (card.wire.getAttribute("d") !== path) card.wire.setAttribute("d", path);
+  }
+}
+
+function showCall(call) {
+  const card = cards.get(call.instance);
+  if (!card || calm.matches || document.hidden || wires.getBoundingClientRect().width === 0) return;
+  let dot;
+  if (call.outcome === "failed") {
+    dot = document.createElementNS(SVG, "path");
+    dot.setAttribute("d", "M-5 -5 L5 5 M5 -5 L-5 5");
+    dot.style.stroke = "var(--bad)";
+    dot.style.strokeWidth = "3";
+  } else {
+    dot = document.createElementNS(SVG, "circle");
+    dot.setAttribute("r", "5");
+    dot.setAttribute("class", `dot ${card.language} ${call.outcome}`);
+  }
+  wires.append(dot);
+  const length = card.wire.getTotalLength();
+  const began = performance.now();
+  // A call that was lost comes back
+  const isLost = call.outcome === "repeated" || call.outcome === "failed";
+  requestAnimationFrame(function move(now) {
+    const part = Math.min(1, Math.max(0, (now - began) / TRAVEL_MS));
+    if (part === 1 || !card.wire.isConnected) {
+      dot.remove();
+      return;
+    }
+    const at = card.wire.getPointAtLength(length * (isLost ? 1 - Math.abs(1 - 2 * part) : part));
+    dot.setAttribute("transform", `translate(${at.x} ${at.y})`);
+    requestAnimationFrame(move);
+  });
+}
+
+function showLog(lines) {
+  const key = lines.length ? lines[0].at + lines.length : "";
+  const log = byId("log");
+  if (log.dataset.key === key) return;
+  log.dataset.key = key;
+  log.replaceChildren(...lines.map(line => {
+    const item = make("li");
+    const time = make("time", "", line.at.slice(11, 19));
+    item.append(time, make("span", "", line.text));
+    return item;
+  }));
+  // Only the newest line is read out, because the list is written anew each time
+  write(byId("news"), lines.length ? lines[0].text : "");
+}
+
+function show(next) {
+  state = next;
+  showScenes(state.scenes);
+  showInstances(state.instances);
+  write(byId("asked"), state.askTwo ? "two for the price" : "one for the price");
+  write(byId("perSecond"), state.perSecond.toFixed(1));
+  write(byId("failed"), `${state.failed}`);
+  byId("failed").classList.toggle("some", state.failed > 0);
+  write(byId("repeated"), `${state.repeated}`);
+  write(byId("slowest"), `${state.slowestMs} ms`);
+  showLog(state.log);
+  lock();
+  onState?.();
+}
+
+byId("order").addEventListener("click", () => post("/api/orders"));
+byId("reset").addEventListener("click", () => post("/api/reset", 0));
+addEventListener("resize", layWires);
+
+const events = new EventSource("/api/events");
+events.addEventListener("state", event => show(JSON.parse(event.data)));
+events.addEventListener("call", event => showCall(JSON.parse(event.data)));
+events.addEventListener("open", () => say(null));
+events.addEventListener("error", () => {
+  say("The shop does not answer. Is it still running? This page connects again by itself.");
+  onState?.();
+});
+</script>
+</body>
+</html>

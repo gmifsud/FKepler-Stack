@@ -93,7 +93,7 @@ All in `dotnet/sample/Shop` unless noted.
 
 ### L2: the page
 
-- [ ] `index.html`, as in the [mock-up](../images/demo-mockup.png).
-- [ ] L-07 in Chromium: each scene by mouse and one by keyboard, both themes, an empty console, screenshots looked at.
-- [ ] README: how to start it, what it needs, its measured memory. L-08 from a fresh clone.
-- [ ] Independent review. Commit and push.
+- [x] `index.html`, as in the [mock-up](../images/demo-mockup.png).
+- [x] L-07 in Chromium: each scene by mouse and one by keyboard, both themes, an empty console, screenshots looked at.
+- [x] README: how to start it, what it needs, its measured memory. L-08 from a fresh clone.
+- [x] Independent review. Commit and push.

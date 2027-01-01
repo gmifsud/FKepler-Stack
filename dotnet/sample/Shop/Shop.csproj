@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Kepler.Hosting/Kepler.Hosting.csproj" />
+    <EmbeddedResource Include="index.html" LogicalName="index.html" />
     <InternalsVisibleTo Include="Kepler.Shop.Tests" />
     <!-- Where the Java sources are, and where they are built -->
     <AssemblyMetadata Include="Sources" Value="$(MSBuildProjectDirectory)" />

@@ -15,6 +15,7 @@ internal static partial class Web
     public static void Map(WebApplication app, ZooKeeperProcess zooKeeper)
     {
         app.Use(GuardAsync);
+        app.MapGet("/", () => Results.Stream(typeof(Web).Assembly.GetManifestResourceStream("index.html")!, "text/html; charset=utf-8"));
         app.MapGet("/api/state", (Journal journal, Scenes scenes) => Results.Json(StateOf(journal, scenes, zooKeeper), Json));
         app.MapGet("/api/events", (HttpContext http, Journal journal, Scenes scenes) => EventsAsync(http, journal, () => StateOf(journal, scenes, zooKeeper), app.Lifetime.ApplicationStopping));
         app.MapPost("/api/scenes/{number:int}/{step:int}", (int number, int step, Scenes scenes) => CommandAsync(app.Logger, async () => await scenes.PlayAsync(number, step)));

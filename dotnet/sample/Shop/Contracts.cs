@@ -52,7 +52,8 @@ public interface IDelivery
     Task HaveCouriersAsync(bool areThere);
 }
 
-[KeplerType("shop.NoCourierException")]
+/// <summary>An answer, and no error: the delivery works as it should.</summary>
+[KeplerType("shop.NoCourierException"), KeplerExpected]
 public sealed class NoCourierException : Exception
 {
     public NoCourierException(string? message)
