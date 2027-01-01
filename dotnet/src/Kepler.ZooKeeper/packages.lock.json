@@ -2,6 +2,12 @@
   "version": 2,
   "dependencies": {
     "net10.0": {
+      "Medallion.ZooKeeperNetEx": {
+        "type": "Direct",
+        "requested": "[1.0.0, )",
+        "resolved": "1.0.0",
+        "contentHash": "EXLjdWA9UV/XYBHYnbYwyhuCI92reH6gzYSi3B9zQQpUgU+nzUFjLKEg9AoCvONIIyBu2v7swZNnhOSwZQVQOg=="
+      },
       "Microsoft.Extensions.Logging.Abstractions": {
         "type": "Direct",
         "requested": "[10.0.16, )",
@@ -10,12 +16,6 @@
         "dependencies": {
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.16"
         }
-      },
-      "ZooKeeperNetEx": {
-        "type": "Direct",
-        "requested": "[3.4.12.4, )",
-        "resolved": "3.4.12.4",
-        "contentHash": "YECtByVSH7TRjQKplwOWiKyanCqYE5eEkGk5YtHJgsnbZ6+p1o0Gvs5RIsZLotiAVa6Niez1BJyKY/RDY/L6zg=="
       },
       "kepler.core": {
         "type": "Project"
