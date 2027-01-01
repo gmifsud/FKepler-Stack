@@ -71,6 +71,12 @@ internal static class Program
             await Task.Delay(5);
         }
 
+        if (moment is not null)
+        {
+            // It is about to die on another thread, which has only just removed the file
+            await Task.Delay(Timeout.Infinite);
+        }
+
         Console.WriteLine("DONE");
         return 0;
     }
