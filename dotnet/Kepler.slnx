@@ -2,6 +2,9 @@
   <Folder Name="/bench/">
     <Project Path="bench/Kepler.Bench/Kepler.Bench.csproj" />
   </Folder>
+  <Folder Name="/sample/">
+    <Project Path="sample/Shop/Shop.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/Kepler.ContractCheck/Kepler.ContractCheck.csproj" />
     <Project Path="src/Kepler.Core/Kepler.Core.csproj" />
@@ -15,5 +18,6 @@
     <Project Path="test/Kepler.Contract.Tests/Kepler.Contract.Tests.csproj" />
     <Project Path="test/Kepler.Core.Tests/Kepler.Core.Tests.csproj" />
     <Project Path="test/Kepler.Interop.Tests/Kepler.Interop.Tests.csproj" />
+    <Project Path="test/Kepler.Shop.Tests/Kepler.Shop.Tests.csproj" />
   </Folder>
 </Solution>

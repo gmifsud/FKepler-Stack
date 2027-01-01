@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- The tests start it as a process of its own -->
+    <ProjectReference Include="../../sample/Shop/Shop.csproj" />
+  </ItemGroup>
+</Project>

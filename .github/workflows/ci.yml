@@ -87,3 +87,5 @@ jobs:
       - run: dotnet restore Kepler.slnx --locked-mode
       - run: dotnet build Kepler.slnx --no-restore
       - run: dotnet test --project test/Kepler.Interop.Tests --no-build
+      # After the others, because both measure time
+      - run: dotnet test --project test/Kepler.Shop.Tests --no-build

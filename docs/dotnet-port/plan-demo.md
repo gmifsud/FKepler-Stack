@@ -46,11 +46,12 @@ All in `dotnet/sample/Shop` unless noted.
 |---|---|
 | `Shop.csproj`, `Program.cs` | Starts the shop, or with `stock`, `prices` or `delivery` as first argument, one .NET instance |
 | `Contracts.cs` | The .NET contracts of `shop.Stock`, `.Prices`, `.Payments`, `.Delivery`, `.Stage` |
-| `Instances/NetInstance.cs` | The .NET services |
+| `NetInstance.cs`, `Roles.cs` | The .NET services, and who is who |
 | `java/shop/*.java`, `java/*.xml` | The Java services, and ZooKeeper |
 | `java-next/shop/StockLevel.java` | The stock level with one more field, for scene 5 |
 | `Estate/Jdk.cs`, `JavaBuild.cs` | Checks the JDK, and builds the Java part if its sources have changed |
-| `Estate/ChildProcess.cs`, `Estate.cs` | Starts, stops, kills and watches processes |
+| `Estate/ChildProcess.cs`, `Instances.cs`, `ZooKeeperProcess.cs` | Start, stop, kill and watch processes |
+| `Estate/LoopbackChannels.cs` | Connects to 127.0.0.1, whatever an instance has published. On WSL2, the loopback interface has a second address |
 | `Journal.cs` | Everything that the page shows: instances, counters, log. Hands it to listeners |
 | `CallWatch.cs` | From traces to the journal. Hears of contract mismatches, too |
 | `Traffic.cs` | Customers and orders, and the compensation |
@@ -63,11 +64,11 @@ All in `dotnet/sample/Shop` unless noted.
 | Request | Answer |
 |---|---|
 | `GET /` | The page |
-| `GET /api/state` | `{ calls, perSecond, failed, repeated, slowestMs, taken, busy, askTwo, zooKeeper: { pid }, instances: [{ name, service, language, state, pid, calls, lastMs, delayMs }], scenes: [{ number, step, next, text, isKept }], mismatches: [{ type, field, at }], log: [{ at, text }] }` |
+| `GET /api/state` | `{ calls, perSecond, failed, repeated, slowestMs, taken, busy, askTwo, zooKeeper: { pid }, instances: [{ name, service, language, state, pid, calls, lastMs, delayMs }], scenes: [{ number, title, about, step, next, text, isKept }], mismatches: [{ type, field, at }], log: [{ at, text }] }` |
 | `GET /api/events` | Server-sent events: `state` as above twice a second, and `call` with `{ instance, service, ms, outcome }` for each call that has ended. `outcome` is `answered`, `failed`, `repeated` or `outrun` |
-| `POST /api/scenes/{number}/{step}` | Runs that step, and answers with the scene when it has ended. 409 while another command runs or if it is not the step's turn. Step 0 always fits |
-| `POST /api/instances/{name}/{kill, start, slow, normal}` | The same for one instance. 404 for payments and delivery |
-| `POST /api/orders` | `{ number, succeeded, text }` |
+| `POST /api/scenes/{number}/{step}` | Runs that step, and answers with the scene when it has ended. 409 while another command runs or if it is not the step's turn. 500 if it failed. Step 0 always fits |
+| `POST /api/instances/{name}/{kill, start, slow, normal}` | The same for one instance, with the state as the answer. 404 for payments and delivery, 409 if there is nothing to kill or start |
+| `POST /api/orders` | `{ number, succeeded, taken, text }` |
 | `POST /api/reset` | The state, after everything was put back |
 
 ## Tasks
@@ -79,16 +80,16 @@ All in `dotnet/sample/Shop` unless noted.
 
 ### L1: the shop without its page
 
-- [ ] **Tests first,** in `Kepler.Shop.Tests`. `ShopTests` starts the shop as a process and speaks HTTP. Each test looks at the counters and processes, and never at the text of a scene:
+- [x] **Tests first,** in `Kepler.Shop.Tests`. `ShopTests` starts the shop as a process and speaks HTTP. Each test looks at the counters and processes, and never at the text of a scene:
   - `Every_process_runs_and_both_languages_answer` (L-01): eight live process ids, all six instances `up`, and `calls` above 0 for all four of stock and prices.
   - `Scenes_keep_their_promise_in_any_order` (L-02), with `"1 2 3 4 5"`, `"5 4 3 2 1"` and `"kill:stock-net 2"`. Scene 2 (L-03): `repeated` rises, `failed` does not, and the process is gone. Scene 4 (L-04): the order has failed, and `taken` is what it was before. Scene 5: `mismatches` has `shop.StockLevel` and `reserved`, and `stock-java-next` has answered.
   - `A_foreign_host_or_origin_changes_nothing` (L-06): 403, and the instance still has its process.
   - `No_process_outlives_the_shop` (L-05), for SIGTERM and for SIGKILL: every process id is gone within 10 s.
   - The five of the [review focus](#review-focus).
-- [ ] They fail, because there is no shop.
-- [ ] Implement in the order of the [files](#files). Then they pass, on JDK 8, 17 and 21.
-- [ ] CI: one more step in the job `interop`.
-- [ ] Plant defects, to see that the tests can fail. Independent review. Commit and push.
+- [x] They fail, because there is no shop.
+- [x] Implement in the order of the [files](#files). Then they pass, on JDK 8, 17 and 21.
+- [x] CI: one more step in the job `interop`.
+- [x] Plant defects, to see that the tests can fail. Independent review. Commit and push.
 
 ### L2: the page
 

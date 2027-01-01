@@ -32,7 +32,7 @@ There are no real Kepler services yet, so the [pilot](plan-pilot.md) has nothing
 
 ![Mock-up of the page: five scenes on the left, calls flowing to six instances in the middle, counters and a log on the right](../images/demo-mockup.png)
 
-The figures in the picture are invented. The page is in English, has a light and a dark theme, and never relies on colour alone.
+The figures in the picture are invented. The button "No couriers" in it became scene 4. The page is in English, has a light and a dark theme, and never relies on colour alone.
 
 **Traffic.** Five customers a second look at an article. That is one call for the stock and one for the price. "Place an order" adds a payment and a delivery.
 
@@ -90,7 +90,8 @@ Each has one button that starts it, and one that puts things back. The text of a
 | Processes | The shop is parent of all others. Each has its standard input tied to the shop, and ends when that closes | Nothing is left behind, also if the shop is killed |
 | Who answered | From the traces that Kepler already writes: each call names its instance when it has ended, and each repeat the one that failed. So a dot is drawn once the answer is there | **No change to the library.** The page shows what any application can see |
 | Drift | Through an `IContractObserver` of the shop. It replaces the one of the library, so it also writes the log and calls `NodeTelemetry.Mismatched` for the count. It learns the class and the field, but not which instance sent them, and the page claims no more | The public way |
-| Slowing down, couriers | A small service that every instance has, called with `CallContext.Instance`. It also tells when a call has arrived, which scene 2 waits for, because a trace shows a call only at its end | No second channel. It shows how to reach one instance |
+| Slowing down | A small service that every instance has, called with `CallContext.Instance`. It also tells when a call has arrived, which scene 2 waits for, because a trace shows a call only at its end | No second channel. It shows how to reach one instance |
+| Couriers | An operation of the delivery service | There is only one delivery instance |
 | Page | One HTML file with plain JavaScript, no library and nothing from the internet. Events arrive as server-sent events | Nothing to build, and it works offline |
 | Java part | Own sources next to the shop, not those of the test oracle | A demo must not change with the tests |
 
