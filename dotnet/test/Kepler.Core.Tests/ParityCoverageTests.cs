@@ -20,7 +20,7 @@ public partial class ParityCoverageTests
         var rows = Rows(File.ReadAllText(Repository.PathOf("docs", "dotnet-port", "parity-matrix.md")));
         var named = NamedIds(Directory.GetFiles(Repository.PathOf("dotnet", "test"), "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
 
-        Assert.Equal(87, rows.Count);
+        Assert.Equal(88, rows.Count);
         Assert.Empty(named.Except(rows.Select(row => row.Id)));
         Assert.Empty(Untested(rows, named, Delivered));
         // Without a slice, nobody would ever miss its test

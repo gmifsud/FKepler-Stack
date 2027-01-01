@@ -51,7 +51,7 @@ All in `dotnet/sample/Shop` unless noted.
 | `java-next/shop/StockLevel.java` | The stock level with one more field, for scene 5 |
 | `Estate/Jdk.cs`, `JavaBuild.cs` | Checks the JDK, and builds the Java part if its sources have changed |
 | `Estate/ChildProcess.cs`, `Instances.cs`, `ZooKeeperProcess.cs` | Start, stop, kill and watch processes |
-| `Estate/LoopbackChannels.cs` | Connects to 127.0.0.1, whatever an instance has published. On WSL2, the loopback interface has a second address |
+| `Estate/LoopbackChannels.cs` | Connects to 127.0.0.1, whatever an instance has published. On WSL2, the loopback interface has a second address. Gone since the library does it ([KP-REG-15](parity-matrix.md#registry-and-discovery)) |
 | `Journal.cs` | Everything that the page shows: instances, counters, log. Hands it to listeners |
 | `CallWatch.cs` | From traces to the journal. Hears of contract mismatches, too |
 | `Traffic.cs` | Customers and orders, and the compensation |

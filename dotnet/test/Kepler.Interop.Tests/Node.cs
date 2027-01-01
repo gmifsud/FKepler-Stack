@@ -28,7 +28,7 @@ internal sealed class Node : IAsyncDisposable
             .. settings,
         ];
         var node = new Node(new ServiceCollection().AddLogging()
-            .AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(all.Select(entry => KeyValuePair.Create(entry.Item1, (string?)entry.Item2))).Build())
+            .AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(all.Reverse().DistinctBy(entry => entry.Item1).Select(entry => KeyValuePair.Create(entry.Item1, (string?)entry.Item2))).Build())
             .AddKepler(kepler => register(kepler.UseZooKeeper(oracle.ZooKeeper)))
             .BuildServiceProvider());
         await node.Service.StartingAsync(TestContext.Current.CancellationToken);

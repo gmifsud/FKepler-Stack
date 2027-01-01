@@ -1,6 +1,4 @@
 using System.Diagnostics;
-using System.Net;
-using System.Net.Sockets;
 using Kepler.Shop.Estate;
 using Kepler.Telemetry;
 
@@ -137,21 +135,6 @@ public sealed class JournalTests
         public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
         public override long GetTimestamp() => Now.Ticks;
-    }
-}
-
-public sealed class LoopbackChannelsTests
-{
-    /// <summary>As on WSL2: the address is one of this machine, but nobody listens there.</summary>
-    [Fact]
-    public async Task What_an_instance_has_published_does_not_matter()
-    {
-        using var instance = new TcpListener(IPAddress.Loopback, 0);
-        instance.Start();
-
-        await using var channel = await new LoopbackChannels().ConnectAsync("10.255.255.254", ((IPEndPoint)instance.LocalEndpoint).Port, TestContext.Current.CancellationToken);
-
-        Assert.True(instance.Pending());
     }
 }
 

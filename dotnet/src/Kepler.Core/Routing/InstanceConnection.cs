@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Frozen;
+using System.Runtime.ExceptionServices;
 using Kepler.Calls;
 using Kepler.Messages;
 using Kepler.Registry;
@@ -67,7 +68,7 @@ internal sealed class InstanceConnection : IAsyncDisposable
             Exception failure;
             try
             {
-                var channel = await _settings.Channels.ConnectAsync(_instance.Host, _instance.Port, _retiring.Token).ConfigureAwait(false);
+                var channel = await ConnectAsync().ConfigureAwait(false);
                 var started = _settings.Time.GetTimestamp();
                 var use = UseAsync(channel);
                 if (reported && await LastsAsync(use).ConfigureAwait(false))
@@ -107,6 +108,28 @@ internal sealed class InstanceConnection : IAsyncDisposable
             catch (OperationCanceledException)
             {
                 return;
+            }
+        }
+    }
+
+    private async Task<IChannel> ConnectAsync()
+    {
+        try
+        {
+            return await _settings.Channels.ConnectAsync(_instance.Host, _instance.Port, _retiring.Token).ConfigureAwait(false);
+        }
+        catch (ConnectionClosedException failure) when (_instance.Host.Equals(_settings.OwnHost, StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                // It may listen on loopback only. Second, because it may also listen on its published address only
+                return await _settings.Channels.ConnectAsync("localhost", _instance.Port, _retiring.Token).ConfigureAwait(false);
+            }
+            catch (ConnectionClosedException)
+            {
+                // The address that an operator can look up
+                ExceptionDispatchInfo.Throw(failure);
+                throw;
             }
         }
     }
@@ -179,6 +202,9 @@ public sealed record ConnectionSettings(IChannelFactory Channels, Func<byte, IPa
 {
     /// <summary>Hosts that no connection may go to. Their instances do not exist for this node.</summary>
     public IReadOnlySet<string> Blocked { get; init; } = FrozenSet<string>.Empty;
+
+    /// <summary>What this node publishes, or would. An instance with the same host is on this machine, so it is also tried at localhost. Null for never.</summary>
+    public string? OwnHost { get; init; }
 
     internal void Tell(Action<IConnectionObserver> what)
     {

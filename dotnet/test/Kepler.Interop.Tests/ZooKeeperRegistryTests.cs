@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Diagnostics.Metrics;
+using System.Net.NetworkInformation;
 using System.Text;
 using Kepler.Configuration;
 using Kepler.Registry;
@@ -65,7 +66,10 @@ public sealed partial class ZooKeeperRegistryTests(Oracle oracle) : ServiceRegis
         {
             await reports.UntilAsync(instances => instances.Count == 1);
             var found = reports.Last.Single();
-            Assert.Equal(("127.0.0.1", 5), (found.Id.Host.Replace("localhost", "127.0.0.1", StringComparison.Ordinal), found.Weight));
+            // On WSL2, the loopback interface has a second address, and Java publishes that one
+            Assert.Contains(found.Id.Host, NetworkInterface.GetAllNetworkInterfaces().Where(network => network.NetworkInterfaceType == NetworkInterfaceType.Loopback)
+                .SelectMany(network => network.GetIPProperties().UnicastAddresses).Select(address => address.Address.ToString()).Append("localhost"));
+            Assert.Equal(5, found.Weight);
         }
 
         // It was killed, so its session has to expire

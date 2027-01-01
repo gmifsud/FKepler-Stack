@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.ComponentModel;
 using System.Diagnostics.Metrics;
 using System.Net;
 using Kepler.Calls;
@@ -59,6 +60,7 @@ public static class KeplerServices
             provider.GetRequiredService<IConnectionObserver>())
         {
             Blocked = BlockedFrom(provider.GetRequiredService<Settings>()),
+            OwnHost = OwnHostFrom(provider.GetRequiredService<Settings>()),
         });
         services.TryAddSingleton<IConnectionObserver, ConnectionLog>();
         services.TryAddSingleton<InstanceTable>();
@@ -125,6 +127,19 @@ public static class KeplerServices
             : hosts is ['[', .. var inner, ']'] && inner.Split("][") is var each && each.All(host => host.Length > 0 && !host.AsSpan().ContainsAny("[] ,"))
                 ? each.ToFrozenSet(StringComparer.OrdinalIgnoreCase)
                 : throw new InvalidSettingException(KeplerKeys.BlockedHosts.Name, "hosts in brackets, such as [10.0.0.1][10.0.0.2]");
+    }
+
+    /// <summary>Null if there is none. A provider does not start then, but a node that only calls others does not need one.</summary>
+    private static string? OwnHostFrom(Settings settings)
+    {
+        try
+        {
+            return settings.Get(KeplerKeys.TryLocalhost) ? AdvertisedAddress.Find(settings) : null;
+        }
+        catch (Exception failure) when (failure is InvalidOperationException or Win32Exception || (failure is InvalidSettingException { Key: var key } && key != KeplerKeys.TryLocalhost.Name))
+        {
+            return null;
+        }
     }
 
     private static ServerLimits LimitsFrom(Settings settings) => new()

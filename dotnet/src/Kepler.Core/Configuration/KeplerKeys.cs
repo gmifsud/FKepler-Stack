@@ -109,6 +109,9 @@ public static class KeplerKeys
     /// <summary>Milliseconds to wait for a connection.</summary>
     public static SettingKey<int> ConnectTimeout { get; } = SettingKey.Whole("com.kepler.connection.impl.defaultconnect.timeout", 5000);
 
+    /// <summary>Whether an instance that publishes the address of this node is also tried at localhost. Java tries only localhost then.</summary>
+    public static SettingKey<bool> TryLocalhost { get; } = SettingKey.Flag("com.kepler.connection.impl.defaultconnect.establish_loop", true);
+
     /// <summary>The longest pause in milliseconds before another attempt to connect.</summary>
     public static SettingKey<int> ReconnectDelay { get; } = SettingKey.Whole("com.kepler.connection.impl.defaultconnects.delay", 5000);
 
@@ -270,7 +273,7 @@ public static class KeplerKeys
         AddressCheck, AddressPattern, AddressPolicy, UseHostName,
         Export, Import, RegistryRefresh, RegistryRoot, StatusPath, ConfigPath,
         ZooKeeperCredential, ZooKeeperHosts, ZooKeeperScheme, ZooKeeperConnectTimeout, ZooKeeperSessionTimeout,
-        CallTimeout, RetryInterval, RetryTime, ConnectTimeout, ReconnectDelay, Serial,
+        CallTimeout, RetryInterval, RetryTime, ConnectTimeout, TryLocalhost, ReconnectDelay, Serial,
         FailureLimit, ClientLimitEnabled, ClientLimit, FallbackEnabled, DemoteEnabled, Demote,
         DeadlineForJava, Routing, LocationEnabled, LocationWeight, BlockedHosts,
         Binding, Port, PortRange, PortIsFixed, MaxConnections,

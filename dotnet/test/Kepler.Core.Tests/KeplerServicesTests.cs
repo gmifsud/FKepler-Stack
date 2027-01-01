@@ -161,6 +161,29 @@ public class KeplerServicesTests
         Assert.Equal([(Oracle, 0, 0)], node.Get<InstanceTable>().Known);
     }
 
+    /// <summary>A node that only calls others needs no address, so it starts without one.</summary>
+    [Theory, Parity("KP-REG-15")]
+    [InlineData("true", "V4", true)]
+    [InlineData("false", "V4", false)]
+    [InlineData("true", "V5", false)]
+    public async Task A_client_knows_its_own_address(string isOn, string policy, bool isKnown)
+    {
+        await using var node = await NodeAsync(
+            kepler => kepler.AddClient<IOracleService>(),
+            (KeplerKeys.TryLocalhost.Name, isOn), (KeplerKeys.AddressPolicy.Name, policy), (KeplerKeys.AddressCheck.Name, "false"), (KeplerKeys.AddressPattern.Name, "lo.*"));
+
+        Assert.Equal(isKnown, node.Get<ConnectionSettings>().OwnHost is not null);
+    }
+
+    /// <summary>It knows none if no address can be published.</summary>
+    [Fact, Parity("KP-REG-15")]
+    public async Task A_client_without_an_address_starts()
+    {
+        await using var node = await NodeAsync(kepler => kepler.AddClient<IOracleService>(), (KeplerKeys.AddressPattern.Name, "none"));
+
+        Assert.Null(node.Get<ConnectionSettings>().OwnHost);
+    }
+
     private static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     private static Task<Node> NodeAsync(Action<KeplerBuilder> configure, params (string Key, string Value)[] settings) => NodeAsync(configure, realNetwork: false, settings);

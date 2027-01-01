@@ -81,6 +81,7 @@ Every capability of the Java stack, and what the .NET port does with it. The [sp
 | KP-REG-12 | Un-export at run time | Exists, has no callers, and returns after a reset (`zookeeper/ZkContext.java:326-329`) | No | **Fix:** `WithdrawAsync` | S2 |
 | KP-REG-13 | Aliases and multi-version export | Alias plus two versions fails at start-up (`service/exported/ExportedDiscovery.java:90-109`) | Yes | **Fix** | S4 |
 | KP-REG-14 | Host blocklist | IP list on the client (`service/blocker/HostBlocker.java:22-31`) | No | **Keep**, exact match, no regex | S5 |
+| KP-REG-15 | Instance on the same machine | Connects to `localhost` instead of the published address (`connection/impl/DefaultConnect.java:101`, `:301`) | Yes | **Enhance:** the published address first, and `localhost` if nobody answers there. So a provider that listens on its published address only is found, too, and address rules see the same caller as before | S3 |
 
 ## Routing and resilience
 
@@ -167,4 +168,4 @@ Rows are counted by their first disposition.
 
 | Keep | Fix | Enhance | Drop | External | Later candidate | Total |
 |---|---|---|---|---|---|---|
-| 30 | 42 | 7 | 6 | 1 | 1 | 87 |
+| 30 | 42 | 8 | 6 | 1 | 1 | 88 |

@@ -992,6 +992,73 @@ public sealed class CallTests : IAsyncDisposable
         Assert.Equal([(Shop, 1, 1)], table.Known);
     }
 
+    /// <summary>It listens on loopback only, but has published another address of this machine, as on WSL2.</summary>
+    [Fact, Parity("KP-REG-15")]
+    public async Task An_instance_on_this_machine_is_also_tried_at_localhost()
+    {
+        await using var table = new InstanceTable(_connections with { OwnHost = "ME" });
+        _network.Listen("localhost", Provider());
+
+        table.Update(Shop, [Instance("me")]);
+        await UntilAsync(() => table.Active(Shop) is { Count: > 0 });
+
+        Assert.Equal(["me", "localhost"], _network.Attempts.Select(attempt => attempt.Host));
+    }
+
+    [Fact, Parity("KP-REG-15")]
+    public async Task A_node_that_stops_does_not_wait_for_localhost()
+    {
+        var table = new InstanceTable(_connections with { OwnHost = "me" });
+        _network.Silent["localhost"] = true;
+
+        table.Update(Shop, [Instance("me")]);
+        await UntilAsync(() => _network.Attempts.Count == 2);
+
+        await table.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(5), Cancel);
+    }
+
+    /// <summary>Java goes to localhost at once. That would miss a provider that listens on its published address only.</summary>
+    [Fact, Parity("KP-REG-15")]
+    public async Task The_published_address_comes_first()
+    {
+        await using var table = new InstanceTable(_connections with { OwnHost = "me" });
+        _network.Listen("me", Provider());
+        _network.Listen("localhost", Provider());
+
+        table.Update(Shop, [Instance("me")]);
+        await UntilAsync(() => table.Active(Shop) is { Count: > 0 });
+
+        Assert.Equal(["me"], _network.Attempts.Select(attempt => attempt.Host));
+    }
+
+    /// <summary>Whoever listens there is not the instance that was asked for.</summary>
+    [Theory, Parity("KP-REG-15")]
+    [InlineData("me")]
+    [InlineData(null)]
+    public async Task An_instance_on_another_machine_is_never_tried_at_localhost(string? own)
+    {
+        await using var table = new InstanceTable(_connections with { OwnHost = own });
+        _network.Listen("localhost", Provider());
+
+        table.Update(Shop, [Instance("h1")]);
+        await UntilAsync(() => _network.Attempts.Count >= 3);
+
+        Assert.All(_network.Attempts, attempt => Assert.Equal("h1", attempt.Host));
+        Assert.Equal([(Shop, 1, 0)], table.Known);
+    }
+
+    [Fact, Parity("KP-REG-15")]
+    public async Task An_instance_that_is_nowhere_is_reported_at_its_published_address()
+    {
+        await using var table = new InstanceTable(_connections with { OwnHost = "me" });
+
+        table.Update(Shop, [Instance("me")]);
+        await UntilAsync(() => table.FailureOf(Shop) is not null);
+
+        Assert.StartsWith("me:", table.FailureOf(Shop)!.Message, StringComparison.Ordinal);
+        Assert.Contains("localhost", _network.Attempts.Select(attempt => attempt.Host));
+    }
+
     [Theory, Parity("KP-RES-08")]
     [InlineData("echo", 5000, "true", "true")]
     [InlineData("echo", 5000, "false", "true")]

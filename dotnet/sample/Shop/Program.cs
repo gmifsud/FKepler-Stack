@@ -6,7 +6,6 @@ using Kepler.Contracts;
 using Kepler.Hosting;
 using Kepler.Shop;
 using Kepler.Shop.Estate;
-using Kepler.Transport;
 using Microsoft.AspNetCore.Connections;
 
 const int UsualPort = 5080;
@@ -85,7 +84,6 @@ static WebApplication Create(int port, Jdk jdk, JavaBuild build, ZooKeeperProces
     builder.Services.AddSingleton(jdk).AddSingleton(build).AddSingleton(zooKeeper)
         .AddSingleton<Journal>().AddSingleton<CallWatch>().AddSingleton<Instances>().AddSingleton<Traffic>().AddSingleton<Scenes>()
         .AddSingleton<IContractObserver, MismatchWatch>()
-        .AddSingleton<IChannelFactory, LoopbackChannels>()
         .AddKepler(kepler => kepler.UseZooKeeper()
             .AddClient<IStock>().AddClient<IPrices>().AddClient<IPayments>().AddClient<IDelivery>().AddClient<IStage>()
             .AddCompensation<Order, ReturnPayment>("return-payment"));

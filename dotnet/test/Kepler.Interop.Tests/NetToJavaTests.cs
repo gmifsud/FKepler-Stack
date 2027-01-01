@@ -1,4 +1,7 @@
 using System.Diagnostics;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Text.RegularExpressions;
 using Kepler.Calls;
 using Kepler.Hosting;
 
@@ -41,6 +44,24 @@ public sealed class NetToJavaTests(Oracle oracle)
         Assert.Equal("PAID", Assert.IsAssignableFrom<IDictionary<object, object?>>(order["state"])["name"]);
         Assert.Equal(["a", "b"], Assert.IsAssignableFrom<IEnumerable<object?>>(order["lines"]));
         Assert.Equal(2, Assert.IsAssignableFrom<IDictionary<object, object?>>(order["qty"])["a"]);
+    }
+
+    /// <summary>Both publish the address of a network, and the provider listens on loopback only. So it is on WSL2, where loopback has a second address.</summary>
+    [Fact, Parity("KP-REG-15")]
+    public async Task A_provider_on_this_machine_is_found_although_it_listens_on_loopback_only()
+    {
+        var network = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(each => each.OperationalStatus == OperationalStatus.Up
+            && each.NetworkInterfaceType != NetworkInterfaceType.Loopback
+            && each.GetIPProperties().UnicastAddresses.Any(address => address.Address.AddressFamily == AddressFamily.InterNetwork));
+        Assert.SkipWhen(network is null, "This machine has no network but loopback");
+        (string, string)[] published = [("com.kepler.host.impl.serverhost.pattern", Regex.Escape(network.Name)), ("com.kepler.host.impl.serverhost.check", "false")];
+        await using var provider = await oracle.ProviderAsync(_root, published);
+        await using var node = await NodeAsync(published);
+        await using var strict = await NodeAsync([.. published, ("com.kepler.connection.impl.defaultconnect.establish_loop", "false"), ("com.kepler.invoker.impl.actualinvoker.timeout", "1000")]);
+
+        Assert.Equal("x", await node.Get<IOracleService>().TextAsync("x", Cancel));
+        // So the published address alone does not do
+        Assert.Equal(FailureCode.Unavailable, (await Assert.ThrowsAsync<KeplerException>(() => strict.Get<IOracleService>().TextAsync("x", Cancel))).Code);
     }
 
     [Fact, Parity("KP-RES-03")]

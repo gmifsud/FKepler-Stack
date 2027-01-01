@@ -16,7 +16,7 @@ tags: [kepler, dotnet-port, prd, spec]
 | Read | For |
 |---|---|
 | [Context briefing](context-briefing.md) | What the Java stack is |
-| [Parity matrix](parity-matrix.md) | All 87 capabilities and what happens to each |
+| [Parity matrix](parity-matrix.md) | All 88 capabilities and what happens to each |
 | [Wire and registry contract](wire-contract.md) | What Java peers send and accept |
 | [Golden vectors](golden-vectors.txt) | 24 payloads captured from live Java nodes |
 | [Build and run](../build-and-run.md) | The compiled Java baseline |
@@ -249,7 +249,7 @@ Each slice is test-first, reviewed independently and pushed separately.
 | No maintained .NET Hessian library was found | Certain | Medium | Purpose-built codec, tested against Java in both directions |
 | Licence is unclear: this repository has no `LICENSE` file | Certain | High if published | Fine for internal work. Settle it before publishing packages ([D5](#decisions-needed)) |
 | Users rely on a Java defect | Low | Medium | Every deviation is a **Fix** row, and the [M1 notes](m1.md) list the ones that matter |
-| Scope: 87 rows | Medium | Medium | M1 is usable alone. Re-plan S5 to S9 there, with any dropped row put to you |
+| Scope: 88 rows | Medium | Medium | M1 is usable alone. Re-plan S5 to S9 there, with any dropped row put to you |
 | Java payloads over the 16 MiB frame limit stop working against .NET | Low | High for those services | The limit is configurable. Measure real payload sizes before moving a service |
 | Java still creates world-writable nodes, so a hostile peer on the ZooKeeper network can forge or delete registrations | Medium | High | Cannot be fixed from .NET alone. Restrict network access until the Java nodes are gone and the parent ACLs have been restricted, including on parents that already exist ([D6](#decisions-needed)) |
 
