@@ -1,8 +1,9 @@
 ---
 title: "Design: the Kepler shop, a live demo"
 type: design
-status: proposed
+status: accepted
 date: 2026-12-31
+accepted: 2027-01-01
 baseline: 70956c9
 prd: dotnet-port/spec
 slices: [L0, L1, L2]
@@ -11,7 +12,7 @@ tags: [kepler, dotnet-port, design, demo]
 
 # Design: the Kepler shop, a live demo
 
-**Status:** proposed. Nothing is built until this is approved.
+**Status:** approved on 2027-01-01. The [plan](plan-demo.md) has the progress.
 
 **In short:** one command starts a small shop on your own machine, made of Java and .NET processes that talk through Kepler. A web page shows each call as it happens, and has buttons to break things.
 
